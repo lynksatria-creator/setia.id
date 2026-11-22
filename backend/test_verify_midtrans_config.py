@@ -36,7 +36,7 @@ def test_selects_production_when_key_is_rejected_by_sandbox(capsys):
     mode = select_midtrans_mode(
         "Mid-server-test",
         "true",
-        mode_probe(sandbox_status=401, production_status=404),
+        mode_probe(sandbox_status=401, production_status=200),
     )
 
     assert mode == "false"

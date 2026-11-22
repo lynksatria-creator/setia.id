@@ -46,7 +46,11 @@ def select_midtrans_mode(server_key, preferred_mode, opener=urlopen):
         result = f"HTTP {status}" if status is not None else "unavailable"
         print(f"Midtrans {environment} authentication probe: {result}", file=sys.stderr)
 
-    accepted_modes = [is_sandbox for is_sandbox, status in statuses.items() if status == 404]
+    accepted_modes = [
+        is_sandbox
+        for is_sandbox, status in statuses.items()
+        if status == 404 or status is not None and 200 <= status < 300
+    ]
     if not accepted_modes:
         if None in statuses.values():
             raise RuntimeError("Could not verify the Server Key against both Midtrans environments.")
