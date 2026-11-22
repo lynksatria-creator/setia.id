@@ -2727,6 +2727,15 @@ test('opens package images in a large viewer and closes it with Escape', () => {
   expect(screen.queryByRole('dialog', { name: 'Pratinjau gambar' })).toBeNull();
 });
 
+test('shows the WhatsApp quick contact as an icon-only floating link', () => {
+  window.history.pushState({}, '', '/undangan');
+  renderApp();
+
+  const contactLink = screen.getByRole('link', { name: /hubungi nuansa invite via whatsapp/i });
+  expect(contactLink.querySelector('.whatsapp-contact-icon')).not.toBeNull();
+  expect(contactLink.textContent).toBe('');
+});
+
 test('connects the invitation hero CTA to registration', () => {
   window.history.pushState({}, '', '/undangan');
   renderApp();

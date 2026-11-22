@@ -1136,33 +1136,46 @@ blockquote span {
 }
 
 .whatsapp-contact-link {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: fit-content;
-  max-width: calc(100% - 32px);
-  margin: 0 auto 24px;
-  padding: 13px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
-  background: #168b50;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #25d366;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.26);
   color: #fff !important;
-  font-size: 0.9rem;
-  line-height: 1.2;
   text-decoration: none;
+  transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
 .whatsapp-contact-link:hover {
-  background: #117342;
+  background: #1fbd5a;
   color: #fff !important;
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.3);
 }
 
-.whatsapp-contact-link span {
-  border-left: 1px solid rgba(255, 255, 255, 0.35);
-  padding-left: 12px;
-  white-space: nowrap;
+.whatsapp-contact-link:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.whatsapp-contact-link strong {
+  display: grid;
+  place-items: center;
+}
+
+.whatsapp-contact-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
 }
 
 .footer-grid {
@@ -2117,13 +2130,10 @@ input {
 
 @media (max-width: 600px) {
   .whatsapp-contact-link {
-    gap: 8px;
-    padding: 11px 13px;
-    font-size: 0.8rem;
-  }
-
-  .whatsapp-contact-link span {
-    padding-left: 8px;
+    right: calc(14px + env(safe-area-inset-right, 0px));
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    width: 54px;
+    height: 54px;
   }
 }
 
@@ -9123,10 +9133,6 @@ input {
   background: #59416f;
   box-shadow: 0 9px 24px rgba(56, 43, 71, 0.23);
   color: white;
-}
-
-.portal-home .whatsapp-contact-link span {
-  color: rgba(255, 255, 255, 0.75);
 }
 
 .portal-home [data-portal-reveal] {
