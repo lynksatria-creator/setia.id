@@ -482,6 +482,7 @@ test('shows the personalized recipient name on the invitation cover before openi
   expect(screen.getByRole('button', { name: /buka undangan/i })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: /buka undangan/i }));
   expect(await screen.findByRole('heading', { name: 'QR kehadiran Nadia Putri' })).toBeDefined();
+  expect(container.querySelector('.wedding-envelope-recipient strong')?.textContent).toBe('Nadia Putri');
   expect(container.querySelector('.wedding-invite-qr svg')).not.toBeNull();
   expect(screen.getByRole('link', { name: 'BUKA TIKET QR' }).getAttribute('href')).toBe(`${window.location.origin}/undangan-ticket/${ticketToken}`);
   vi.unstubAllGlobals();
