@@ -429,7 +429,7 @@ jobs:
               -o UserKnownHostsFile="$known_hosts_file" \
               -i "$key_file" \
               "$VPS_USER@$VPS_HOST" \
-              'systemctl restart auroramedia-api.service && curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads'
+              'systemctl restart auroramedia-api.service && curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads && curl --fail --silent --show-error http://127.0.0.1:8000/api/billing/config | python3 -c "import json,sys; config=json.load(sys.stdin); print(\"Midtrans gateway ready\" if config.get(\"gateway_ready\") is True else \"Midtrans gateway key is unavailable to the API service\"); sys.exit(0 if config.get(\"gateway_ready\") is True else 1)"'
           fi
 
           printf '%s' "$GMAIL_SMTP_APP_PASSWORD" |

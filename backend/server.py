@@ -1373,6 +1373,7 @@ async def get_public_billing_config():
     return {
         "plans": config["plans"],
         "payment_methods": [method for method in config["payment_methods"] if method.get("enabled", True)],
+        "gateway_ready": bool(os.environ.get("MIDTRANS_SERVER_KEY", "").strip()),
     }
 
 

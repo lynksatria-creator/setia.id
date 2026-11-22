@@ -417,6 +417,20 @@ def test_public_billing_config_includes_disabled_plans_with_availability(monkeyp
     assert plans["business"]["enabled"] is False
 
 
+@pytest.mark.parametrize(
+    ("server_key", "expected_ready"),
+    [("", False), ("configured-server-key", True)],
+)
+def test_public_billing_config_reports_gateway_readiness(monkeypatch, server_key, expected_ready):
+    config = copy.deepcopy(server.DEFAULT_BILLING_CONFIG)
+    monkeypatch.setattr(server, "db", SimpleNamespace(platform_settings=FakeCollection(config)))
+    monkeypatch.setenv("MIDTRANS_SERVER_KEY", server_key)
+
+    result = asyncio.run(server.get_public_billing_config())
+
+    assert result["gateway_ready"] is expected_ready
+
+
 def test_package_capacity_lock_serializes_concurrent_order_attempts(monkeypatch):
     locks = FakePackageCapacityLocks()
     monkeypatch.setattr(server, "db", SimpleNamespace(package_capacity_locks=locks))

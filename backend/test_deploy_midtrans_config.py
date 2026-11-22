@@ -2,7 +2,12 @@ import os
 
 import pytest
 
-from backend.deploy_midtrans_config import update_env_contents, write_env_file
+from backend.deploy_gmail_smtp_config import ENV_FILE as GMAIL_ENV_FILE
+from backend.deploy_midtrans_config import ENV_FILE, update_env_contents, write_env_file
+
+
+def test_midtrans_config_uses_the_api_application_environment_file():
+    assert ENV_FILE == GMAIL_ENV_FILE
 
 
 def test_update_env_contents_preserves_other_settings_and_updates_midtrans():
