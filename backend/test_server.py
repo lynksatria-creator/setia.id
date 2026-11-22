@@ -516,6 +516,22 @@ class FakeInvitationAccessCollection:
                 return copy.deepcopy(document)
         return None
 
+    async def delete_one(self, query):
+        for index, document in enumerate(self.documents):
+            if self._matches(document, query):
+                self.documents.pop(index)
+                return SimpleNamespace(deleted_count=1)
+        return SimpleNamespace(deleted_count=0)
+
+    async def update_one(self, query, update):
+        for document in self.documents:
+            if self._matches(document, query):
+                document.update(copy.deepcopy(update.get("$set", {})))
+                for key in update.get("$unset", {}):
+                    document.pop(key, None)
+                return SimpleNamespace(matched_count=1, modified_count=1)
+        return SimpleNamespace(matched_count=0, modified_count=0)
+
     def find(self, query, _projection=None):
         documents = [
             document for document in self.documents
@@ -979,6 +995,125 @@ def test_public_invitation_only_exposes_enabled_digital_envelope_methods(monkeyp
     assert "private-qris" not in response.text
 
 
+def test_unpublished_active_invitation_link_stays_private(monkeypatch):
+    invitation = {
+        "id": "invitation-1",
+        "owner_id": "owner-1",
+        "title": "Hari Bahagia",
+        "slug": "hari-bahagia",
+        "status": "active",
+        "active_until": "9999-12-31T23:59:59+00:00",
+        "content": {},
+    }
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        invitations=FakeInvitationAccessCollection([invitation]),
+    ))
+
+    response = TestClient(server.app).get("/api/public/invitations/hari-bahagia")
+
+    assert response.status_code == 404
+
+
+def test_owner_can_publish_and_unpublish_an_active_invitation(monkeypatch):
+    owner = {"id": "owner-1", "role": "user"}
+    invitation = {
+        "id": "invitation-1",
+        "owner_id": owner["id"],
+        "slug": "hari-bahagia",
+        "status": "active",
+        "active_until": "9999-12-31T23:59:59+00:00",
+    }
+    invitations = FakeInvitationAccessCollection([invitation])
+    monkeypatch.setattr(server, "db", SimpleNamespace(invitations=invitations))
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: owner)
+    client = TestClient(server.app)
+
+    published = client.post("/api/invitations/invitation-1/publish")
+    assert published.status_code == 200
+    assert published.json()["status"] == "published"
+    assert invitations.documents[0]["status"] == "published"
+    assert invitations.documents[0]["published_at"]
+
+    unpublished = client.post("/api/invitations/invitation-1/publish")
+    assert unpublished.status_code == 200
+    assert unpublished.json()["status"] == "active"
+    assert invitations.documents[0]["status"] == "active"
+    assert "published_at" not in invitations.documents[0]
+    assert client.get("/api/public/invitations/hari-bahagia").status_code == 404
+
+
+def test_owner_can_delete_only_an_unpaid_draft_invitation(monkeypatch):
+    owner = {"id": "owner-1", "role": "user"}
+    invitation = {
+        "id": "invitation-1",
+        "owner_id": owner["id"],
+        "status": "draft",
+        "payment_id": None,
+    }
+    invitations = FakeInvitationAccessCollection([invitation])
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        invitations=invitations,
+        payment_orders=FakeCollection(None),
+    ))
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: owner)
+
+    response = TestClient(server.app).delete("/api/invitations/invitation-1")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "deleted"}
+    assert invitations.documents == []
+
+
+def test_draft_deletion_rejects_non_draft_and_pending_payment(monkeypatch):
+    owner = {"id": "owner-1", "role": "user"}
+    invitation = {
+        "id": "invitation-1",
+        "owner_id": owner["id"],
+        "status": "draft",
+        "payment_id": None,
+    }
+    invitations = FakeInvitationAccessCollection([invitation])
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        invitations=invitations,
+        payment_orders=FakeCollection({
+            "id": "payment-1",
+            "owner_id": owner["id"],
+            "invitation_id": invitation["id"],
+            "status": "pending",
+        }),
+    ))
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: owner)
+    client = TestClient(server.app)
+
+    pending = client.delete("/api/invitations/invitation-1")
+    assert pending.status_code == 409
+    assert invitations.documents
+
+    invitations.documents[0]["status"] = "published"
+    published = client.delete("/api/invitations/invitation-1")
+    assert published.status_code == 409
+    assert invitations.documents
+
+
+def test_owner_cannot_delete_another_owners_draft(monkeypatch):
+    owner = {"id": "owner-1", "role": "user"}
+    invitations = FakeInvitationAccessCollection([{
+        "id": "invitation-1",
+        "owner_id": "owner-2",
+        "status": "draft",
+    }])
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        invitations=invitations,
+        payment_orders=FakeCollection(None),
+    ))
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: owner)
+
+    response = TestClient(server.app).delete("/api/invitations/invitation-1")
+
+    assert response.status_code == 404
+    assert len(invitations.documents) == 1
+
+
 def test_account_endpoint_requires_bearer_token():
     response = TestClient(server.app).get("/api/auth/me")
 
@@ -1340,7 +1475,7 @@ def test_midtrans_webhook_verifies_transaction_before_activating_invitation(monk
     response = client.post("/api/payments/midtrans/webhook", json=notification)
     assert response.status_code == 200
     assert payment_collection.document["status"] == "paid"
-    assert invitation_collection.document["status"] == "active"
+    assert invitation_collection.document["status"] == "published"
     duplicate = client.post("/api/payments/midtrans/webhook", json=notification)
     assert duplicate.status_code == 200
     assert payment_collection.document["status"] == "paid"
@@ -1407,7 +1542,8 @@ def test_payment_activation_copies_the_payment_entitlement_snapshot(monkeypatch)
 
     assert invitations.document["package_entitlements"] == entitlements
     assert invitations.document["plan_id"] == "premium"
-    assert invitations.document["status"] == "active"
+    assert invitations.document["status"] == "published"
+    assert invitations.document["published_at"]
 
 
 def test_draft_payment_uses_package_selected_at_activation(monkeypatch):
@@ -1542,6 +1678,7 @@ def test_invitation_ticket_is_unique_and_scanning_records_idempotent_checkin(mon
         "delivery_error": None,
         "sent_at": None,
         "checked_in_at": None,
+        "check_in_method": None,
         "created_at": tickets.documents[0]["created_at"],
     }]
 
@@ -1579,6 +1716,63 @@ def test_invitation_ticket_is_unique_and_scanning_records_idempotent_checkin(mon
     checked_in_recipients = client.get("/api/invitations/invitation-1/tickets", headers=headers)
     assert checked_in_recipients.status_code == 200
     assert checked_in_recipients.json()["tickets"][0]["checked_in_at"] == check_in.json()["entry"]["checked_in_at"]
+    assert checked_in_recipients.json()["tickets"][0]["check_in_method"] == "qr"
+
+
+def test_admin_can_manually_check_in_ticket_only_for_their_owner_invitation(monkeypatch):
+    admin = {
+        "id": "admin-1",
+        "owner_id": "owner-1",
+        "role": "dashboard_admin",
+        "active": True,
+    }
+    invitation = {
+        "id": "invitation-1",
+        "owner_id": "owner-1",
+        "status": "published",
+    }
+    tickets = FakeTicketCollection()
+    tickets.documents.extend([
+        {
+            "id": "ticket-1",
+            "invitation_id": "invitation-1",
+            "name": "Alya",
+            "phone": "6281234567890",
+            "token": "ticket-token",
+        },
+        {
+            "id": "ticket-other",
+            "invitation_id": "invitation-other",
+            "name": "Bima",
+            "phone": "6289876543210",
+            "token": "other-token",
+        },
+    ])
+    guestbook = FakeGuestbookCollection()
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        invitations=FakeInvitationAccessCollection([invitation]),
+        invitation_tickets=tickets,
+        guestbook_entries=guestbook,
+    ))
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: admin)
+    client = TestClient(server.app)
+
+    check_in = client.post("/api/invitations/invitation-1/tickets/ticket-1/check-in")
+    duplicate = client.post("/api/invitations/invitation-1/tickets/ticket-1/check-in")
+    foreign_ticket = client.post("/api/invitations/invitation-1/tickets/ticket-other/check-in")
+    foreign_invitation = client.post("/api/invitations/invitation-other/tickets/ticket-other/check-in")
+
+    assert check_in.status_code == 200
+    assert check_in.json()["already_checked_in"] is False
+    assert check_in.json()["entry"]["source"] == "manual_check_in"
+    assert check_in.json()["entry"]["message"] == "Check-in kehadiran secara manual."
+    assert duplicate.status_code == 200
+    assert duplicate.json()["already_checked_in"] is True
+    assert len(guestbook.documents) == 1
+    checked_in_ticket = client.get("/api/invitations/invitation-1/tickets")
+    assert checked_in_ticket.json()["tickets"][0]["check_in_method"] == "manual"
+    assert foreign_ticket.status_code == 404
+    assert foreign_invitation.status_code == 404
 
 
 def test_meta_webhook_delivery_status_is_monotonic(monkeypatch):

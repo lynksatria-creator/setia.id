@@ -49,3 +49,34 @@ test('marks read-only draft previews and displays a preview notice', () => {
   expect(page).toHaveClass('is-read-only-preview');
   expect(container.querySelector('.draft-test-preview-banner')).toBeInTheDocument();
 });
+
+test('uses the selected event category instead of wedding copy for non-couple invitations', () => {
+  const invitation = {
+    title: 'Aqiqah Naira',
+    slug: 'aqiqah-naira',
+    content: {
+      event_type: 'Aqiqah',
+      honoree_name: 'Naira',
+      template_id: 'islamic-gold',
+      cover_model: 'envelope',
+    },
+  };
+
+  const { container } = render(<PublicInvitation slug={invitation.slug} invitation={invitation} />);
+
+  expect(container.querySelector('.wedding-event-label')).toHaveTextContent('Aqiqah');
+  expect(container.querySelector('.wedding-cover h1')).toHaveTextContent('Naira');
+  expect(container.querySelector('.wedding-cover').textContent).not.toContain('Our Nikah');
+});
+
+test('shows a QR code for the public invitation link', () => {
+  const invitation = {
+    title: 'Aqiqah Naira',
+    slug: 'aqiqah-naira',
+    content: { event_type: 'Aqiqah', honoree_name: 'Naira' },
+  };
+
+  const { container } = render(<PublicInvitation slug={invitation.slug} invitation={invitation} />);
+
+  expect(container.querySelector('.wedding-public-link-qr svg title')).toHaveTextContent('QR undangan Aqiqah');
+});

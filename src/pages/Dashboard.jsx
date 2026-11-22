@@ -337,6 +337,11 @@ const buildPersonalizedInvitationUrl = (slug, recipientName, ticketToken) => {
   if (ticketToken) url.searchParams.set('ticket', ticketToken);
   return url.toString().replaceAll('+', '%20');
 };
+const getInvitationDisplaySlug = (invitation) => {
+  const titleSlug = (invitation.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64).replace(/-$/g, '');
+  const generatedSlug = invitation.slug.match(/^(.*)-[a-f0-9]{7}$/);
+  return generatedSlug?.[1] === titleSlug ? titleSlug : invitation.slug;
+};
 const getPackageEntitlements = (invitation, plan) => {
   const bulkUploadEnabled = invitation.package_entitlements?.bulk_upload_enabled
     ?? plan?.bulk_upload_enabled
@@ -460,6 +465,7 @@ const validateRecipientPreview = (rows) => {
     return { ...row, duplicate: Boolean(duplicate), errors, valid: errors.length === 0 };
   });
 };
+const isTicketCheckInEntry = (entry) => ['barcode_check_in', 'manual_check_in'].includes(entry.source);
 const loadOwnerGuestbookEntries = async (token, invitations) => {
   const allEntries = [];
   for (let index = 0; index < invitations.length; index += 5) {
@@ -470,7 +476,7 @@ const loadOwnerGuestbookEntries = async (token, invitations) => {
         ...entry,
         invitation_id: invitation.id,
         invitation_title: invitation.title,
-      })).filter((entry) => entry.source !== 'barcode_check_in');
+      })).filter((entry) => !isTicketCheckInEntry(entry));
     }));
     allEntries.push(...entriesByInvitation.flat());
   }
@@ -480,8 +486,12 @@ const loadOwnerGuestbookEntries = async (token, invitations) => {
 };
 const copyTextToClipboard = async (value) => {
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      // Fall back for browsers that expose the API but deny clipboard access.
+    }
   }
   const input = document.createElement('textarea');
   input.value = value;
@@ -489,13 +499,17 @@ const copyTextToClipboard = async (value) => {
   input.style.position = 'fixed';
   input.style.opacity = '0';
   document.body.append(input);
-  input.select();
-  const copied = document.execCommand('copy');
-  input.remove();
-  if (!copied) throw new Error('Tautan tidak dapat disalin. Silakan salin secara manual.');
+  try {
+    input.select();
+    if (!document.execCommand('copy')) {
+      throw new Error('Tautan tidak dapat disalin. Silakan salin secara manual.');
+    }
+  } finally {
+    input.remove();
+  }
 };
 
-export function GuestShareGenerator({ invitation, isActive = false, isPublished = false }) {
+export function GuestShareGenerator({ invitation, isActive = false }) {
   const [guestName, setGuestName] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const copyTimer = useRef(null);
@@ -505,6 +519,9 @@ export function GuestShareGenerator({ invitation, isActive = false, isPublished 
   if (!invitation || !isActive) return null;
 
   const shareUrl = buildPersonalizedInvitationUrl(invitation.slug, guestName);
+  const displayUrl = new URL(shareUrl);
+  displayUrl.pathname = `/undangan/${encodeURIComponent(getInvitationDisplaySlug(invitation))}`;
+  const isPublished = invitation.status === 'published';
   const coupleTitle = invitation.content?.couple_names?.trim() || invitation.title;
   const recipient = guestName.trim() || 'Tamu Undangan';
   const whatsappMessage = [
@@ -549,8 +566,8 @@ export function GuestShareGenerator({ invitation, isActive = false, isPublished 
         placeholder="Contoh: Bpk. Andi Oktora & Keluarga"
         maxLength={120}
       />
-      <output className="guest-share-url" aria-label="Link undangan personal">{shareUrl}</output>
-      {!isPublished ? <p className="form-hint">Publikasikan undangan terlebih dahulu agar tautan dapat dibuka tamu.</p> : null}
+      <output className="guest-share-url" aria-label="Link undangan personal">{decodeURI(displayUrl.toString())}</output>
+      {!isPublished ? <p className="form-hint">Terbitkan undangan agar tautan dapat dibuka tamu.</p> : null}
       <div className="guest-share-actions">
         <button type="button" className="secondary-button" onClick={copyShareUrl} disabled={!isPublished}>
           Salin link tamu
@@ -582,7 +599,7 @@ const downloadGuestbookSpreadsheet = async (entries, filename, tickets = null) =
     { header: 'Nama undangan', key: 'invitation_title', width: 30 },
     { header: 'Waktu RSVP', key: 'created_at', width: 25 },
   ];
-  sheet.addRows(entries.filter((entry) => entry.source !== 'barcode_check_in').map((entry) => ({
+  sheet.addRows(entries.filter((entry) => !isTicketCheckInEntry(entry)).map((entry) => ({
     ...entry,
     attendance: entry.attendance === 'attending'
       ? 'Akan hadir'
@@ -622,7 +639,7 @@ const downloadGuestbookSpreadsheet = async (entries, filename, tickets = null) =
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
-const BUYER_MENU_OPTIONS = ['dashboard', 'invitations', 'active', 'guide', 'scan'];
+const BUYER_MENU_OPTIONS = ['dashboard', 'invitations', 'active', 'guestbook-admin', 'guide', 'scan'];
 
 const getBuyerMenuFromLocation = () => {
   const searchParams = new URLSearchParams(window.location.search);
@@ -646,6 +663,8 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [guestbookInvitation, setGuestbookInvitation] = useState(null);
   const [ownerGuestbook, setOwnerGuestbook] = useState([]);
   const [invitationTickets, setInvitationTickets] = useState([]);
+  const [ticketSearchQuery, setTicketSearchQuery] = useState('');
+  const [manualCheckInTicketId, setManualCheckInTicketId] = useState('');
   const [ticketScanStatus, setTicketScanStatus] = useState('');
   const [dashboardGuestbook, setDashboardGuestbook] = useState([]);
   const [isLoadingDashboardGuestbook, setIsLoadingDashboardGuestbook] = useState(false);
@@ -662,6 +681,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [activationPlanSelections, setActivationPlanSelections] = useState({});
   const [paymentMethodId, setPaymentMethodId] = useState('');
   const [creatingPaymentInvitationId, setCreatingPaymentInvitationId] = useState('');
+  const [deletingInvitationId, setDeletingInvitationId] = useState('');
   const [activePayment, setActivePayment] = useState(null);
   const [transferReference, setTransferReference] = useState('');
   const [whatsAppInvitationId, setWhatsAppInvitationId] = useState(null);
@@ -691,6 +711,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [qrInvitationId, setQrInvitationId] = useState('');
   const openedGuestbookSlug = useRef('');
   const autoOpenedScanInvitationId = useRef('');
+  const autoOpenedAdminInvitationId = useRef('');
   const [dashboardAdmins, setDashboardAdmins] = useState({ eligible: false, max_admins: 3, admins: [] });
   const [affiliateProgram, setAffiliateProgram] = useState({ eligible: false, program: null, combinations: [], affiliates: [] });
   const [selectedAffiliateCombination, setSelectedAffiliateCombination] = useState('');
@@ -815,11 +836,20 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const editingInvitation = editingId ? invitations.find((invitation) => invitation.id === editingId) : null;
   const selectedPaymentMethod = billing.payment_methods.find((method) => method.id === paymentMethodId);
   const checkInInvitations = invitations.filter((invitation) => (
-    invitation.status === 'published' && new Date(invitation.active_until) > new Date()
+    ['active', 'published'].includes(invitation.status)
+    && (user?.is_test_account || new Date(invitation.active_until) > new Date())
+  ));
+  const normalizedTicketSearchQuery = ticketSearchQuery.trim().toLocaleLowerCase();
+  const digitTicketSearchQuery = ticketSearchQuery.replace(/\D/g, '');
+  const visibleInvitationTickets = invitationTickets.filter((ticket) => (
+    !normalizedTicketSearchQuery
+    || (ticket.name || '').toLocaleLowerCase().includes(normalizedTicketSearchQuery)
+    || Boolean(digitTicketSearchQuery && (ticket.phone || '').replace(/\D/g, '').includes(digitTicketSearchQuery))
   ));
   const showBuyerDashboard = user?.role !== 'user' || buyerMenu === 'dashboard';
   const showBuyerInvitations = user?.role !== 'user' || buyerMenu === 'invitations';
   const showBuyerActiveInvitations = user?.role !== 'user' || buyerMenu === 'active';
+  const showBuyerGuestbookManagement = buyerMenu === 'guestbook-admin';
   const showBuyerGuide = user?.role !== 'user' || buyerMenu === 'guide';
   const isInvitationActive = (invitation) => (
     ['active', 'published'].includes(invitation.status)
@@ -1592,21 +1622,40 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     try {
       await paymentsApi.submitTransferReference(token, activePayment.id, transferReference.trim());
       setActivePayment({ ...activePayment, transfer_reference: transferReference.trim() });
-      setMessage('Referensi transfer dikirim. Undangan akan aktif setelah pembayaran diverifikasi admin.');
+      setMessage('Referensi transfer dikirim. Undangan akan aktif dan terbit otomatis setelah pembayaran diverifikasi admin.');
       setTransferReference('');
     } catch (requestError) {
       setError(requestError.message);
     }
   };
 
-  const publishInvitation = async (invitation) => {
+  const toggleInvitationPublish = async (invitation) => {
     setError('');
     try {
       await invitationsApi.publish(token, invitation.id);
       await refreshInvitations();
-      setMessage(`Undangan aktif dan siap dibagikan: ${buildPersonalizedInvitationUrl(invitation.slug, '')}`);
+      setMessage(invitation.status === 'published'
+        ? 'Undangan berhasil di-unpublish. Tautan publik tidak lagi dapat dibuka.'
+        : `Undangan berhasil diterbitkan dan siap dibagikan: ${buildPersonalizedInvitationUrl(invitation.slug, '')}`);
     } catch (requestError) {
       setError(requestError.message);
+    }
+  };
+
+  const deleteDraftInvitation = async (invitation) => {
+    if (!window.confirm(`Hapus draft "${invitation.title}"? Tindakan ini tidak dapat dibatalkan.`)) return;
+    setError('');
+    setMessage('');
+    setDeletingInvitationId(invitation.id);
+    try {
+      await invitationsApi.delete(token, invitation.id);
+      if (editingId === invitation.id) resetForm();
+      await refreshInvitations();
+      setMessage('Draft undangan berhasil dihapus.');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setDeletingInvitationId('');
     }
   };
 
@@ -1918,7 +1967,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
         setOwnerGuestbook((current) => [result.entry, ...current.filter((entry) => entry.id !== result.entry.id)]);
         setInvitationTickets((current) => current.map((ticket) => (
           ticket.id === result.entry.ticket_id
-            ? { ...ticket, checked_in_at: result.entry.checked_in_at || result.entry.created_at }
+            ? {
+              ...ticket,
+              checked_in_at: result.entry.checked_in_at || result.entry.created_at,
+              check_in_method: 'qr',
+            }
             : ticket
         )));
       }
@@ -1928,6 +1981,41 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     } catch (requestError) {
       setError(requestError.message);
       setTicketScanStatus(requestError.message);
+    }
+  };
+
+  const handleManualTicketCheckIn = async (ticket) => {
+    if (!guestbookInvitation || ticket.checked_in_at) return;
+    setError('');
+    setMessage('');
+    setManualCheckInTicketId(ticket.id);
+    try {
+      const result = await guestbookApi.checkInTicketManually(token, guestbookInvitation.id, ticket.id);
+      if (!result.entry) throw new Error('Check-in berhasil diproses tetapi data kehadiran tidak ditemukan. Muat ulang daftar tamu.');
+      const checkedInAt = result.entry.checked_in_at || result.entry.created_at;
+      if (!checkedInAt) throw new Error('Waktu check-in tidak ditemukan. Muat ulang daftar tamu sebelum mencoba kembali.');
+      setInvitationTickets((current) => current.map((currentTicket) => (
+        currentTicket.id === ticket.id
+          ? {
+            ...currentTicket,
+            checked_in_at: checkedInAt,
+            check_in_method: result.entry.source === 'manual_check_in' ? 'manual' : 'qr',
+          }
+          : currentTicket
+      )));
+      if (result.entry) {
+        setOwnerGuestbook((current) => [result.entry, ...current.filter((entry) => entry.id !== result.entry.id)]);
+      }
+      const statusMessage = result.already_checked_in
+        ? `${ticket.name} sudah tercatat hadir.`
+        : `${ticket.name} berhasil ditandai hadir secara manual.`;
+      setMessage(statusMessage);
+      setTicketScanStatus(statusMessage);
+    } catch (requestError) {
+      setError(requestError.message);
+      setTicketScanStatus(requestError.message);
+    } finally {
+      setManualCheckInTicketId('');
     }
   };
 
@@ -2004,6 +2092,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     setGuestbookInvitation(invitation);
     setOwnerGuestbook([]);
     setInvitationTickets([]);
+    setTicketSearchQuery('');
     setTicketScanStatus('');
     if (user?.role === 'user') selectBuyerMenu('scan');
     try {
@@ -2049,6 +2138,25 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     autoOpenedScanInvitationId.current = invitation.id;
     openGuestbook(invitation);
   }, [buyerMenu, guestbookInvitation, invitations, user?.role]);
+
+  useEffect(() => {
+    if (user?.role !== 'dashboard_admin') {
+      autoOpenedAdminInvitationId.current = '';
+      return;
+    }
+    if (checkInInvitations.length !== 1) {
+      autoOpenedAdminInvitationId.current = '';
+      return;
+    }
+    const [invitation] = checkInInvitations;
+    if (guestbookInvitation?.id === invitation.id) {
+      autoOpenedAdminInvitationId.current = invitation.id;
+      return;
+    }
+    if (autoOpenedAdminInvitationId.current === invitation.id) return;
+    autoOpenedAdminInvitationId.current = invitation.id;
+    openGuestbook(invitation);
+  }, [guestbookInvitation, invitations, user?.role]);
 
   useEffect(() => {
     if (user?.role !== 'user' || !invitations.length) {
@@ -2120,6 +2228,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                 <button type="button" aria-current={buyerMenu === 'dashboard' ? 'page' : undefined} onClick={() => selectBuyerMenu('dashboard')}>Dashboard</button>
                 <button type="button" aria-current={buyerMenu === 'invitations' ? 'page' : undefined} onClick={() => selectBuyerMenu('invitations')}>Undangan</button>
                 <button type="button" aria-current={buyerMenu === 'active' ? 'page' : undefined} onClick={() => selectBuyerMenu('active')}>Undangan Aktif</button>
+                <button type="button" aria-current={buyerMenu === 'guestbook-admin' ? 'page' : undefined} onClick={() => selectBuyerMenu('guestbook-admin')}>Admin Buku Tamu</button>
                 <button type="button" aria-current={buyerMenu === 'guide' ? 'page' : undefined} onClick={() => selectBuyerMenu('guide')}>Cara penggunaan</button>
                 <button type="button" aria-current={buyerMenu === 'scan' ? 'page' : undefined} onClick={() => selectBuyerMenu('scan')}>Scan QR</button>
               </nav>
@@ -2136,7 +2245,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                 </div>
                 <button type="button" className="primary-btn" onClick={() => selectBuyerMenu('invitations')}>Buat atau lanjutkan undangan</button>
               </section>
-              <section className="account-panel buyer-dashboard-guestbook buyer-dashboard-view" hidden={!showBuyerDashboard}>
+            </>
+          ) : null}
+          {user.role === 'user' ? (
+            <section className="buyer-guestbook-management-view" hidden={!showBuyerGuestbookManagement}>
+              <section className="account-panel buyer-dashboard-guestbook">
                 <div className="account-panel-heading">
                   <div><span className="eyebrow">RSVP & ucapan</span><h2>Daftar tamu dan pesan terbaru</h2></div>
                   <div className="account-card-actions">
@@ -2160,33 +2273,30 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                   ))}
                 </div>
               </section>
-            </>
+              <section className="account-panel dashboard-admin-management">
+                <div className="account-panel-heading"><div><span className="eyebrow">Tim acara</span><h2>Admin dashboard buku tamu</h2></div><strong>{dashboardAdmins.admins.length}/{dashboardAdmins.max_admins}</strong></div>
+                <p className="form-hint">Buat maksimal tiga akun admin tambahan. Mereka dapat melihat QR undangan dan membaca buku tamu, tetapi tidak dapat mengedit atau mengelola pembayaran.</p>
+                {!dashboardAdmins.eligible ? <p className="form-hint">Kelola admin tersedia setelah Anda memiliki undangan dengan paket aktif.</p> : null}
+                {dashboardAdmins.eligible && dashboardAdmins.admins.length < dashboardAdmins.max_admins ? (
+                  <form className="affiliate-create-form" onSubmit={createDashboardAdmin}>
+                    <label>Nama admin<input required minLength={2} value={dashboardAdminForm.full_name} onChange={(event) => setDashboardAdminForm({ ...dashboardAdminForm, full_name: event.target.value })} /></label>
+                    <label>Email login<input type="email" required value={dashboardAdminForm.email} onChange={(event) => setDashboardAdminForm({ ...dashboardAdminForm, email: event.target.value })} /></label>
+                    <label>Kata sandi awal<input type="password" minLength={8} required value={dashboardAdminForm.password} onChange={(event) => setDashboardAdminForm({ ...dashboardAdminForm, password: event.target.value })} /></label>
+                    <button className="primary-btn">Buat admin</button>
+                  </form>
+                ) : null}
+                {dashboardAdmins.admins.map((admin) => (
+                  <article className="managed-account-row" key={admin.id}>
+                    <div><strong>{admin.full_name}</strong><span>{admin.email}</span></div>
+                    <span className={`status-label ${admin.active ? 'status-active' : 'status-expired'}`}>{admin.active ? 'Aktif' : 'Nonaktif'}</span>
+                    <button className="secondary-btn" onClick={() => toggleDashboardAdmin(admin)}>{admin.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                  </article>
+                ))}
+              </section>
+            </section>
           ) : null}
           {user.is_test_account ? <p className="account-message buyer-dashboard-view" hidden={!showBuyerDashboard} role="status">Akun tester · akses semua paket tanpa pembayaran hingga {user.test_access_until ? new Date(user.test_access_until).toLocaleDateString('id-ID') : 'masa akses berakhir'}. Undangan aktif mengikuti batas masa akses akun.</p> : null}
           {user.is_demo ? <section className="account-panel demo-account-notice buyer-dashboard-view" hidden={!showBuyerDashboard} role="status"><strong>Akun demo · Paket {user.demo_plan_id}</strong><p>Akses berakhir {new Date(user.demo_until).toLocaleString('id-ID')}. Akun demo hanya dapat mengirim maksimal 2 undangan{user.demo_plan_id === 'business' ? ' untuk seluruh jaringan akun' : ''} dan tidak dapat melakukan pembayaran.</p><span>{invitations.length}/2 undangan digunakan</span></section> : null}
-
-          {user.role === 'user' ? (
-            <section className="account-panel dashboard-admin-management buyer-dashboard-view" hidden={!showBuyerDashboard}>
-              <div className="account-panel-heading"><div><span className="eyebrow">Tim acara</span><h2>Admin dashboard buku tamu</h2></div><strong>{dashboardAdmins.admins.length}/{dashboardAdmins.max_admins}</strong></div>
-              <p className="form-hint">Buat maksimal tiga akun admin tambahan. Mereka dapat melihat QR undangan dan membaca buku tamu, tetapi tidak dapat mengedit atau mengelola pembayaran.</p>
-              {!dashboardAdmins.eligible ? <p className="form-hint">Kelola admin tersedia setelah Anda memiliki undangan dengan paket aktif.</p> : null}
-              {dashboardAdmins.eligible && dashboardAdmins.admins.length < dashboardAdmins.max_admins ? (
-                <form className="affiliate-create-form" onSubmit={createDashboardAdmin}>
-                  <label>Nama admin<input required minLength={2} value={dashboardAdminForm.full_name} onChange={(event) => setDashboardAdminForm({ ...dashboardAdminForm, full_name: event.target.value })} /></label>
-                  <label>Email login<input type="email" required value={dashboardAdminForm.email} onChange={(event) => setDashboardAdminForm({ ...dashboardAdminForm, email: event.target.value })} /></label>
-                  <label>Kata sandi awal<input type="password" minLength={8} required value={dashboardAdminForm.password} onChange={(event) => setDashboardAdminForm({ ...dashboardAdminForm, password: event.target.value })} /></label>
-                  <button className="primary-btn">Buat admin</button>
-                </form>
-              ) : null}
-              {dashboardAdmins.admins.map((admin) => (
-                <article className="managed-account-row" key={admin.id}>
-                  <div><strong>{admin.full_name}</strong><span>{admin.email}</span></div>
-                  <span className={`status-label ${admin.active ? 'status-active' : 'status-expired'}`}>{admin.active ? 'Aktif' : 'Nonaktif'}</span>
-                  <button className="secondary-btn" onClick={() => toggleDashboardAdmin(admin)}>{admin.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                </article>
-              ))}
-            </section>
-          ) : null}
 
           {user.role === 'affiliate' ? (
             <section className="account-panel affiliate-management-panel">
@@ -2608,12 +2718,13 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                       <span>{group === 'active' ? activeInvitations.length : draftInvitations.length}</span>
                     </div> : null}
                     <article className="account-invitation-card">
-                      <div><span className={`status-label status-${invitation.status}`}>{invitation.status}</span><h3>{invitation.title}</h3><p>{user.is_test_account ? 'Business · aktif selamanya' : `${plan?.name || invitation.plan_id} · aktif sampai ${displayDate(invitation.active_until)}`}</p><p className="invitation-link-label">{active ? buildPersonalizedInvitationUrl(invitation.slug, '') : 'Link share terbuka setelah pembayaran dan publish.'}</p>{invitation.status === 'published' ? <p className="invitation-link-label">Dashboard RSVP: {createOwnerGuestbookUrl(invitation.slug)}</p> : null}</div>
+                      <div><span className={`status-label status-${invitation.status}`}>{invitation.status}</span><h3>{invitation.title}</h3><p>{user.is_test_account ? 'Business · aktif selamanya' : `${plan?.name || invitation.plan_id} · aktif sampai ${displayDate(invitation.active_until)}`}</p><p className="invitation-link-label">{active && invitation.status === 'published' ? buildPersonalizedInvitationUrl(invitation.slug, '') : 'Link publik aktif setelah undangan diterbitkan.'}</p>{invitation.status === 'published' ? <p className="invitation-link-label">Dashboard RSVP: {createOwnerGuestbookUrl(invitation.slug)}</p> : null}</div>
                       <div className="account-card-actions">
                         <button className="secondary-btn" onClick={() => setPreviewInvitation(invitation)}>Preview</button>
                         <button className="secondary-btn" onClick={() => openGuestbook(invitation)}>RSVP & Buku Tamu</button>
                         {user.role === 'user' ? <button className="secondary-btn" onClick={() => editInvitation(invitation)}>Edit</button> : null}
-                        {user.role === 'user' && active && invitation.status !== 'published' ? <button className="primary-btn" onClick={() => publishInvitation(invitation)}>Publish</button> : null}
+                        {user.role === 'user' && invitation.status === 'draft' ? <button type="button" className="secondary-btn" disabled={deletingInvitationId === invitation.id} onClick={() => deleteDraftInvitation(invitation)}>{deletingInvitationId === invitation.id ? 'Menghapus…' : 'Hapus draft'}</button> : null}
+                        {user.role === 'user' && active ? <button type="button" className={invitation.status === 'published' ? 'secondary-btn' : 'primary-btn'} onClick={() => toggleInvitationPublish(invitation)}>{invitation.status === 'published' ? 'Unpublish' : 'Publish'}</button> : null}
                         {user.role === 'user' && active && invitation.status === 'published' ? <button className="secondary-btn" onClick={() => { setWhatsAppInvitationId(invitation.id); setShareDialogInvitationId(invitation.id); setShareDialogType('whatsapp'); setWhatsAppSendMode('choice'); setWhatsAppPhone(''); setWhatsAppName(''); setWhatsAppRecipients(''); setRecipientPreview([]); setRecipientCategoryFilter('all'); setWhatsAppQueue([]); setWhatsAppQueueIndex(0); setWhatsAppMessage(`${WHATSAPP_GREETING_PREFIX}Kami mengundang Anda ke acara ${invitation.title}.`); setError(''); setMessage(''); }}>Kirim via WhatsApp</button> : null}
                         {user.role === 'user' && !active ? <>
                           <label className="payment-method-select">Paket aktivasi<select value={activationPlan?.id || ''} onChange={(event) => {
@@ -2734,7 +2845,6 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                       <GuestShareGenerator
                         invitation={invitation}
                         isActive={active}
-                        isPublished={invitation.status === 'published'}
                       />
                       {user.role === 'user' && invitation.status === 'draft'
                         ? <DraftTestShare invitation={invitation} token={token} />
@@ -2825,13 +2935,13 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                 <li><strong>Lengkapi detail undangan.</strong><span>Isi nama, waktu, lokasi, peta, foto, dan informasi lain yang ingin dibagikan kepada tamu.</span></li>
                 <li><strong>Simpan lalu periksa preview.</strong><span>Simpan rancangan sebagai draft, kemudian gunakan tombol Preview untuk memastikan semua informasi sudah benar.</span></li>
                 <li><strong>Aktifkan dan publikasikan.</strong><span>Selesaikan pembayaran paket bila diperlukan, lalu pilih Publish agar tautan undangan dapat dibuka oleh tamu.</span></li>
-                <li><strong>Bagikan dan pantau tamu.</strong><span>Kirim tautan undangan melalui WhatsApp. Buka RSVP & Buku Tamu untuk membaca konfirmasi kehadiran atau memindai tiket barcode saat acara.</span></li>
+                  <li><strong>Bagikan dan pantau tamu.</strong><span>Kirim tautan undangan melalui WhatsApp. Buka RSVP & Buku Tamu untuk membaca konfirmasi, mencari tamu dengan nama atau nomor HP, menandai hadir secara manual, atau memindai tiket QR.</span></li>
               </ol>
               <button type="button" className="secondary-btn" onClick={() => selectBuyerMenu('invitations')}>Mulai kelola undangan</button>
             </section>
           ) : null}
 
-          {(user.role === 'user' && buyerMenu === 'scan') || (user.role !== 'user' && guestbookInvitation) ? (
+          {(user.role === 'user' && buyerMenu === 'scan') || user.role === 'dashboard_admin' || (user.role !== 'user' && guestbookInvitation) ? (
             <section className="account-panel guestbook-management-panel buyer-scan-view">
               <div className="account-panel-heading">
                 <div>
@@ -2841,9 +2951,9 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                 </div>
                 {guestbookInvitation ? <button className="text-button" onClick={() => setGuestbookInvitation(null)}>Tutup buku tamu</button> : null}
               </div>
-              {user.role === 'user' ? (
+              {['user', 'dashboard_admin'].includes(user.role) ? (
                 <label className="scan-invitation-select">
-                  Pilih undangan yang akan dipindai
+                  Pilih undangan yang dikelola
                   <select
                     value={guestbookInvitation?.id || ''}
                     onChange={(event) => {
@@ -2860,7 +2970,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                     {checkInInvitations.map((invitation) => <option key={invitation.id} value={invitation.id}>{invitation.title}</option>)}
                   </select>
                   {!checkInInvitations.length ? (
-                    <span>Belum ada undangan aktif yang dapat dipindai. Aktifkan dan publikasikan undangan terlebih dahulu.</span>
+                    <span>Belum ada undangan aktif yang dapat dikelola.</span>
                   ) : null}
                 </label>
               ) : null}
@@ -2871,9 +2981,9 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                   <button className="secondary-btn" type="button" onClick={() => exportGuestbook(ownerGuestbook, `rsvp-${guestbookInvitation.slug}.xlsx`, invitationTickets)} disabled={!ownerGuestbook.length && !invitationTickets.length}>Unduh RSVP .xlsx</button>
                 </div>
                 <div className="guestbook-summary">
-                    <strong>{ownerGuestbook.filter((entry) => entry.source !== 'barcode_check_in' && entry.attendance === 'attending').length}</strong><span>akan hadir</span>
-                    <strong>{invitationTickets.filter((ticket) => ticket.checked_in_at).length}</strong><span>check-in barcode</span>
-                    <strong>{ownerGuestbook.filter((entry) => entry.source !== 'barcode_check_in').length}</strong><span>total RSVP</span>
+                    <strong>{ownerGuestbook.filter((entry) => !isTicketCheckInEntry(entry) && entry.attendance === 'attending').length}</strong><span>akan hadir</span>
+                    <strong>{invitationTickets.filter((ticket) => ticket.checked_in_at).length}</strong><span>check-in</span>
+                    <strong>{ownerGuestbook.filter((entry) => !isTicketCheckInEntry(entry)).length}</strong><span>total RSVP</span>
                   </div>
                   <div className="guestbook-checkin">
                     <h3>Scan tiket QR tamu</h3>
@@ -2883,20 +2993,42 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                   </div>
                   <section className="invitation-recipient-roster">
                     <h3>Daftar tamu undangan</h3>
-                    <p className="form-hint">Semua tamu yang sudah dibuatkan tiket undangan. Konfirmasi hadir dan keterangan check-in hanya terisi setelah tiket dipindai.</p>
+                    <p className="form-hint">Cari berdasarkan nama atau nomor HP. Check-in dapat dilakukan dengan memindai QR atau menandai hadir secara manual.</p>
+                    <label className="invitation-ticket-search">
+                      Cari tamu
+                      <input
+                        type="search"
+                        value={ticketSearchQuery}
+                        onChange={(event) => setTicketSearchQuery(event.target.value)}
+                        placeholder="Nama atau nomor HP"
+                      />
+                    </label>
                     {invitationTickets.length ? <div className="invitation-recipient-table-wrap"><table className="invitation-recipient-table">
-                      <thead><tr><th>Nama tamu</th><th>Nomor WhatsApp</th><th>Konfirmasi kehadiran</th><th>Keterangan</th><th>Waktu check-in</th></tr></thead>
-                      <tbody>{invitationTickets.map((ticket) => <tr key={ticket.id}>
+                      <thead><tr><th>Nama tamu</th><th>Nomor WhatsApp</th><th>Konfirmasi kehadiran</th><th>Cara check-in</th><th>Waktu check-in</th><th>Aksi</th></tr></thead>
+                      <tbody>{visibleInvitationTickets.map((ticket) => <tr key={ticket.id}>
                         <td>{ticket.name}</td>
                         <td>{ticket.phone}</td>
                         <td>{ticket.checked_in_at ? 'Hadir' : ''}</td>
-                        <td>{ticket.checked_in_at ? 'Check-in kehadiran melalui barcode undangan.' : ''}</td>
+                        <td>{ticket.checked_in_at ? (ticket.check_in_method === 'manual' ? 'Manual' : 'QR') : ''}</td>
                         <td>{ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString('id-ID') : ''}</td>
+                        <td>
+                          {['user', 'dashboard_admin'].includes(user.role) ? (
+                            <button
+                              className="secondary-btn"
+                              type="button"
+                              disabled={Boolean(ticket.checked_in_at) || manualCheckInTicketId === ticket.id}
+                              onClick={() => handleManualTicketCheckIn(ticket)}
+                            >
+                              {ticket.checked_in_at ? 'Sudah hadir' : manualCheckInTicketId === ticket.id ? 'Menyimpan…' : 'Tandai hadir'}
+                            </button>
+                          ) : null}
+                        </td>
                       </tr>)}</tbody>
                     </table></div> : <p className="form-hint">Belum ada tiket tamu yang dibuat untuk undangan ini.</p>}
+                    {invitationTickets.length > 0 && !visibleInvitationTickets.length ? <p className="form-hint">Tidak ada tamu yang cocok dengan pencarian.</p> : null}
                   </section>
                   <div className="owner-guestbook-list">
-                    {ownerGuestbook.filter((entry) => entry.source !== 'barcode_check_in').length ? ownerGuestbook.filter((entry) => entry.source !== 'barcode_check_in').map((entry) => (
+                    {ownerGuestbook.filter((entry) => !isTicketCheckInEntry(entry)).length ? ownerGuestbook.filter((entry) => !isTicketCheckInEntry(entry)).map((entry) => (
                       <article key={entry.id} className={entry.status === 'hidden' ? 'is-hidden' : ''}>
                         <div>
                           <strong>{entry.name}</strong>
@@ -2913,8 +3045,8 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                     )) : <p className="form-hint">Belum ada RSVP atau ucapan untuk undangan ini.</p>}
                   </div>
                 </>
-              ) : user.role === 'user' ? (
-                <p className="form-hint">Pilih salah satu undangan aktif untuk menampilkan RSVP, buku tamu, dan pemindai QR.</p>
+              ) : ['user', 'dashboard_admin'].includes(user.role) ? (
+                <p className="form-hint">Pilih salah satu undangan aktif untuk menampilkan daftar tamu dan mengelola check-in.</p>
               ) : null}
             </section>
           ) : null}

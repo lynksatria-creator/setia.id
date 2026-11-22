@@ -993,11 +993,14 @@ async def activate_invitation(payment):
     await db.invitations.update_one(
         {"id": payment["invitation_id"]},
         {"$set": {
-            "status": "active",
+            "status": "published",
             "payment_id": payment["id"],
             **({"plan_id": plan_id} if plan_id else {}),
             "activated_at": now.isoformat(),
+            "published_at": now.isoformat(),
             "active_until": expires_at.isoformat(),
+            "pending_payment_id": None,
+            "draft_test_share_batch_id": None,
             "package_entitlements": payment.get("package_entitlements", package_entitlements(
                 next((plan for plan in DEFAULT_BILLING_CONFIG["plans"] if plan["id"] == plan_id), {})
             )),
@@ -2330,6 +2333,39 @@ async def update_my_invitation(invitation_id: str, payload: InvitationUpdate, cu
     return await get_owned_invitation(invitation_id, current_user["id"])
 
 
+@api_router.delete("/invitations/{invitation_id}")
+async def delete_my_draft_invitation(invitation_id: str, current_user=Depends(get_current_user)):
+    await require_dashboard_owner(current_user)
+    invitation = await get_owned_invitation(invitation_id, current_user["id"])
+    if invitation.get("status") != "draft":
+        raise HTTPException(status_code=409, detail="Hanya undangan draft yang dapat dihapus.")
+    if invitation.get("payment_id") or invitation.get("pending_payment_id"):
+        raise HTTPException(
+            status_code=409,
+            detail="Draft memiliki pembayaran yang sedang diproses atau sudah dibayar.",
+        )
+
+    pending_payment = await db.payment_orders.find_one({
+        "owner_id": current_user["id"],
+        "invitation_id": invitation_id,
+        "status": "pending",
+    }, {"_id": 0, "id": 1})
+    if pending_payment:
+        raise HTTPException(
+            status_code=409,
+            detail="Draft memiliki pembayaran yang sedang diproses atau sudah dibayar.",
+        )
+
+    result = await db.invitations.delete_one({
+        "id": invitation_id,
+        "owner_id": current_user["id"],
+        "status": "draft",
+    })
+    if not result.deleted_count:
+        raise HTTPException(status_code=409, detail="Draft berubah saat dihapus. Muat ulang lalu coba lagi.")
+    return {"status": "deleted"}
+
+
 @api_router.post("/invitations/{invitation_id}/draft-test-shares")
 async def create_draft_test_shares(
     invitation_id: str,
@@ -2394,14 +2430,25 @@ async def publish_invitation(invitation_id: str, current_user=Depends(get_curren
         await db.invitations.update_one({"id": invitation_id}, {"$set": {"status": "expired"}})
         raise HTTPException(status_code=402, detail="Masa aktif paket berakhir. Perpanjang paket untuk publish.")
 
-    await db.invitations.update_one(
-        {"id": invitation_id},
+    if invitation["status"] == "published":
+        result = await db.invitations.update_one(
+            {"id": invitation_id, "owner_id": current_user["id"], "status": "published"},
+            {"$set": {"status": "active"}, "$unset": {"published_at": ""}},
+        )
+        if not result.matched_count:
+            raise HTTPException(status_code=409, detail="Status undangan berubah. Muat ulang lalu coba lagi.")
+        return {"status": "active", "active_until": invitation["active_until"]}
+
+    result = await db.invitations.update_one(
+        {"id": invitation_id, "owner_id": current_user["id"], "status": "active"},
         {"$set": {
             "status": "published",
             "published_at": datetime.now(timezone.utc).isoformat(),
             "draft_test_share_batch_id": None,
         }},
     )
+    if not result.matched_count:
+        raise HTTPException(status_code=409, detail="Status undangan berubah. Muat ulang lalu coba lagi.")
     return {"status": "published", "url": f"/i/{invitation['slug']}", "active_until": invitation["active_until"]}
 
 
@@ -2773,6 +2820,7 @@ async def create_invitation_tickets(
             "token": ticket["token"],
             "delivery_status": ticket.get("delivery_status", "pending"),
             "checked_in_at": ticket.get("checked_in_at"),
+            "check_in_method": ticket.get("check_in_method"),
             "created_at": ticket.get("created_at"),
         })
     return {"tickets": tickets}
@@ -2795,6 +2843,7 @@ async def list_invitation_tickets(invitation_id: str, current_user=Depends(get_c
         "delivery_error": ticket.get("delivery_error"),
         "sent_at": ticket.get("sent_at"),
         "checked_in_at": ticket.get("checked_in_at"),
+        "check_in_method": ticket.get("check_in_method"),
         "created_at": ticket.get("created_at"),
     } for ticket in tickets]}
 
@@ -3072,17 +3121,19 @@ async def ensure_ticket_guestbook_entry(ticket, invitation_id: str, owner_id: st
     if entry is not None:
         return entry
     checked_in_at = ticket["checked_in_at"]
+    check_in_method = ticket.get("check_in_method", "qr")
+    source = "manual_check_in" if check_in_method == "manual" else "barcode_check_in"
     entry = {
         "id": ticket["id"],
         "ticket_id": ticket["id"],
         "invitation_id": invitation_id,
         "owner_id": owner_id,
         "name": ticket["name"],
-        "message": "Check-in kehadiran melalui barcode undangan.",
+        "message": "Check-in kehadiran secara manual." if check_in_method == "manual" else "Check-in kehadiran melalui barcode undangan.",
         "attendance": "attending",
         "guests": 1,
         "status": "hidden",
-        "source": "barcode_check_in",
+        "source": source,
         "created_at": checked_in_at,
         "checked_in_at": checked_in_at,
     }
@@ -3091,6 +3142,29 @@ async def ensure_ticket_guestbook_entry(ticket, invitation_id: str, owner_id: st
     except DuplicateKeyError:
         entry = await db.guestbook_entries.find_one({"ticket_id": ticket["id"]}, {"_id": 0})
     return entry
+
+
+async def record_invitation_ticket_check_in(invitation, ticket, check_in_method: str):
+    if ticket.get("checked_in_at"):
+        entry = await ensure_ticket_guestbook_entry(ticket, invitation["id"], invitation["owner_id"])
+        return {"already_checked_in": True, "entry": entry}
+
+    checked_in_at = datetime.now(timezone.utc).isoformat()
+    result = await db.invitation_tickets.update_one(
+        {"id": ticket["id"], "checked_in_at": {"$exists": False}},
+        {"$set": {"checked_in_at": checked_in_at, "check_in_method": check_in_method}},
+    )
+    if not result.modified_count:
+        ticket = await db.invitation_tickets.find_one({"id": ticket["id"]}, {"_id": 0})
+        if ticket is None:
+            raise HTTPException(status_code=404, detail="Tiket undangan tidak ditemukan.")
+        entry = await ensure_ticket_guestbook_entry(ticket, invitation["id"], invitation["owner_id"])
+        return {"already_checked_in": True, "entry": entry}
+
+    ticket["checked_in_at"] = checked_in_at
+    ticket["check_in_method"] = check_in_method
+    entry = await ensure_ticket_guestbook_entry(ticket, invitation["id"], invitation["owner_id"])
+    return {"already_checked_in": False, "entry": entry}
 
 
 @api_router.post("/invitations/{invitation_id}/check-in")
@@ -3108,25 +3182,27 @@ async def check_in_invitation_ticket(
         raise HTTPException(status_code=404, detail="Barcode tidak cocok dengan undangan ini.")
 
     await db.guestbook_entries.create_index([("ticket_id", 1)], unique=True, sparse=True)
-    if ticket.get("checked_in_at"):
-        entry = await ensure_ticket_guestbook_entry(ticket, invitation_id, invitation["owner_id"])
-        return {"already_checked_in": True, "entry": entry}
+    return await record_invitation_ticket_check_in(invitation, ticket, "qr")
 
-    checked_in_at = datetime.now(timezone.utc).isoformat()
-    result = await db.invitation_tickets.update_one(
-        {"id": ticket["id"], "checked_in_at": {"$exists": False}},
-        {"$set": {"checked_in_at": checked_in_at}},
+
+@api_router.post("/invitations/{invitation_id}/tickets/{ticket_id}/check-in")
+async def manually_check_in_invitation_ticket(
+    invitation_id: str,
+    ticket_id: str,
+    current_user=Depends(get_current_user),
+):
+    if current_user.get("role") not in {"user", "dashboard_admin"}:
+        raise HTTPException(status_code=403, detail="Check-in manual hanya tersedia bagi pemilik acara dan admin buku tamu.")
+    invitation = await get_dashboard_invitation(invitation_id, current_user)
+    ticket = await db.invitation_tickets.find_one(
+        {"id": ticket_id, "invitation_id": invitation_id},
+        {"_id": 0},
     )
-    if not result.modified_count:
-        ticket = await db.invitation_tickets.find_one({"id": ticket["id"]}, {"_id": 0})
-        if ticket is None:
-            raise HTTPException(status_code=404, detail="Tiket undangan tidak ditemukan.")
-        entry = await ensure_ticket_guestbook_entry(ticket, invitation_id, invitation["owner_id"])
-        return {"already_checked_in": True, "entry": entry}
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Tamu tidak ditemukan pada undangan ini.")
 
-    ticket["checked_in_at"] = checked_in_at
-    entry = await ensure_ticket_guestbook_entry(ticket, invitation_id, invitation["owner_id"])
-    return {"already_checked_in": False, "entry": entry}
+    await db.guestbook_entries.create_index([("ticket_id", 1)], unique=True, sparse=True)
+    return await record_invitation_ticket_check_in(invitation, ticket, "manual")
 
 
 @api_router.get("/invitations/{invitation_id}/guestbook")

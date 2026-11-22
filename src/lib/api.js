@@ -88,6 +88,7 @@ export const invitationsApi = {
   list: (token) => apiRequest('/invitations', { token }),
   create: (token, data) => apiRequest('/invitations', { token, method: 'POST', body: JSON.stringify(data) }),
   update: (token, id, data) => apiRequest(`/invitations/${id}`, { token, method: 'PATCH', body: JSON.stringify(data) }),
+  delete: (token, id) => apiRequest(`/invitations/${id}`, { token, method: 'DELETE' }),
   createDraftTestShares: (token, id, recipients) => apiRequest(`/invitations/${id}/draft-test-shares`, {
     token,
     method: 'POST',
@@ -125,6 +126,10 @@ export const guestbookApi = {
   updateTicketDelivery: (token, invitationId, ticketId, status) => apiRequest(
     `/invitations/${invitationId}/tickets/${ticketId}`,
     { token, method: 'PATCH', body: JSON.stringify({ status }) },
+  ),
+  checkInTicketManually: (token, invitationId, ticketId) => apiRequest(
+    `/invitations/${invitationId}/tickets/${ticketId}/check-in`,
+    { token, method: 'POST' },
   ),
   whatsappCloudStatus: (token) => apiRequest('/whatsapp/cloud-status', { token }),
   sendBulkWhatsApp: (token, invitationId, ticketId) => apiRequest(

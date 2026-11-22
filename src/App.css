@@ -6206,6 +6206,26 @@ input {
   gap: 8px;
 }
 
+.invitation-ticket-search {
+  display: grid;
+  max-width: 420px;
+  gap: 7px;
+  color: #40534a;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.invitation-ticket-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid rgba(32, 53, 46, 0.18);
+  border-radius: 4px;
+  background: #fff;
+  color: #26392f;
+  font: inherit;
+}
+
 .invitation-recipient-roster h3 {
   margin: 0;
   color: #294b3e;
@@ -6418,6 +6438,40 @@ input {
   border-left: 5px solid var(--inv-primary-accent);
   background: color-mix(in srgb, #111827, transparent 22%);
   text-align: left;
+}
+
+@media (max-width: 768px) {
+  .wedding-cover-model-envelope .wedding-cover-inner {
+    width: min(520px, calc(100% - 40px));
+    max-height: calc(100svh - 48px);
+    gap: clamp(10px, 2.4vh, 18px);
+    padding: clamp(22px, 4vh, 32px) clamp(18px, 4vw, 26px);
+    overflow-y: auto;
+  }
+
+  .wedding-cover-model-envelope .wedding-cover-inner h1 {
+    font-size: clamp(2.5rem, 7vw, 4rem);
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 480px) {
+  .wedding-cover-model-envelope .wedding-cover-inner {
+    width: calc(100% - 32px);
+    max-height: calc(100svh - 36px);
+    gap: 10px;
+    padding: 18px 14px;
+    border-radius: 14px;
+  }
+
+  .wedding-cover-model-envelope .wedding-cover-inner h1 {
+    font-size: clamp(2rem, 10vw, 3rem);
+  }
+
+  .wedding-cover-model-envelope .wedding-cover-inner .wedding-open-button {
+    width: min(100%, 280px);
+    min-height: 44px;
+  }
 }
 
 .wedding-motion-none *,

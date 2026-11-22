@@ -1067,12 +1067,16 @@ const mountPublishedInvitationDashboard = (planId, settings = {}) => {
   };
   sessionStorage.setItem('undangan.id.session', JSON.stringify({
     access_token: 'test-token',
-    user: { id: 'user-1', full_name: 'Test User', email: 'test@example.com', role: 'user', is_test_account: false },
+    user: { id: 'user-1', full_name: 'Test User', email: 'test@example.com', role: settings.userRole || 'user', is_test_account: false },
   }));
-  vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+  const deletedInvitationIds = new Set();
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
     const path = new URL(url, window.location.origin).pathname;
+    if (options.method === 'DELETE' && path.includes('/invitations/')) {
+      deletedInvitationIds.add(path.split('/').pop());
+    }
     const payload = path.endsWith('/auth/me')
-      ? { user: { id: 'user-1', full_name: 'Test User', email: 'test@example.com', role: 'user', is_test_account: false } }
+      ? { user: { id: 'user-1', full_name: 'Test User', email: 'test@example.com', role: settings.userRole || 'user', is_test_account: false } }
       : path.endsWith('/billing/config')
         ? { plans: settings.billingPlans || [{ id: planId, name: planId, price: 599000, duration_days: 365, slug_mode: planId === 'basic' ? 'generated' : 'custom', ...(settings.planConfig || {}) }], payment_methods: settings.paymentMethods || [] }
         : path.endsWith('/dashboard-admins')
@@ -1085,6 +1089,17 @@ const mountPublishedInvitationDashboard = (planId, settings = {}) => {
               ? settings.guestbookEntries || []
           : path.includes('/send-whatsapp') && options.method === 'POST'
             ? { id: path.split('/').slice(-2)[0], delivery_status: 'sent', whatsapp_message_id: 'wamid-test' }
+          : path.includes('/tickets/') && path.endsWith('/check-in') && options.method === 'POST'
+            ? {
+              already_checked_in: false,
+              entry: {
+            id: path.split('/').slice(-2)[0],
+            ticket_id: path.split('/').slice(-2)[0],
+            source: 'manual_check_in',
+            name: settings.invitationTickets?.find((ticket) => ticket.id === path.split('/').slice(-2)[0])?.name || 'Tamu',
+            checked_in_at: '2026-10-12T10:00:00+00:00',
+              },
+            }
         : path.includes('/tickets/') && options.method === 'PATCH'
           ? { id: path.split('/').pop(), delivery_status: JSON.parse(options.body).status }
         : path.endsWith('/tickets') && options.method === 'POST'
@@ -1101,7 +1116,7 @@ const mountPublishedInvitationDashboard = (planId, settings = {}) => {
           : path.endsWith('/payments')
             ? { id: 'payment-1', amount: 249000, manual_details: { bank_name: 'Bank' } }
           : path.endsWith('/invitations')
-            ? settings.invitations || [invitation]
+            ? (settings.invitations || [invitation]).filter((item) => !deletedInvitationIds.has(item.id))
           : [invitation];
     return {
       ok: true,
@@ -1235,10 +1250,21 @@ test('guestbook separates RSVP responses from the full ticket recipient list', a
 
   expect(await screen.findByRole('table')).toBeDefined();
   expect(screen.getByText('Daftar tamu undangan')).toBeDefined();
-  expect(screen.getByText('Check-in kehadiran melalui barcode undangan.')).toBeDefined();
+  expect(screen.getByText('QR', { selector: 'td' })).toBeDefined();
   expect(screen.getByText('Bima')).toBeDefined();
   expect(screen.getByText('Hadir')).toBeDefined();
   expect(screen.getAllByText('Sampai bertemu.').length).toBeGreaterThan(0);
+
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Cari tamu' }), { target: { value: '6289876' } });
+  expect(screen.getByText('Bima')).toBeDefined();
+  expect(screen.queryByText('Alya', { selector: 'td' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Tandai hadir' }));
+  expect(await screen.findByText('Manual')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Sudah hadir' }).disabled).toBe(true);
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/invitations/invitation-1/tickets/ticket-not-scanned/check-in'),
+    expect.objectContaining({ method: 'POST' }),
+  );
 });
 
 test('owner can copy the dashboard RSVP link and open the generated public RSVP link', async () => {
@@ -1265,6 +1291,14 @@ test('owner can copy the dashboard RSVP link and open the generated public RSVP 
   if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
   else delete navigator.clipboard;
   sessionStorage.clear();
+});
+
+test('dashboard admin opens the single active invitation belonging to its owner', async () => {
+  mountPublishedInvitationDashboard('basic', { userRole: 'dashboard_admin' });
+
+  expect(await screen.findByText('Daftar tamu undangan')).toBeDefined();
+  expect(screen.getByLabelText('Pilih undangan yang dikelola').value).toBe('invitation-1');
+  expect(screen.getByRole('option', { name: 'Hari Bahagia' })).toBeDefined();
 });
 
 test('routes an RSVP fragment to the owner dashboard and preserves its guestbook through login', async () => {
@@ -1532,7 +1566,7 @@ test('buyer menu separates active invitations, hides higher-tier package cards, 
         title: 'Hari Bahagia',
         slug: 'hari-bahagia',
         plan_id: 'premium',
-        status: 'published',
+        status: 'active',
         active_until: '9999-12-31T23:59:59+00:00',
         content: {},
       },
@@ -1561,6 +1595,7 @@ test('buyer menu separates active invitations, hides higher-tier package cards, 
   await openActiveInvitationsMenu();
   expect(new URLSearchParams(window.location.search).get('menu')).toBe('active');
   expect(await screen.findByText('Hari Bahagia')).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Publish', exact: true })).toBeDefined();
   expect(screen.queryByText('Draft Keluarga')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Undangan', exact: true }));
@@ -1581,6 +1616,41 @@ test('buyer menu separates active invitations, hides higher-tier package cards, 
   expect(screen.getByRole('button', { name: /scan barcode dengan kamera/i })).toBeDefined();
 });
 
+test('owner can delete a draft after confirmation and refresh the invitation list', async () => {
+  mountPublishedInvitationDashboard('basic', { status: 'draft', activeUntil: null });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Hapus draft' }));
+
+  expect(await screen.findByText('Draft undangan berhasil dihapus.')).toBeDefined();
+  expect(screen.queryByText('Hari Bahagia')).toBeNull();
+  const deleteRequest = globalThis.fetch.mock.calls.find(([url, options]) => (
+    new URL(url, window.location.origin).pathname.endsWith('/invitations/invitation-1')
+    && options.method === 'DELETE'
+  ));
+  expect(deleteRequest).toBeDefined();
+  expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Hapus draft "Hari Bahagia"?'));
+
+  confirm.mockRestore();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+test('guestbook and guest admin management are in their own menu', async () => {
+  mountPublishedInvitationDashboard('basic');
+
+  expect(await screen.findByRole('heading', { name: /semua kebutuhan undangan/i })).toBeDefined();
+  expect(screen.queryByRole('heading', { name: /daftar tamu dan pesan terbaru/i })).toBeNull();
+  expect(screen.queryByRole('heading', { name: /admin dashboard buku tamu/i })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Admin Buku Tamu', exact: true }));
+
+  expect(new URLSearchParams(window.location.search).get('menu')).toBe('guestbook-admin');
+  expect(await screen.findByRole('heading', { name: /daftar tamu dan pesan terbaru/i })).toBeDefined();
+  expect(screen.getByRole('heading', { name: /admin dashboard buku tamu/i })).toBeDefined();
+});
+
 test('a dashboard menu deep link opens the requested section', async () => {
   mountPublishedInvitationDashboard('basic', { dashboardPath: '/undangan-dashboard?menu=guide' });
 
@@ -1589,7 +1659,7 @@ test('a dashboard menu deep link opens the requested section', async () => {
 });
 
 test('the event dashboard opens a camera scanner in its guestbook', async () => {
-  mountPublishedInvitationDashboard('basic');
+  mountPublishedInvitationDashboard('basic', { status: 'active' });
 
   await openActiveInvitationsMenu();
   fireEvent.click(await screen.findByRole('button', { name: /rsvp & buku tamu/i }));
