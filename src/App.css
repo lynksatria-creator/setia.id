@@ -5091,6 +5091,24 @@ input {
   color: var(--public-primary, #2d4037);
 }
 
+.public-invitation-page.is-cover-locked {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x pinch-zoom;
+}
+
+.public-invitation-page.is-cover-locked .wedding-cover {
+  height: 100%;
+  min-height: 0;
+}
+
 .public-invitation-cover {
   --public-primary: #2d4037;
 }
@@ -6256,6 +6274,22 @@ input {
   background: #f6f6f1;
   color: #40534a;
   font-weight: 700;
+}
+
+.invitation-recipient-table th:first-child,
+.invitation-recipient-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.invitation-recipient-table th:first-child {
+  z-index: 2;
+  background: #f6f6f1;
+}
+
+.invitation-recipient-table td:first-child {
+  background: #fff;
 }
 
 .invitation-recipient-table tr:last-child td {

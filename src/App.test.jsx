@@ -1302,6 +1302,27 @@ test('dashboard admin opens the single active invitation belonging to its owner'
   expect(screen.getByRole('option', { name: 'Hari Bahagia' })).toBeDefined();
 });
 
+test('dashboard admin can mark a guest present manually', async () => {
+  mountPublishedInvitationDashboard('basic', {
+    userRole: 'dashboard_admin',
+    invitationTickets: [{
+      id: 'ticket-admin-check-in',
+      name: 'Alya',
+      phone: '6281234567890',
+      checked_in_at: null,
+    }],
+  });
+
+  expect(await screen.findByText('Daftar tamu undangan')).toBeDefined();
+  fireEvent.click(await screen.findByRole('button', { name: 'Tandai hadir' }));
+
+  expect(await screen.findByText('Manual')).toBeDefined();
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/invitations/invitation-1/tickets/ticket-admin-check-in/check-in'),
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
 test('routes an RSVP fragment to the owner dashboard and preserves its guestbook through login', async () => {
   sessionStorage.clear();
   window.history.pushState({}, '', '/i/aulia-farhan-6bcd575#rsvp');

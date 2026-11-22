@@ -69,7 +69,7 @@ test('uses the selected event category instead of wedding copy for non-couple in
   expect(container.querySelector('.wedding-cover').textContent).not.toContain('Our Nikah');
 });
 
-test('shows a QR code for the public invitation link', () => {
+test('does not present a generic invitation link QR as an attendance ticket', () => {
   const invitation = {
     title: 'Aqiqah Naira',
     slug: 'aqiqah-naira',
@@ -78,5 +78,21 @@ test('shows a QR code for the public invitation link', () => {
 
   const { container } = render(<PublicInvitation slug={invitation.slug} invitation={invitation} />);
 
-  expect(container.querySelector('.wedding-public-link-qr svg title')).toHaveTextContent('QR undangan Aqiqah');
+  expect(container.querySelector('.wedding-public-link-qr')).toBeNull();
+});
+
+test('locks full-page invitation scrolling until the guest opens the cover', () => {
+  const invitation = {
+    title: 'Alya & Bima',
+    slug: 'alya-bima',
+    content: { event_type: 'Pernikahan', template_id: 'luxury-gold' },
+  };
+
+  const { container } = render(<PublicInvitation
+    slug={invitation.slug}
+    invitation={invitation}
+    isStandalonePage
+  />);
+
+  expect(container.querySelector('.public-invitation-page')).toHaveClass('is-cover-locked');
 });

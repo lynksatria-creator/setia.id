@@ -9,6 +9,7 @@ import { createOwnerGuestbookUrl } from '../lib/ownerGuestbookUrl';
 import { createWhatsAppUrl } from '../lib/whatsapp';
 import { regionalInvitationTemplates } from '../lib/regionalInvitationTemplates';
 import { createTicketCheckInMessage } from '../lib/ticketCheckInMessage';
+import { extractNuansaInviteTicketToken } from '../lib/ticketQr';
 import { PaymentReturnBanner } from '../components/PaymentReturnBanner';
 
 const MAX_INVITATION_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -1954,14 +1955,8 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       setTicketScanStatus(selectionError);
       return;
     }
-    let ticketToken = '';
     try {
-      const ticketUrl = new URL(scannedValue, window.location.origin);
-      const ticketPath = ticketUrl.pathname.match(/^\/undangan-ticket\/([A-Za-z0-9_-]{32,64})$/);
-      if (!['http:', 'https:'].includes(ticketUrl.protocol) || !ticketPath) {
-        throw new Error('QR yang dipindai bukan tiket barcode Nuansa Invite.');
-      }
-      ticketToken = ticketPath[1];
+      const ticketToken = extractNuansaInviteTicketToken(scannedValue);
       const result = await guestbookApi.checkInTicket(token, guestbookInvitation.id, ticketToken);
       if (result.entry) {
         setOwnerGuestbook((current) => [result.entry, ...current.filter((entry) => entry.id !== result.entry.id)]);
@@ -3004,13 +2999,8 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                       />
                     </label>
                     {invitationTickets.length ? <div className="invitation-recipient-table-wrap"><table className="invitation-recipient-table">
-                      <thead><tr><th>Nama tamu</th><th>Nomor WhatsApp</th><th>Konfirmasi kehadiran</th><th>Cara check-in</th><th>Waktu check-in</th><th>Aksi</th></tr></thead>
+                      <thead><tr><th>Aksi</th><th>Nama tamu</th><th>Nomor WhatsApp</th><th>Konfirmasi kehadiran</th><th>Cara check-in</th><th>Waktu check-in</th></tr></thead>
                       <tbody>{visibleInvitationTickets.map((ticket) => <tr key={ticket.id}>
-                        <td>{ticket.name}</td>
-                        <td>{ticket.phone}</td>
-                        <td>{ticket.checked_in_at ? 'Hadir' : ''}</td>
-                        <td>{ticket.checked_in_at ? (ticket.check_in_method === 'manual' ? 'Manual' : 'QR') : ''}</td>
-                        <td>{ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString('id-ID') : ''}</td>
                         <td>
                           {['user', 'dashboard_admin'].includes(user.role) ? (
                             <button
@@ -3023,6 +3013,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                             </button>
                           ) : null}
                         </td>
+                        <td>{ticket.name}</td>
+                        <td>{ticket.phone}</td>
+                        <td>{ticket.checked_in_at ? 'Hadir' : ''}</td>
+                        <td>{ticket.checked_in_at ? (ticket.check_in_method === 'manual' ? 'Manual' : 'QR') : ''}</td>
+                        <td>{ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString('id-ID') : ''}</td>
                       </tr>)}</tbody>
                     </table></div> : <p className="form-hint">Belum ada tiket tamu yang dibuat untuk undangan ini.</p>}
                     {invitationTickets.length > 0 && !visibleInvitationTickets.length ? <p className="form-hint">Tidak ada tamu yang cocok dengan pencarian.</p> : null}

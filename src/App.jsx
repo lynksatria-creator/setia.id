@@ -3110,7 +3110,7 @@ function App() {
     const token = path.slice('/undangan-test-preview/'.length).split('/')[0];
     if (token) return <DraftTestPreview token={token} />;
   }
-  if (path.startsWith('/i/')) return <PublicInvitation slug={path.slice(3)} />;
+  if (path.startsWith('/i/')) return <PublicInvitation slug={path.slice(3)} isStandalonePage />;
 
   if (path.startsWith('/undangan-blog/')) {
     const data = loadData(storage.invitation, defaultInvitationData);
@@ -3179,7 +3179,7 @@ function App() {
   if (path === '/gibrig' || path.startsWith('/gibrig/')) return <GibrigHome path={path} />;
   if (path === '/nunuy-nadhifa-wedding' || path.startsWith('/nunuy-nadhifa-wedding/')) return <NunuyHome path={path} />;
   if (Object.hasOwn(invitationPages, path)) return <InvitationHome path={path} />;
-  if (path.startsWith('/undangan/')) return <PublicInvitation slug={path.slice('/undangan/'.length)} />;
+  if (path.startsWith('/undangan/')) return <PublicInvitation slug={path.slice('/undangan/'.length)} isStandalonePage />;
   if (path === '/beriklan') return <PortalInfoPage page="advertise" />;
   if (path === '/iklan') return <PortalAdsPage />;
   if (path === '/kontak') return <PortalInfoPage page="contact" />;

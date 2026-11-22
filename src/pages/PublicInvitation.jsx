@@ -194,6 +194,7 @@ export default function PublicInvitation({
   previewRecipientName = null,
   previewMode = false,
   isReadOnlyPreview = false,
+  isStandalonePage = false,
   previewExpiresAt = null,
 }) {
   const recipientName = previewRecipientName ?? new URLSearchParams(window.location.search).get('to')?.trim() ?? '';
@@ -351,7 +352,6 @@ export default function PublicInvitation({
   if (!invitation) return <main className="public-invitation-state"><p>Memuat undangan…</p></main>;
 
   const content = invitation.content || {};
-  const publicInvitationUrl = new URL(`/undangan/${encodeURIComponent(invitation.slug)}`, window.location.origin).toString();
   const guestTicketUrl = ticketToken && inviteeTicket
     ? new URL(`/undangan-ticket/${encodeURIComponent(ticketToken)}`, window.location.origin).toString()
     : '';
@@ -558,7 +558,7 @@ export default function PublicInvitation({
   };
 
   return (
-    <main className={`public-invitation-page public-template-${templateClass} wedding-frame-${frameClass} wedding-cover-model-${coverModel}${motionPreset ? ` wedding-motion-${motionPreset}` : ''} ${isOpened ? 'is-opened' : ''}${isReadOnlyPreview ? ' is-read-only-preview' : ''}`} style={customStyle}>
+    <main className={`public-invitation-page public-template-${templateClass} wedding-frame-${frameClass} wedding-cover-model-${coverModel}${motionPreset ? ` wedding-motion-${motionPreset}` : ''} ${isOpened ? 'is-opened' : ''}${isReadOnlyPreview ? ' is-read-only-preview' : ''}${isStandalonePage && !isOpened ? ' is-cover-locked' : ''}`} style={customStyle}>
       {isReadOnlyPreview ? <div className="draft-test-preview-banner" role="status">Pratinjau draft · tidak dipublikasikan · RSVP dan buku tamu nonaktif{previewExpiresAt ? ` · Link berlaku sampai ${new Date(previewExpiresAt).toLocaleString('id-ID')}` : ''}</div> : null}
       <section className={`wedding-cover${coverVideo ? ' has-cover-video' : ''}${content.cover_image && !coverVideo ? ' has-cover-image' : ''}`}>
         {content.cover_image && !coverVideo ? <img className="wedding-cover-image" src={content.cover_image} alt="" aria-hidden="true" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
@@ -623,7 +623,6 @@ export default function PublicInvitation({
 
         <section id="rsvp" className="wedding-section wedding-rsvp"><p className="wedding-eyebrow">UNDANGAN RESMI</p><h2>Konfirmasi kehadiran</h2><p>{isCoupleEvent ? 'Mohon konfirmasi kehadiran dan titipkan doa terbaik untuk perjalanan kami.' : `Mohon konfirmasi kehadiran Anda di acara ${eventLabel.toLowerCase()}.`}</p>{content.rsvp_url ? <a className="wedding-calendar-button" href={content.rsvp_url} target="_blank" rel="noreferrer">KONFIRMASI RSVP</a> : null}<form className="wedding-guest-form" onSubmit={submitGuestbook}><input value={guestForm.name} onChange={(event) => setGuestForm({ ...guestForm, name: event.target.value })} placeholder="Nama Anda" required minLength={2} /><select value={guestForm.attendance} onChange={(event) => setGuestForm({ ...guestForm, attendance: event.target.value })}><option value="attending">Saya akan hadir</option><option value="not_attending">Maaf, belum bisa hadir</option><option value="maybe">Masih tentatif</option></select><input type="number" min="1" max="10" value={guestForm.guests} onChange={(event) => setGuestForm({ ...guestForm, guests: Number(event.target.value) })} aria-label="Jumlah tamu" /><textarea value={guestForm.message} onChange={(event) => setGuestForm({ ...guestForm, message: event.target.value })} placeholder="Tulis ucapan dan doa..." required minLength={2} /><button className="wedding-calendar-button" disabled={isGuestSubmitting}>{isGuestSubmitting ? 'MENGIRIM...' : 'KIRIM RSVP & UCAPAN'}</button>{guestMessage ? <span className="wedding-guest-message" role="status">{guestMessage}</span> : null}</form></section>
         <section className="wedding-section wedding-guestbook"><p className="wedding-eyebrow">BUKU TAMU</p><h2>Ucapan untuk kami</h2><div className="wedding-guestbook-list">{guestbook.length ? guestbook.map((entry) => <article key={entry.id}><strong>{entry.name}</strong><span>{entry.attendance === 'attending' ? 'Akan hadir' : entry.attendance === 'maybe' ? 'Masih tentatif' : 'Belum bisa hadir'}{entry.guests > 1 ? ` · ${entry.guests} tamu` : ''}</span><p>{entry.message}</p></article>) : <p>Jadilah yang pertama meninggalkan ucapan.</p>}</div></section>
-        {!isReadOnlyPreview && !isTemplateDemo ? <section className="wedding-section wedding-invite-qr wedding-public-link-qr"><p className="wedding-eyebrow">QR UNDANGAN</p><h2>Pindai untuk membuka undangan</h2><p>Bagikan QR ini agar tamu dapat membuka undangan digital Anda.</p><div className="wedding-invite-qr-code"><QRCodeSVG value={publicInvitationUrl} size={192} level="H" includeMargin title={`QR undangan ${eventLabel}`} /></div></section> : null}
         <section className="wedding-section wedding-closing"><p>{isTemplateDemo ? copy.closing : isCoupleEvent ? 'Terima kasih atas doa dan kasih yang mengiringi langkah kami.' : 'Terima kasih atas perhatian dan kesediaan Anda untuk hadir.'}</p>{isCoupleEvent ? (coupleNames ? <h2>{coupleNames}</h2> : null) : shouldRenderClosingHonoree && honoreeName ? <h2>{honoreeName}</h2> : null}<span>{copy.kicker}</span></section>
       </div>
 
