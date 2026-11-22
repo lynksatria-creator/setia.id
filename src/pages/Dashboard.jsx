@@ -762,7 +762,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   }, [token, user?.role]);
 
   useEffect(() => {
-    if (!token || user?.role !== 'user' || buyerMenu !== 'invitations') return undefined;
+    if (!token || user?.role !== 'user' || buyerMenu !== 'active') return undefined;
     let active = true;
     const publishedInvitations = invitations.filter((invitation) => invitation.status === 'published');
     if (!publishedInvitations.length) {
@@ -791,6 +791,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   ));
   const showBuyerDashboard = user?.role !== 'user' || buyerMenu === 'dashboard';
   const showBuyerInvitations = user?.role !== 'user' || buyerMenu === 'invitations';
+  const showBuyerActiveInvitations = user?.role !== 'user' || buyerMenu === 'active';
   const showBuyerGuide = user?.role !== 'user' || buyerMenu === 'guide';
   const isInvitationActive = (invitation) => (
     ['active', 'published'].includes(invitation.status)
@@ -802,6 +803,9 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     ...activeInvitations.map((invitation) => ({ invitation, group: 'active' })),
     ...draftInvitations.map((invitation) => ({ invitation, group: 'draft' })),
   ];
+  const visibleInvitationGroups = user?.role !== 'user'
+    ? groupedInvitations
+    : groupedInvitations.filter(({ group }) => group === (buyerMenu === 'active' ? 'active' : 'draft'));
   const hasPublishedInvitations = activeInvitations.some((invitation) => invitation.status === 'published');
   const deliverySummary = Object.values(deliveryTicketsByInvitation).flat().reduce((summary, ticket) => {
     const status = ['sent', 'delivered', 'read'].includes(ticket.delivery_status)
@@ -1130,6 +1134,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const editInvitation = (invitation) => {
     const content = invitation.content || {};
     const eventGroup = eventGroups.find((group) => group.options.includes(content.event_type || 'Pernikahan'))?.label || 'Pernikahan';
+    setBuyerMenu('invitations');
     setEditingId(invitation.id);
     setSetupComplete(true);
     setSetupGroup(eventGroup);
@@ -2070,6 +2075,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
               <nav className="buyer-dashboard-nav" aria-label="Menu akun pembeli">
                 <button type="button" aria-current={buyerMenu === 'dashboard' ? 'page' : undefined} onClick={() => setBuyerMenu('dashboard')}>Dashboard</button>
                 <button type="button" aria-current={buyerMenu === 'invitations' ? 'page' : undefined} onClick={() => setBuyerMenu('invitations')}>Undangan</button>
+                <button type="button" aria-current={buyerMenu === 'active' ? 'page' : undefined} onClick={() => setBuyerMenu('active')}>Undangan Aktif</button>
                 <button type="button" aria-current={buyerMenu === 'guide' ? 'page' : undefined} onClick={() => setBuyerMenu('guide')}>Cara penggunaan</button>
                 <button type="button" aria-current={buyerMenu === 'scan' ? 'page' : undefined} onClick={() => setBuyerMenu('scan')}>Scan QR</button>
               </nav>
@@ -2473,8 +2479,8 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
           {message ? <p className="account-message" role="status">{message}</p> : null}
           {error ? <p className="form-error account-error" role="alert">{error}</p> : null}
 
-          <section className="account-panel buyer-invitations-view" id="buyer-invitation-list" hidden={!showBuyerInvitations}>
-            {user?.role === 'user' && hasPublishedInvitations ? <section className="delivery-dashboard-summary" aria-label="Ringkasan pengiriman">
+          <section className="account-panel buyer-invitations-view buyer-active-invitations-view" id="buyer-invitation-list" hidden={!showBuyerInvitations && !showBuyerActiveInvitations}>
+            {user?.role === 'user' && hasPublishedInvitations && showBuyerActiveInvitations ? <section className="delivery-dashboard-summary" aria-label="Ringkasan pengiriman">
               <div><span className="eyebrow">Dashboard pengiriman</span><h2>Status undangan WhatsApp</h2></div>
               <div className="delivery-dashboard-counts">
                 <div><strong>{isLoadingDeliveryTickets ? '…' : deliverySummary.total}</strong><span>Total undangan</span></div>
@@ -2488,11 +2494,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
               </div>
               <p className="form-hint">Terkirim, delivered, read, dan gagal diperbarui dari webhook Meta. Status manual hanya digunakan untuk pengiriman satu penerima melalui WhatsApp Web.</p>
             </section> : null}
-            <div className="account-panel-heading"><div><span className="eyebrow">Koleksi Anda</span><h2>Undangan dan masa aktif</h2></div><button className="text-button" onClick={() => refreshInvitations().catch((requestError) => setError(requestError.message))}>Muat ulang</button></div>
-            {!invitations.length ? <p className="form-hint">Belum ada draft. Isi form di atas untuk memulai.</p> : (
+            <div className="account-panel-heading"><div><span className="eyebrow">Koleksi Anda</span><h2>{user?.role === 'user' ? buyerMenu === 'active' ? 'Undangan Aktif' : 'Draft / belum aktif' : 'Undangan dan masa aktif'}</h2></div><button className="text-button" onClick={() => refreshInvitations().catch((requestError) => setError(requestError.message))}>Muat ulang</button></div>
+            {!visibleInvitationGroups.length ? <p className="form-hint">{buyerMenu === 'active' ? 'Belum ada undangan aktif. Undangan akan muncul setelah pembayaran dikonfirmasi.' : invitations.length ? 'Tidak ada draft atau undangan yang menunggu aktivasi.' : 'Belum ada draft. Isi form di atas untuk memulai.'}</p> : (
               <div className="account-invitation-list">
-                {groupedInvitations.map(({ invitation, group }, index) => {
-                  const showGroupHeading = group !== groupedInvitations[index - 1]?.group;
+                {visibleInvitationGroups.map(({ invitation, group }, index) => {
+                  const showGroupHeading = user?.role !== 'user' && group !== visibleInvitationGroups[index - 1]?.group;
                   const plan = billing.plans.find((item) => item.id === invitation.plan_id);
                   const activationPlanId = activationPlanSelections[invitation.id] || invitation.plan_id;
                   const activationPlan = billing.plans.find((item) => item.id === activationPlanId && item.enabled !== false) || plan;
@@ -2843,7 +2849,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
           ) : null}
 
           {previewInvitation ? (
-            <section className="account-panel invitation-preview-panel buyer-invitations-view" hidden={!showBuyerInvitations}>
+            <section className="account-panel invitation-preview-panel buyer-invitations-view" hidden={!showBuyerInvitations && !showBuyerActiveInvitations}>
               <div className="account-panel-heading">
                 <div><span className="eyebrow">Preview untuk calon undangan</span><h2>{previewInvitation.title}</h2></div>
                 <button className="text-button" onClick={() => setPreviewInvitation(null)}>Tutup preview</button>
@@ -2882,7 +2888,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
             </section>
           ) : null}
         </section>
-        {user.role === 'user' ? <aside className="account-side-column buyer-dashboard-view" hidden={!showBuyerDashboard}><section className="account-panel"><span className="eyebrow">{user.is_test_account ? 'Akses akun tester' : user.is_demo ? 'Akun demo' : 'Pilihan paket'}</span><h2>{user.is_test_account ? 'Semua fitur, tanpa batas waktu.' : user.is_demo ? `Paket ${user.demo_plan_id} · akses sementara.` : 'Waktu tayang dan link mengikuti paket.'}</h2>{user.is_test_account ? <div className="account-plan-row"><strong>Business · QA</strong><span>Selamanya</span><small>Undangan tanpa batas · semua fitur aktif · tanpa pembayaran</small><b>AKTIF</b></div> : (user.is_demo ? billing.plans.filter((plan) => plan.id === user.demo_plan_id) : billing.plans).map((plan) => <div className="account-plan-row" key={plan.id}><strong>{plan.name}</strong><span>{plan.duration_days} hari</span><small>{plan.id === 'basic' ? 'Link otomatis' : 'Link otomatis · bisa diedit'} · maks. {plan.max_invitations || 1} undangan</small><b>{user.is_demo ? 'DEMO' : `Rp ${Number(plan.price).toLocaleString('id-ID')}`}</b></div>)}</section>{user.is_test_account || user.is_demo ? null : <p className="account-secure-note">Pembayaran gateway divalidasi server. Undangan tidak bisa dibagikan sebelum pembayaran terkonfirmasi.</p>}</aside> : null}
+        {user.role === 'user' ? <aside className="account-side-column buyer-dashboard-view" hidden={!showBuyerDashboard}><section className="account-panel"><span className="eyebrow">{user.is_test_account ? 'Akses akun tester' : user.is_demo ? 'Akun demo' : 'Pilihan paket'}</span><h2>{user.is_test_account ? 'Semua fitur, tanpa batas waktu.' : user.is_demo ? `Paket ${user.demo_plan_id} · akses sementara.` : 'Waktu tayang dan link mengikuti paket.'}</h2>{user.is_test_account ? <div className="account-plan-row"><strong>Business · QA</strong><span>Selamanya</span><small>Undangan tanpa batas · semua fitur aktif · tanpa pembayaran</small><b>AKTIF</b></div> : (user.is_demo ? billing.plans.filter((plan) => plan.id === user.demo_plan_id) : billing.plans.filter((plan) => !['premium', 'business'].includes(plan.id))).map((plan) => <div className="account-plan-row" key={plan.id}><strong>{plan.name}</strong><span>{plan.duration_days} hari</span><small>{plan.id === 'basic' ? 'Link otomatis' : 'Link otomatis · bisa diedit'} · maks. {plan.max_invitations || 1} undangan</small><b>{user.is_demo ? 'DEMO' : `Rp ${Number(plan.price).toLocaleString('id-ID')}`}</b></div>)}</section>{user.is_test_account || user.is_demo ? null : <p className="account-secure-note">Pembayaran gateway divalidasi server. Undangan tidak bisa dibagikan sebelum pembayaran terkonfirmasi.</p>}</aside> : null}
       </div>
     </main>
   );

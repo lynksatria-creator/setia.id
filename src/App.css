@@ -3338,6 +3338,11 @@ input {
 }
 
 @media (max-width: 900px) {
+  .invitation-blog-section .article-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
   .invitation-nav-wrap {
     grid-template-columns: 1fr auto;
     gap: 14px;
@@ -3349,6 +3354,70 @@ input {
 }
 
 @media (max-width: 600px) {
+  .invitation-blog-section .section-head h2 {
+    font-size: clamp(1.75rem, 7.8vw, 2.25rem);
+    line-height: 1.12;
+  }
+
+  .invitation-blog-section .article-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .invitation-blog-section .article-card {
+    min-width: 0;
+    padding: 16px;
+    border-radius: 20px;
+  }
+
+  .invitation-blog-section .article-thumb {
+    height: clamp(150px, 48vw, 190px);
+    margin-bottom: 14px;
+  }
+
+  .invitation-blog-section .article-card h3 {
+    font-size: 1.15rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .invitation-blog-section .article-card button,
+  .blog-back-link,
+  .blog-detail-page article .primary-btn {
+    min-height: 44px;
+  }
+
+  .blog-detail-page {
+    width: calc(100% - 32px);
+    padding-top: 24px;
+    padding-bottom: 48px;
+  }
+
+  .blog-detail-page > article {
+    margin-top: 24px;
+  }
+
+  .blog-detail-page h1 {
+    font-size: clamp(2rem, 8vw, 2.4rem);
+    line-height: 1.08;
+    overflow-wrap: anywhere;
+  }
+
+  .blog-detail-page article p {
+    font-size: 0.98rem;
+    line-height: 1.75;
+  }
+
+  .blog-detail-page article .blog-detail-lead {
+    font-size: 1.05rem;
+  }
+
+  .blog-detail-cover {
+    height: clamp(180px, 55vw, 230px);
+    margin: 20px 0;
+    border-radius: 18px;
+  }
+
   .invitation-nav-wrap {
     align-items: center;
   }

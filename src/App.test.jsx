@@ -1100,6 +1100,8 @@ const mountPublishedInvitationDashboard = (planId, settings = {}) => {
             ? { tickets: settings.invitationTickets || [] }
           : path.endsWith('/payments')
             ? { id: 'payment-1', amount: 249000, manual_details: { bank_name: 'Bank' } }
+          : path.endsWith('/invitations')
+            ? settings.invitations || [invitation]
           : [invitation];
     return {
       ok: true,
@@ -1111,6 +1113,10 @@ const mountPublishedInvitationDashboard = (planId, settings = {}) => {
   }));
   window.history.pushState({}, '', '/undangan-dashboard');
   renderApp();
+};
+
+const openActiveInvitationsMenu = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Undangan Aktif', exact: true }));
 };
 
 test('bulk-enabled activation only offers Midtrans', async () => {
@@ -1188,7 +1194,7 @@ test('guestbook separates RSVP responses from the full ticket recipient list', a
     ],
   });
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(screen.getByRole('button', { name: /rsvp & buku tamu/i }));
 
   expect(await screen.findByRole('table')).toBeDefined();
@@ -1205,13 +1211,14 @@ test('owner can copy the dashboard RSVP link and open the generated public RSVP 
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   mountPublishedInvitationDashboard('premium');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   const ownerGuestbookUrl = createOwnerGuestbookUrl('hari-bahagia');
   expect(screen.getByText(`Dashboard RSVP: ${ownerGuestbookUrl}`)).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Salin link dashboard RSVP' }));
   expect(writeText).toHaveBeenCalledWith(ownerGuestbookUrl);
   fireEvent.click(screen.getByRole('button', { name: 'QR buku tamu' }));
   expect(document.querySelector('.invitation-owner-qr-panel svg')).not.toBeNull();
+  expect(screen.getByRole('link', { name: 'Buka link RSVP ↗' }).getAttribute('href')).toBe(`${window.location.origin}/undangan/hari-bahagia#rsvp`);
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit', exact: true }));
   const generatedRsvpLink = screen.getByLabelText('Link RSVP otomatis');
@@ -1219,7 +1226,6 @@ test('owner can copy the dashboard RSVP link and open the generated public RSVP 
   expect(generatedRsvpLink.value).toBe(`${window.location.origin}/undangan/hari-bahagia#rsvp`);
   expect(screen.queryByLabelText('Link RSVP', { exact: true })).toBeNull();
   expect(screen.getByRole('link', { name: 'Buka RSVP ↗' }).getAttribute('href')).toBe(`${window.location.origin}/undangan/hari-bahagia#rsvp`);
-  expect(screen.getByRole('link', { name: 'Buka link RSVP ↗' }).getAttribute('href')).toBe(`${window.location.origin}/undangan/hari-bahagia#rsvp`);
   if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
   else delete navigator.clipboard;
   sessionStorage.clear();
@@ -1241,7 +1247,7 @@ test('routes an RSVP fragment to the owner dashboard and preserves its guestbook
 
 test('owner can choose catalog music and upload a video file', async () => {
   mountPublishedInvitationDashboard('premium');
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(screen.getByRole('button', { name: 'Edit', exact: true }));
 
   fireEvent.change(screen.getByLabelText('Musik pilihan berdasarkan genre'), { target: { value: 'akustik-hangat' } });
@@ -1268,7 +1274,7 @@ test('buyer can independently configure digital envelope methods for an invitati
 
   const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   try {
-    fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+    await openActiveInvitationsMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Edit', exact: true }));
     fireEvent.click(screen.getByLabelText('Tampilkan rekening bank'));
     fireEvent.change(screen.getByLabelText('Nama bank'), { target: { value: 'BCA' } });
@@ -1307,13 +1313,13 @@ test('Basic package sends to one WhatsApp recipient at a time', async () => {
   const openSpy = vi.spyOn(window, 'open').mockReturnValue(whatsappWindow);
   mountPublishedInvitationDashboard('basic');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(await screen.findByRole('button', { name: /kirim via whatsapp/i }));
   expect(screen.getByRole('dialog', { name: /pilih cara mengirim undangan/i })).toBeDefined();
-  expect(screen.getByRole('button', { name: /1\. kirim ke satu orang/i })).toBeDefined();
+  expect(screen.getByRole('button', { name: /1\. kirim manual via whatsapp web/i })).toBeDefined();
   expect(screen.queryByRole('button', { name: /2\. kirim bulk/i })).toBeNull();
   expect(screen.queryByLabelText(/nama penerima undangan/i)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /1\. kirim ke satu orang/i }));
+  fireEvent.click(screen.getByRole('button', { name: /1\. kirim manual via whatsapp web/i }));
   expect(screen.getByLabelText(/nama penerima undangan/i)).toBeDefined();
   expect(screen.getByLabelText(/nomor whatsapp penerima/i)).toBeDefined();
   expect(screen.getByText('Yth. {{nama}},')).toBeDefined();
@@ -1330,7 +1336,7 @@ test('Basic package sends to one WhatsApp recipient at a time', async () => {
   const whatsappLink = await screen.findByRole('link', { name: /buka whatsapp/i });
   await waitFor(() => expect(whatsappWindow.location.href).toBe(whatsappLink.href));
   expect(openSpy).toHaveBeenCalledWith('about:blank', '_blank');
-  const whatsappMessage = decodeURIComponent(new URL(whatsappLink.href).searchParams.get('text'));
+  const whatsappMessage = new URL(whatsappLink.href).searchParams.get('text');
   expect(whatsappMessage).toContain('Yth. Dewi Lestari,');
   expect(whatsappMessage).toContain('Sampai bertemu di hari bahagia kami.');
   expect(whatsappMessage).toContain('/undangan/hari-bahagia?to=Dewi%20Lestari&ticket=');
@@ -1346,9 +1352,9 @@ test('Premium single-recipient mode shows the WhatsApp action after recipient de
   const openSpy = vi.spyOn(window, 'open').mockReturnValue(whatsappWindow);
   mountPublishedInvitationDashboard('premium');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(screen.getByRole('button', { name: /kirim via whatsapp/i }));
-  fireEvent.click(screen.getByRole('button', { name: /1\. kirim ke satu orang/i }));
+  fireEvent.click(screen.getByRole('button', { name: /1\. kirim manual via whatsapp web/i }));
 
   expect(screen.queryByRole('button', { name: 'Kirim WhatsApp' })).toBeNull();
   expect(screen.queryByRole('button', { name: /buat tiket & siapkan antrean/i })).toBeNull();
@@ -1373,17 +1379,21 @@ test('configured package entitlements control bulk upload and recipient caps for
     packageEntitlements: { bulk_upload_enabled: true, max_recipients: 2 },
   });
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(await screen.findByRole('button', { name: /kirim via whatsapp/i }));
-  fireEvent.click(screen.getByRole('button', { name: /2\. kirim bulk/i }));
+  fireEvent.click(screen.getByRole('button', { name: /2\. bulk via meta cloud api/i }));
   expect(screen.getByRole('button', { name: /download template \.xlsx/i })).toBeDefined();
-  fireEvent.change(screen.getByLabelText(/daftar penerima/i), {
-    target: { value: '081234567890 | Andi\n081298765432 | Siti\n081277788899 | Rina' },
+  fireEvent.change(screen.getByLabelText(/input manual/i), {
+    target: { value: '6281234567890 | Andi | Umum | Ya\n6281298765432 | Siti | Umum | Ya\n6281277788899 | Rina | Umum | Ya' },
   });
-  fireEvent.click(screen.getByRole('button', { name: /buat tiket & siapkan antrean/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pratinjau penerima' }));
+  fireEvent.click(screen.getByRole('button', { name: /simpan limit & siapkan antrean.*maks\. 2/i }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/maksimal 2 penerima/i);
-  expect(globalThis.fetch.mock.calls.some(([url]) => new URL(url, window.location.origin).pathname.endsWith('/tickets'))).toBe(false);
+  expect(globalThis.fetch.mock.calls.some(([url, options]) => (
+    new URL(url, window.location.origin).pathname.endsWith('/tickets')
+    && options.method === 'POST'
+  ))).toBe(false);
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
@@ -1391,7 +1401,7 @@ test('configured package entitlements control bulk upload and recipient caps for
 test('personalized invitation sharing creates a unique guestbook QR before WhatsApp sharing', async () => {
   mountPublishedInvitationDashboard('basic');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   expect(screen.queryByLabelText(/nama calon tamu/i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Bagikan undangan' }));
   expect(screen.getByRole('dialog', { name: 'Bagikan undangan' })).toBeDefined();
@@ -1404,14 +1414,18 @@ test('personalized invitation sharing creates a unique guestbook QR before Whats
   expect(new URL(ticketLink.href).pathname).toMatch(/^\/undangan-ticket\/[A-Za-z0-9_-]{32,64}$/);
   const whatsappLink = screen.getByRole('link', { name: /buka whatsapp berisi undangan \+ qr/i });
   const whatsappUrl = new URL(whatsappLink.href);
-  const whatsappMessage = decodeURIComponent(whatsappUrl.searchParams.get('text'));
+  const whatsappMessage = whatsappUrl.searchParams.get('text');
   expect(whatsappUrl.pathname).toBe('/6281234567890');
   expect(whatsappMessage).toContain('/undangan/hari-bahagia?to=Dewi%20Lestari&ticket=');
   expect(whatsappMessage).toContain('Website: Nuansa Invite');
   expect(whatsappMessage).toContain('Menu: Dashboard Undangan > Bagikan undangan');
   expect(whatsappMessage).not.toContain(ticketLink.href);
   expect(whatsappMessage.match(/https?:\/\//g)).toHaveLength(1);
-  const ticketRequest = globalThis.fetch.mock.calls.find(([url]) => new URL(url, window.location.origin).pathname.endsWith('/invitations/invitation-1/tickets'));
+  const ticketRequest = globalThis.fetch.mock.calls.find(([url, options]) => (
+    new URL(url, window.location.origin).pathname.endsWith('/tickets')
+    && options.method === 'POST'
+  ));
+  expect(ticketRequest).toBeDefined();
   expect(JSON.parse(ticketRequest[1].body).recipients).toEqual([{ name: 'Dewi Lestari', phone: '6281234567890' }]);
   vi.unstubAllGlobals();
   sessionStorage.clear();
@@ -1420,7 +1434,7 @@ test('personalized invitation sharing creates a unique guestbook QR before Whats
 test('Premium package imports XLSX recipients for preview and Meta Cloud API delivery', async () => {
   mountPublishedInvitationDashboard('premium');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(await screen.findByRole('button', { name: /kirim via whatsapp/i }));
   expect(screen.getByRole('button', { name: /1\. kirim manual via whatsapp web/i })).toBeDefined();
   expect(screen.getByRole('button', { name: /2\. bulk via meta cloud api/i })).toBeDefined();
@@ -1459,19 +1473,52 @@ test('Premium package imports XLSX recipients for preview and Meta Cloud API del
   sessionStorage.clear();
 });
 
-test('buyer menu switches between dashboard, invitations, guide, and QR scanner', async () => {
-  mountPublishedInvitationDashboard('basic');
+test('buyer menu separates active invitations, hides higher-tier package cards, and switches views', async () => {
+  mountPublishedInvitationDashboard('basic', {
+    invitations: [
+      {
+        id: 'invitation-1',
+        title: 'Hari Bahagia',
+        slug: 'hari-bahagia',
+        plan_id: 'premium',
+        status: 'published',
+        active_until: '9999-12-31T23:59:59+00:00',
+        content: {},
+      },
+      {
+        id: 'invitation-2',
+        title: 'Draft Keluarga',
+        slug: 'draft-keluarga',
+        plan_id: 'basic',
+        status: 'draft',
+        active_until: null,
+        content: {},
+      },
+    ],
+    billingPlans: [
+      { id: 'basic', name: 'Basic', price: 99000, duration_days: 30, enabled: true },
+      { id: 'premium', name: 'Premium', price: 249000, duration_days: 365, enabled: true },
+      { id: 'business', name: 'Business', price: 599000, duration_days: 365, enabled: true },
+    ],
+  });
 
   expect(await screen.findByRole('heading', { name: /semua kebutuhan undangan/i })).toBeDefined();
-  expect(screen.queryByRole('heading', { name: /undangan dan masa aktif/i })).toBeNull();
+  const packageCards = Array.from(document.querySelectorAll('.account-side-column .account-plan-row strong')).map((item) => item.textContent);
+  expect(packageCards).toEqual(['Basic']);
+  expect(screen.getByRole('button', { name: 'Undangan Aktif', exact: true })).toBeDefined();
+
+  await openActiveInvitationsMenu();
+  expect(await screen.findByText('Hari Bahagia')).toBeDefined();
+  expect(screen.queryByText('Draft Keluarga')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Undangan', exact: true }));
-  expect(await screen.findByRole('heading', { name: /undangan dan masa aktif/i })).toBeDefined();
+  expect(await screen.findByText('Draft Keluarga')).toBeDefined();
+  expect(screen.queryByText('Hari Bahagia')).toBeNull();
   expect(screen.queryByRole('heading', { name: /semua kebutuhan undangan/i })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: /cara penggunaan/i }));
   expect(screen.getByRole('heading', { name: /cara menggunakan undangan/i })).toBeDefined();
-  expect(screen.queryByRole('heading', { name: /undangan dan masa aktif/i })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Draft Keluarga' })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Scan QR', exact: true }));
   expect(await screen.findByRole('heading', { name: /scan tiket qr tamu/i })).toBeDefined();
@@ -1482,7 +1529,7 @@ test('buyer menu switches between dashboard, invitations, guide, and QR scanner'
 test('the event dashboard opens a camera scanner in its guestbook', async () => {
   mountPublishedInvitationDashboard('basic');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(await screen.findByRole('button', { name: /rsvp & buku tamu/i }));
   expect(await screen.findByRole('heading', { name: /scan tiket qr tamu/i })).toBeDefined();
   expect(screen.getByRole('button', { name: /scan barcode dengan kamera/i })).toBeDefined();
@@ -1491,7 +1538,7 @@ test('the event dashboard opens a camera scanner in its guestbook', async () => 
 test('Business package prepares WhatsApp recipients in sequence', async () => {
   mountPublishedInvitationDashboard('business');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  await openActiveInvitationsMenu();
   fireEvent.click(await screen.findByRole('button', { name: /kirim via whatsapp/i }));
   fireEvent.click(screen.getByRole('button', { name: /2\. bulk via meta cloud api/i }));
   fireEvent.change(screen.getByLabelText(/input manual/i), {
