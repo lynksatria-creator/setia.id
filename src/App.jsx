@@ -14,6 +14,7 @@ import AdminBilling from './pages/AdminBilling';
 import SuperAdminHome from './pages/SuperAdminHome';
 import SuperAdminSeo from './pages/SuperAdminSeo';
 import PublicInvitation from './pages/PublicInvitation';
+import DraftTestPreview from './pages/DraftTestPreview';
 import GuestTicket from './pages/GuestTicket';
 import NunuyWedding from './pages/NunuyWedding';
 import NunuyConsultationAdmin from './components/NunuyConsultationAdmin';
@@ -3104,6 +3105,10 @@ function App() {
     return superAdminAuthenticated
       ? <AdminBilling onLogout={() => navigate('/setia-creative-admin')} />
       : <SuperAdminHome onLogin={(targetPath) => navigate(targetPath || path)} />;
+  }
+  if (path.startsWith('/undangan-test-preview/')) {
+    const token = path.slice('/undangan-test-preview/'.length).split('/')[0];
+    if (token) return <DraftTestPreview token={token} />;
   }
   if (path.startsWith('/i/')) return <PublicInvitation slug={path.slice(3)} />;
 

@@ -128,7 +128,11 @@ const allowedFrameStyles = new Set([
   'botanical', 'floral', 'minimal', 'modern', 'islamic', 'traditional', 'playful', 'soft',
   'celebration', 'academic', 'heart', 'geometric', 'custom', 'genz', 'regional',
 ]);
+const allowedCoverModels = new Set(['classic', 'envelope', 'arch', 'editorial']);
 const allowedMotionPresets = new Set(['none', 'subtle', 'romantic', 'festive']);
+const normalizeHexColor = (value, fallback) => (
+  typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+);
 const clampPercent = (value, fallback, maximum = 100) => {
   const numericValue = Number(value);
   return Number.isFinite(numericValue) ? Math.min(maximum, Math.max(0, numericValue)) : fallback;
@@ -184,7 +188,14 @@ const templatePaletteFamily = (templateClass) => {
   return 'ivory';
 };
 
-export default function PublicInvitation({ slug, invitation: initialInvitation = null, previewRecipientName = null, previewMode = false }) {
+export default function PublicInvitation({
+  slug,
+  invitation: initialInvitation = null,
+  previewRecipientName = null,
+  previewMode = false,
+  isReadOnlyPreview = false,
+  previewExpiresAt = null,
+}) {
   const recipientName = previewRecipientName ?? new URLSearchParams(window.location.search).get('to')?.trim() ?? '';
   const [invitation, setInvitation] = useState(initialInvitation);
   const [error, setError] = useState('');
@@ -423,6 +434,10 @@ export default function PublicInvitation({ slug, invitation: initialInvitation =
     ornament: regionTemplate.ornament,
   } : templateThemes['luxury-gold']);
   const palette = paletteFamilies[templatePaletteFamily(templateClass)];
+  const customColorsEnabled = Boolean(content.custom_colors_enabled ?? content.custom_design);
+  const primaryColor = customColorsEnabled ? normalizeHexColor(content.custom_primary, palette.primary) : palette.primary;
+  const accentColor = customColorsEnabled ? normalizeHexColor(content.custom_accent, palette.accent) : palette.accent;
+  const backgroundColor = customColorsEnabled ? normalizeHexColor(content.custom_background, palette.bg) : palette.bg;
   const coverPhotos = {
     ivory: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1800&q=88',
     sapphire: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1800&q=88',
@@ -430,17 +445,18 @@ export default function PublicInvitation({ slug, invitation: initialInvitation =
     botanical: 'https://images.unsplash.com/photo-1465495976277-4387d4b0e4a6?auto=format&fit=crop&w=1800&q=88',
     rose: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1800&q=88',
   };
-  const familyCover = `linear-gradient(135deg, color-mix(in srgb, ${palette.primary}, white 18%), ${palette.bg})`;
+  const familyCover = `linear-gradient(135deg, color-mix(in srgb, ${primaryColor}, white 18%), ${backgroundColor})`;
   const theme = {
     ...baseTheme,
-    primary: palette.primary,
-    accent: palette.accent,
-    background: palette.bg,
+    primary: primaryColor,
+    accent: accentColor,
+    background: backgroundColor,
     cover: familyCover,
   };
   const frameClass = allowedFrameStyles.has(content.frame_style)
     ? content.frame_style
     : content.custom_design ? 'custom' : regionTemplate ? 'regional' : templateFrames[templateClass] || 'classic';
+  const coverModel = allowedCoverModels.has(content.cover_model) ? content.cover_model : 'classic';
   const motionPreset = allowedMotionPresets.has(content.animation_preset) ? content.animation_preset : '';
   const coverPositionX = clampPercent(content.cover_position_x, 50);
   const coverPositionY = clampPercent(content.cover_position_y, 50);
@@ -450,15 +466,17 @@ export default function PublicInvitation({ slug, invitation: initialInvitation =
   const galleryZoom = clampPercent(content.gallery_zoom, 100, 160);
   const coverVideo = content.video_url && isDirectVideoUrl(content.video_url) ? content.video_url : '';
   const customStyle = {
-    '--public-primary': content.custom_design ? content.custom_primary || '#294b3e' : theme.primary,
-    '--public-accent': content.custom_design ? content.custom_accent || '#995c49' : theme.accent,
-    '--public-background': content.custom_design ? content.custom_background || '#f8f5ee' : theme.background,
-    '--inv-bg': palette.bg,
-    '--inv-surface': palette.surface,
-    '--inv-primary': palette.primary,
-    '--inv-primary-accent': palette.accent,
+    '--public-primary': theme.primary,
+    '--public-accent': theme.accent,
+    '--public-background': theme.background,
+    '--inv-bg': backgroundColor,
+    '--inv-surface': customColorsEnabled
+      ? `color-mix(in srgb, ${backgroundColor}, white 82%)`
+      : palette.surface,
+    '--inv-primary': primaryColor,
+    '--inv-primary-accent': accentColor,
     '--inv-text': palette.text,
-    '--inv-border': `color-mix(in srgb, ${palette.primary}, white 72%)`,
+    '--inv-border': `color-mix(in srgb, ${primaryColor}, white 72%)`,
     '--inv-cover-photo': `url("${coverPhotos[templatePaletteFamily(templateClass)]}")`,
     '--public-font': 'DM Sans, Avenir Next, Segoe UI, sans-serif',
     '--public-display-font': theme.font,
@@ -529,11 +547,13 @@ export default function PublicInvitation({ slug, invitation: initialInvitation =
   };
 
   return (
-    <main className={`public-invitation-page public-template-${templateClass} wedding-frame-${frameClass}${motionPreset ? ` wedding-motion-${motionPreset}` : ''} ${isOpened ? 'is-opened' : ''}`} style={customStyle}>
+    <main className={`public-invitation-page public-template-${templateClass} wedding-frame-${frameClass} wedding-cover-model-${coverModel}${motionPreset ? ` wedding-motion-${motionPreset}` : ''} ${isOpened ? 'is-opened' : ''}${isReadOnlyPreview ? ' is-read-only-preview' : ''}`} style={customStyle}>
+      {isReadOnlyPreview ? <div className="draft-test-preview-banner" role="status">Pratinjau draft · tidak dipublikasikan · RSVP dan buku tamu nonaktif{previewExpiresAt ? ` · Link berlaku sampai ${new Date(previewExpiresAt).toLocaleString('id-ID')}` : ''}</div> : null}
       <section className={`wedding-cover${coverVideo ? ' has-cover-video' : ''}${content.cover_image && !coverVideo ? ' has-cover-image' : ''}`}>
         {content.cover_image && !coverVideo ? <img className="wedding-cover-image" src={content.cover_image} alt="" aria-hidden="true" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
         {coverVideo ? <video className="wedding-cover-video" src={coverVideo} autoPlay={!prefersReducedMotion} muted loop playsInline aria-label="Video latar undangan" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
         <div className="wedding-cover-shimmer" aria-hidden="true" />
+        {coverModel === 'envelope' ? <div className="wedding-cover-envelope" aria-hidden="true" /> : null}
         <div className="wedding-ornament wedding-ornament-top">{theme.ornament}</div>
         <div className="wedding-cover-inner">
           <p className="wedding-kicker">UNDANGAN RESMI</p>

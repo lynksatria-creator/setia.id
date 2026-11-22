@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../context/AuthContext';
 import { billingApi, dashboardManagementApi, guestbookApi, invitationsApi, paymentsApi, resellerApi } from '../lib/api';
 import GuestbookScanner from '../components/GuestbookScanner';
+import DraftTestShare from '../components/DraftTestShare';
 import PublicInvitation from './PublicInvitation';
 import { createOwnerGuestbookUrl } from '../lib/ownerGuestbookUrl';
 import { createWhatsAppUrl } from '../lib/whatsapp';
@@ -20,9 +21,11 @@ const emptyForm = {
   province: '',
   template_id: 'luxury-gold',
   custom_design: false,
+  custom_colors_enabled: false,
   custom_primary: '#294b3e',
   custom_accent: '#995c49',
   custom_background: '#f8f5ee',
+  cover_model: '',
   frame_style: '',
   animation_preset: '',
   cover_position_x: 50,
@@ -1069,6 +1072,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       demo_template: true,
       template_id: demoTemplate.id,
       template_name: demoTemplate.name,
+      custom_design: form.custom_design,
+      custom_colors_enabled: form.custom_colors_enabled,
+      custom_primary: form.custom_primary,
+      custom_accent: form.custom_accent,
+      custom_background: form.custom_background,
       couple_names: weddingEventTypes.includes(form.event_type) ? form.couple_names || 'Aulia & Farhan' : '',
       honoree_name: weddingEventTypes.includes(form.event_type) ? '' : form.honoree_name || form.title || form.event_type,
       groom_parents: weddingEventTypes.includes(form.event_type) ? form.groom_parents : '',
@@ -1081,6 +1089,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       quote: form.quote,
       quote_source: form.quote_source,
       cover_image: form.cover_image,
+      cover_model: form.cover_model,
       frame_style: form.frame_style,
       animation_preset: form.animation_preset,
       cover_position_x: form.cover_position_x,
@@ -1150,9 +1159,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       province: content.province || '',
       template_id: content.template_id || 'luxury-gold',
       custom_design: Boolean(content.custom_design),
+      custom_colors_enabled: content.custom_colors_enabled ?? Boolean(content.custom_design),
       custom_primary: content.custom_primary || '#294b3e',
       custom_accent: content.custom_accent || '#995c49',
       custom_background: content.custom_background || '#f8f5ee',
+      cover_model: content.cover_model || '',
       frame_style: content.frame_style || '',
       animation_preset: content.animation_preset || '',
       cover_position_x: Number.isFinite(Number(content.cover_position_x)) ? Number(content.cover_position_x) : 50,
@@ -1393,6 +1404,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       template_id: form.template_id,
       template_name: editorTemplates.find((template) => template.id === form.template_id)?.name || form.template_id,
       custom_design: form.custom_design,
+      custom_colors_enabled: form.custom_colors_enabled,
       custom_primary: form.custom_primary,
       custom_accent: form.custom_accent,
       custom_background: form.custom_background,
@@ -1407,6 +1419,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       quote: weddingEventTypes.includes(form.event_type) ? form.quote.trim() : '',
       quote_source: weddingEventTypes.includes(form.event_type) ? form.quote_source.trim() : '',
       cover_image: form.cover_image,
+      cover_model: form.cover_model,
       frame_style: form.frame_style,
       animation_preset: form.animation_preset,
       cover_position_x: Number(form.cover_position_x),
@@ -2273,14 +2286,25 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                       <button type="button" className="template-demo-button" onClick={() => setDemoTemplate(template)}>Lihat Demo</button>
                     </article>
                   ))}
-                  <button type="button" className={`template-choice template-choice-custom ${form.custom_design ? 'selected' : ''}`} onClick={() => updateField('custom_design', true)}>
+                  <button type="button" className={`template-choice template-choice-custom ${form.custom_design ? 'selected' : ''}`} onClick={() => setForm((current) => ({ ...current, custom_design: true, custom_colors_enabled: true }))}>
                     <span className="template-choice-swatch custom-swatch" />
                     <strong>Buat desain sendiri</strong>
-                    <small>Pilih warna sesuai tema Anda</small>
+                    <small>Gunakan tata letak khusus; warna tema dapat diatur terpisah</small>
                   </button>
                 </div>
                 {demoTemplate ? <div className="template-demo-panel"><div className="template-demo-heading"><div><p className="eyebrow">Demo {form.event_type} · {demoTemplate.category}</p><h3>{demoTemplate.name}</h3><p>{demoTemplate.description}</p></div><div><button type="button" className="secondary-btn" onClick={() => setDemoTemplate(null)}>Tutup Demo</button><button type="button" className="primary-btn" onClick={() => { setForm((current) => ({ ...current, province: demoTemplate.province || '', template_id: demoTemplate.id, custom_design: false })); setDemoTemplate(null); }}>Gunakan Template</button></div></div><div className="template-demo-viewport"><PublicInvitation invitation={demoInvitation} slug="template-demo" /></div></div> : null}
-                {form.custom_design ? <div className="custom-design-fields"><label>Warna utama<input type="color" value={form.custom_primary} onChange={(event) => updateField('custom_primary', event.target.value)} /></label><label>Warna aksen<input type="color" value={form.custom_accent} onChange={(event) => updateField('custom_accent', event.target.value)} /></label><label>Warna latar<input type="color" value={form.custom_background} onChange={(event) => updateField('custom_background', event.target.value)} /></label></div> : null}
+                <fieldset className="invitation-custom-colors">
+                  <legend>Warna tema undangan</legend>
+                  <label className="invitation-custom-color-toggle">
+                    <input type="checkbox" checked={form.custom_colors_enabled} onChange={(event) => updateField('custom_colors_enabled', event.target.checked)} />
+                    Gunakan warna kustom tanpa mengganti template
+                  </label>
+                  {form.custom_colors_enabled ? <div className="custom-design-fields">
+                    <label>Warna utama<input type="color" value={form.custom_primary} onChange={(event) => updateField('custom_primary', event.target.value)} /></label>
+                    <label>Warna aksen<input type="color" value={form.custom_accent} onChange={(event) => updateField('custom_accent', event.target.value)} /></label>
+                    <label>Warna latar<input type="color" value={form.custom_background} onChange={(event) => updateField('custom_background', event.target.value)} /></label>
+                  </div> : <small className="form-hint">Template akan memakai palet warna bawaannya.</small>}
+                </fieldset>
               </div>
               {weddingEventTypes.includes(form.event_type) ? (
                 <>
@@ -2349,6 +2373,15 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
               <div className="account-panel template-display-controls">
                 <h3>Atur tampilan template</h3>
                 <div className="account-form-row">
+                  <label>Model sampul & amplop
+                    <select value={form.cover_model} onChange={(event) => updateField('cover_model', event.target.value)}>
+                      <option value="">Ikuti model template</option>
+                      <option value="classic">Klasik</option>
+                      <option value="envelope">Amplop berlipat</option>
+                      <option value="arch">Lengkung elegan</option>
+                      <option value="editorial">Editorial minimal</option>
+                    </select>
+                  </label>
                   <label>Bingkai undangan
                     <select value={form.frame_style} onChange={(event) => updateField('frame_style', event.target.value)}>
                       <option value="">Ikuti bingkai template</option>
@@ -2362,7 +2395,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                       <option value="custom">Custom</option><option value="genz">Editorial</option><option value="regional">Regional</option>
                     </select>
                   </label>
-                  <label>Gaya animasi
+                  <label>Pilih satu gaya animasi
                     <select value={form.animation_preset} onChange={(event) => updateField('animation_preset', event.target.value)}>
                       <option value="">Ikuti template</option><option value="none">Tanpa animasi</option>
                       <option value="subtle">Lembut</option><option value="romantic">Romantis</option><option value="festive">Meriah</option>
@@ -2668,6 +2701,9 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                         isActive={active}
                         isPublished={invitation.status === 'published'}
                       />
+                      {user.role === 'user' && invitation.status === 'draft'
+                        ? <DraftTestShare invitation={invitation} token={token} />
+                        : null}
                       {whatsAppInvitationId === invitation.id ? (
                         <div className="invitation-share-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setWhatsAppInvitationId(null); setShareDialogInvitationId(null); } }}>
                           <section className="invitation-share-modal" role="dialog" aria-modal="true" aria-labelledby={`share-dialog-title-${invitation.id}`}>

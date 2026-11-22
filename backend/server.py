@@ -54,6 +54,8 @@ load_midtrans_env_fallback(ROOT_DIR / ".env")
 mongo_url = os.environ.get("MONGO_URL", "mongodb://localhost:27017")
 db_name = os.environ.get("DB_NAME", "undangan_id")
 MAX_INVITATION_DOCUMENT_SIZE = 15 * 1024 * 1024
+DRAFT_TEST_SHARE_LIMIT = 3
+DRAFT_TEST_SHARE_TTL = timedelta(hours=24)
 GMAIL_SMTP_HOST = "smtp.gmail.com"
 GMAIL_SMTP_PORT = 587
 GMAIL_SMTP_USERNAME = "nuansainvite.site@gmail.com"
@@ -411,6 +413,22 @@ class InvitationUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=2, max_length=120)
     content: dict | None = None
     slug: str | None = Field(default=None, max_length=64)
+
+
+class DraftTestShareRecipient(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str):
+        name = value.strip()
+        if len(name) < 2:
+            raise ValueError("Nama tester minimal 2 karakter.")
+        return name
+
+
+class DraftTestShareCreate(BaseModel):
+    recipients: list[DraftTestShareRecipient] = Field(min_length=1, max_length=DRAFT_TEST_SHARE_LIMIT)
 
 
 class PaymentCreate(BaseModel):
@@ -2301,6 +2319,7 @@ async def update_my_invitation(invitation_id: str, payload: InvitationUpdate, cu
 
     updates = {key: value for key, value in updates.items() if value is not None}
     if updates:
+        updates["draft_test_share_batch_id"] = None
         ensure_invitation_document_size({**invitation, **updates})
         updates["updated_at"] = datetime.now(timezone.utc).isoformat()
         try:
@@ -2308,6 +2327,58 @@ async def update_my_invitation(invitation_id: str, payload: InvitationUpdate, cu
         except DuplicateKeyError:
             raise HTTPException(status_code=409, detail="Link tersebut sudah digunakan.") from None
     return await get_owned_invitation(invitation_id, current_user["id"])
+
+
+@api_router.post("/invitations/{invitation_id}/draft-test-shares")
+async def create_draft_test_shares(
+    invitation_id: str,
+    payload: DraftTestShareCreate,
+    current_user=Depends(get_current_user),
+):
+    await require_dashboard_owner(current_user)
+    invitation = await get_owned_invitation(invitation_id, current_user["id"])
+    if invitation.get("status") != "draft":
+        raise HTTPException(status_code=409, detail="Link tester hanya dapat dibuat untuk undangan berstatus draft.")
+
+    shares_collection = db.invitation_test_shares
+    await shares_collection.create_index("token_hash", unique=True)
+    await shares_collection.create_index("expires_at", expireAfterSeconds=0)
+
+    now = datetime.now(timezone.utc)
+    expires_at = now + DRAFT_TEST_SHARE_TTL
+    batch_id = str(uuid.uuid4())
+    source_updated_at = invitation.get("updated_at")
+    testers = []
+    for recipient in payload.recipients:
+        token = secrets.token_urlsafe(32)
+        share = {
+            "token_hash": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            "invitation_id": invitation_id,
+            "owner_id": current_user["id"],
+            "batch_id": batch_id,
+            "source_updated_at": source_updated_at,
+            "recipient_name": recipient.name,
+            "expires_at": expires_at,
+        }
+        await shares_collection.insert_one(share)
+        testers.append({
+            "token": token,
+            "recipient_name": recipient.name,
+            "expires_at": expires_at.isoformat(),
+        })
+
+    updated = await db.invitations.update_one(
+        {
+            "id": invitation_id,
+            "owner_id": current_user["id"],
+            "status": "draft",
+            "updated_at": source_updated_at,
+        },
+        {"$set": {"draft_test_share_batch_id": batch_id}},
+    )
+    if not updated.matched_count:
+        raise HTTPException(status_code=409, detail="Draft berubah saat link tester dibuat. Muat ulang lalu coba lagi.")
+    return {"testers": testers}
 
 
 @api_router.post("/invitations/{invitation_id}/publish")
@@ -2324,7 +2395,11 @@ async def publish_invitation(invitation_id: str, current_user=Depends(get_curren
 
     await db.invitations.update_one(
         {"id": invitation_id},
-        {"$set": {"status": "published", "published_at": datetime.now(timezone.utc).isoformat()}},
+        {"$set": {
+            "status": "published",
+            "published_at": datetime.now(timezone.utc).isoformat(),
+            "draft_test_share_batch_id": None,
+        }},
     )
     return {"status": "published", "url": f"/i/{invitation['slug']}", "active_until": invitation["active_until"]}
 
@@ -2371,6 +2446,48 @@ def public_digital_envelope(content):
                 "instructions": str(qris.get("instructions") or "").strip(),
             }
     return public_envelope
+
+
+@api_router.get("/public/invitation-test-shares/{token}")
+async def get_public_draft_test_share(token: str):
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    share = await db.invitation_test_shares.find_one({"token_hash": token_hash}, {"_id": 0})
+    if share is None:
+        raise HTTPException(status_code=404, detail="Link tester tidak ditemukan.")
+
+    expires_at = share["expires_at"]
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=410, detail="Masa berlaku link tester sudah berakhir.")
+
+    invitation = await db.invitations.find_one(
+        {"id": share["invitation_id"], "owner_id": share["owner_id"]},
+        {"_id": 0},
+    )
+    if (
+        invitation is None
+        or invitation.get("status") != "draft"
+        or invitation.get("draft_test_share_batch_id") != share["batch_id"]
+        or invitation.get("updated_at") != share.get("source_updated_at")
+    ):
+        raise HTTPException(status_code=410, detail="Draft sudah berubah atau tidak lagi tersedia untuk diuji.")
+
+    content = dict(invitation["content"])
+    public_envelope = public_digital_envelope(content)
+    if public_envelope:
+        content["digital_envelope"] = public_envelope
+    else:
+        content.pop("digital_envelope", None)
+    return {
+        "title": invitation["title"],
+        "slug": invitation["slug"],
+        "content": content,
+        "preview_recipient_name": share["recipient_name"],
+        "expires_at": expires_at.isoformat(),
+    }
 
 
 @api_router.get("/public/invitations/{slug}")

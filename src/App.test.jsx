@@ -1276,6 +1276,12 @@ test('buyer can independently configure digital envelope methods for an invitati
   try {
     await openActiveInvitationsMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Edit', exact: true }));
+    fireEvent.click(screen.getByLabelText('Gunakan warna kustom tanpa mengganti template'));
+    fireEvent.change(screen.getByLabelText('Warna utama'), { target: { value: '#1d4ed8' } });
+    fireEvent.change(screen.getByLabelText('Warna aksen'), { target: { value: '#38bdf8' } });
+    fireEvent.change(screen.getByLabelText('Warna latar'), { target: { value: '#eff6ff' } });
+    fireEvent.change(screen.getByLabelText('Model sampul & amplop'), { target: { value: 'envelope' } });
+    fireEvent.change(screen.getByLabelText('Pilih satu gaya animasi'), { target: { value: 'romantic' } });
     fireEvent.click(screen.getByLabelText('Tampilkan rekening bank'));
     fireEvent.change(screen.getByLabelText('Nama bank'), { target: { value: 'BCA' } });
     fireEvent.change(screen.getByLabelText('Nama pemilik rekening'), { target: { value: 'Aulia Putri' } });
@@ -1302,6 +1308,15 @@ test('buyer can independently configure digital envelope methods for an invitati
       bank: { enabled: true, name: 'BCA', account_name: 'Aulia Putri', account_number: '001234567' },
       e_wallet: { enabled: true, provider: 'DANA', account_name: 'Aulia Putri', account_number: '08987654321' },
       qris: { enabled: true, image_url: expect.stringMatching(/^data:image\/png;base64,/), instructions: 'Pindai untuk mengirim hadiah.' },
+    });
+    expect(JSON.parse(updateCall[1].body).content).toMatchObject({
+      template_id: 'luxury-gold',
+      custom_colors_enabled: true,
+      custom_primary: '#1d4ed8',
+      custom_accent: '#38bdf8',
+      custom_background: '#eff6ff',
+      cover_model: 'envelope',
+      animation_preset: 'romantic',
     });
   } finally {
     scrollTo.mockRestore();

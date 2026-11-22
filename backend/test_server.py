@@ -114,6 +114,40 @@ class FakeCollection:
         self.document = copy.deepcopy(document)
 
 
+class FakeDraftTestShareInvitations:
+    def __init__(self, document):
+        self.document = copy.deepcopy(document)
+
+    async def find_one(self, query, _projection=None):
+        if self.document is None or any(self.document.get(key) != value for key, value in query.items()):
+            return None
+        return copy.deepcopy(self.document)
+
+    async def update_one(self, query, update):
+        if self.document is None or any(self.document.get(key) != value for key, value in query.items()):
+            return SimpleNamespace(matched_count=0, modified_count=0)
+        previous = copy.deepcopy(self.document)
+        self.document.update(copy.deepcopy(update["$set"]))
+        return SimpleNamespace(matched_count=1, modified_count=int(previous != self.document))
+
+
+class FakeDraftTestShares:
+    def __init__(self):
+        self.documents = []
+
+    async def create_index(self, *_args, **_kwargs):
+        return None
+
+    async def insert_one(self, document):
+        self.documents.append(copy.deepcopy(document))
+
+    async def find_one(self, query, _projection=None):
+        return next(
+            (copy.deepcopy(item) for item in self.documents if all(item.get(key) == value for key, value in query.items())),
+            None,
+        )
+
+
 class FakeRegistrationOtpCollection:
     def __init__(self):
         self.documents = {}
@@ -1860,6 +1894,130 @@ def test_publish_rejects_unpaid_draft(monkeypatch):
 
     assert response.status_code == 402
     assert "pembayaran" in response.json()["detail"].lower()
+
+
+def create_draft_test_share_test_client(monkeypatch, *, status="draft"):
+    invitation = {
+        "id": "invitation-draft",
+        "owner_id": "user-1",
+        "status": status,
+        "title": "Alya & Bima",
+        "slug": "alya-bima",
+        "content": {
+            "couple_names": "Alya & Bima",
+            "digital_envelope": {
+                "bank": {
+                    "enabled": True,
+                    "name": "Bank Contoh",
+                    "account_name": "Alya",
+                    "account_number": "123456789",
+                },
+            },
+        },
+        "updated_at": "2026-01-01T10:00:00+00:00",
+    }
+    invitations = FakeDraftTestShareInvitations(invitation)
+    shares = FakeDraftTestShares()
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        invitations=invitations,
+        invitation_test_shares=shares,
+    ))
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: {
+        "id": "user-1",
+        "role": "user",
+    })
+    return TestClient(server.app), invitations, shares
+
+
+def test_draft_test_shares_are_limited_to_three_and_preview_is_read_only(monkeypatch):
+    client, _invitations, shares = create_draft_test_share_test_client(monkeypatch)
+    created = client.post("/api/invitations/invitation-draft/draft-test-shares", json={
+        "recipients": [
+            {"name": "Andi"},
+            {"name": "Siti"},
+            {"name": "Rani"},
+        ],
+    })
+
+    assert created.status_code == 200
+    testers = created.json()["testers"]
+    assert [tester["recipient_name"] for tester in testers] == ["Andi", "Siti", "Rani"]
+    assert len(shares.documents) == 3
+    assert all("token" not in share and "token_hash" in share for share in shares.documents)
+
+    preview = client.get(f"/api/public/invitation-test-shares/{testers[0]['token']}")
+
+    assert preview.status_code == 200
+    assert preview.json()["preview_recipient_name"] == "Andi"
+    assert preview.json()["title"] == "Alya & Bima"
+    assert preview.json()["content"]["digital_envelope"]["bank"]["account_number"] == "123456789"
+    assert "owner_id" not in preview.json()
+    assert "status" not in preview.json()
+    assert 23 <= (
+        datetime.fromisoformat(preview.json()["expires_at"]) - datetime.now(timezone.utc)
+    ).total_seconds() / 3600 <= 24
+
+
+def test_draft_test_share_links_expire_and_are_invalidated_when_draft_changes(monkeypatch):
+    client, invitations, _shares = create_draft_test_share_test_client(monkeypatch)
+    created = client.post("/api/invitations/invitation-draft/draft-test-shares", json={
+        "recipients": [{"name": "Andi"}],
+    })
+    token = created.json()["testers"][0]["token"]
+    invitations.document["updated_at"] = "2026-01-02T10:00:00+00:00"
+
+    stale_preview = client.get(f"/api/public/invitation-test-shares/{token}")
+
+    assert stale_preview.status_code == 410
+
+
+def test_public_draft_test_share_rejects_expired_tokens(monkeypatch):
+    client, _invitations, shares = create_draft_test_share_test_client(monkeypatch)
+    created = client.post("/api/invitations/invitation-draft/draft-test-shares", json={
+        "recipients": [{"name": "Andi"}],
+    })
+    token = created.json()["testers"][0]["token"]
+    shares.documents[0]["expires_at"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+
+    expired_preview = client.get(f"/api/public/invitation-test-shares/{token}")
+
+    assert expired_preview.status_code == 410
+
+
+def test_draft_test_shares_reject_more_than_three_recipients(monkeypatch):
+    client, _invitations, shares = create_draft_test_share_test_client(monkeypatch)
+
+    response = client.post("/api/invitations/invitation-draft/draft-test-shares", json={
+        "recipients": [{"name": f"Tester {index}"} for index in range(4)],
+    })
+
+    assert response.status_code == 422
+    assert not shares.documents
+
+
+def test_draft_test_shares_only_allow_drafts(monkeypatch):
+    client, _invitations, _shares = create_draft_test_share_test_client(monkeypatch, status="published")
+
+    response = client.post("/api/invitations/invitation-draft/draft-test-shares", json={
+        "recipients": [{"name": "Andi"}],
+    })
+
+    assert response.status_code == 409
+
+
+def test_draft_test_shares_require_invitation_ownership(monkeypatch):
+    client, _invitations, shares = create_draft_test_share_test_client(monkeypatch)
+    monkeypatch.setitem(server.app.dependency_overrides, server.get_current_user, lambda: {
+        "id": "different-user",
+        "role": "user",
+    })
+
+    response = client.post("/api/invitations/invitation-draft/draft-test-shares", json={
+        "recipients": [{"name": "Andi"}],
+    })
+
+    assert response.status_code == 404
+    assert not shares.documents
 
 
 @pytest.mark.parametrize("plan_id", ["basic", "premium", "business"])

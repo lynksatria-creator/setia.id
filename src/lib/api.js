@@ -88,6 +88,12 @@ export const invitationsApi = {
   list: (token) => apiRequest('/invitations', { token }),
   create: (token, data) => apiRequest('/invitations', { token, method: 'POST', body: JSON.stringify(data) }),
   update: (token, id, data) => apiRequest(`/invitations/${id}`, { token, method: 'PATCH', body: JSON.stringify(data) }),
+  createDraftTestShares: (token, id, recipients) => apiRequest(`/invitations/${id}/draft-test-shares`, {
+    token,
+    method: 'POST',
+    body: JSON.stringify({ recipients }),
+  }),
+  getDraftTestShare: (shareToken) => apiRequest(`/public/invitation-test-shares/${encodeURIComponent(shareToken)}`),
   publish: (token, id) => apiRequest(`/invitations/${id}/publish`, { token, method: 'POST' }),
 };
 

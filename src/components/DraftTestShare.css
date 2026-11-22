@@ -1,0 +1,125 @@
+.draft-test-share {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-muted);
+}
+
+.draft-test-share h4 {
+  margin: 3px 0 5px;
+  color: var(--text-primary);
+}
+
+.draft-test-share > div > p,
+.draft-test-links li > span {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.draft-test-share form {
+  display: grid;
+  gap: 12px;
+}
+
+.draft-test-recipient-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.draft-test-recipient-grid fieldset {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.draft-test-recipient-grid legend {
+  padding: 0 5px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.draft-test-recipient-grid label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.draft-test-recipient-grid input {
+  width: 100%;
+}
+
+.draft-test-error {
+  margin: 0;
+  color: #a82727;
+  font-size: 0.84rem;
+}
+
+.draft-test-links {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-test-links li {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+}
+
+.draft-test-link-url {
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.draft-test-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.draft-test-preview-banner {
+  position: fixed;
+  z-index: 100;
+  inset: 0 0 auto;
+  padding: 10px 16px;
+  background: #e7f6fc;
+  color: #174f69;
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 0 4px 18px rgba(30, 94, 122, 0.12);
+}
+
+.is-read-only-preview .wedding-rsvp,
+.is-read-only-preview .wedding-guestbook {
+  display: none !important;
+}
+
+@media (max-width: 700px) {
+  .draft-test-recipient-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .draft-test-link-actions > * {
+    width: 100%;
+    text-align: center;
+  }
+}

@@ -3887,6 +3887,37 @@ input {
   padding: 3px;
 }
 
+.invitation-custom-colors {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid rgba(32, 53, 46, 0.14);
+  border-radius: 10px;
+  background: #fbfcf8;
+}
+
+.invitation-custom-colors legend {
+  padding: 0 6px;
+  color: #294b3e;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.invitation-custom-color-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #344c43;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.invitation-custom-color-toggle input {
+  width: auto;
+  min-height: 0;
+}
+
 .invitation-editor-form label,
 .admin-config-panel label,
 .admin-invitation-editor label,
@@ -6327,6 +6358,67 @@ input {
 .wedding-frame-heart .wedding-cover-inner::before { border: 2px solid #e7b18a; border-radius: 45% 45% 10px 10px; }
 .wedding-frame-geometric .wedding-cover-inner::before { inset: -32px -44px; border: 1px solid #e3bd62; transform: rotate(1.5deg); }
 .wedding-frame-custom .wedding-cover-inner::before { border: 2px solid var(--public-accent, #d8b56d); border-radius: 12px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--public-accent), transparent 78%); }
+
+.wedding-cover-model-envelope .wedding-cover-envelope {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wedding-cover-model-envelope .wedding-cover-envelope::before {
+  position: absolute;
+  top: -1%;
+  left: -3%;
+  width: 106%;
+  height: 58%;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--inv-primary), transparent 30%), color-mix(in srgb, var(--public-background), transparent 12%));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  content: '';
+}
+
+.wedding-cover-model-envelope .wedding-cover-envelope::after {
+  position: absolute;
+  right: 12%;
+  bottom: 8%;
+  left: 12%;
+  height: 38%;
+  border: 1px solid color-mix(in srgb, var(--public-accent), transparent 28%);
+  border-radius: 16px 16px 8px 8px;
+  content: '';
+}
+
+.wedding-cover-model-envelope .wedding-cover-inner {
+  z-index: 2;
+  width: min(580px, calc(100% - 72px));
+  padding: 38px 28px;
+  border: 1px solid color-mix(in srgb, var(--public-accent), transparent 24%);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--public-background), transparent 78%);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(6px);
+}
+
+.wedding-cover-model-arch .wedding-cover-inner {
+  width: min(610px, calc(100% - 72px));
+  min-height: min(74vh, 620px);
+  align-content: center;
+  padding: 64px 32px 38px;
+  border: 1px solid color-mix(in srgb, var(--public-accent), transparent 24%);
+  border-radius: 50% 50% 18px 18px / 34% 34% 18px 18px;
+  background: color-mix(in srgb, var(--public-background), transparent 86%);
+  box-shadow: inset 0 0 0 10px rgba(255, 255, 255, 0.08);
+}
+
+.wedding-cover-model-editorial .wedding-cover-inner {
+  width: min(660px, calc(100% - 72px));
+  justify-items: start;
+  padding: clamp(24px, 5vw, 46px);
+  border-left: 5px solid var(--inv-primary-accent);
+  background: color-mix(in srgb, #111827, transparent 22%);
+  text-align: left;
+}
 
 .wedding-motion-none *,
 .wedding-motion-none *::before,
