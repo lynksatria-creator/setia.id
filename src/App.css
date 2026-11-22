@@ -5847,6 +5847,77 @@ input {
   height: auto;
 }
 
+.wedding-cover.has-personal-ticket .wedding-invite-qr {
+  position: absolute;
+  z-index: 3;
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  width: min(320px, calc(100% - 48px));
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid rgba(32, 53, 46, 0.16);
+  border-radius: 16px;
+  background: rgba(255, 250, 244, 0.97);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.24);
+  color: #29473a;
+  text-align: left;
+  animation: none;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-copy {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  min-width: 0;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-copy .wedding-eyebrow {
+  color: #8a6a3f;
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-copy h2 {
+  margin: 0;
+  color: #29473a;
+  font-size: 1rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-copy > p:not(.wedding-eyebrow) {
+  margin: 0;
+  color: #52635a;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-code {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-code svg {
+  width: 100%;
+}
+
+.wedding-cover.has-personal-ticket .wedding-invite-qr-copy .wedding-calendar-button {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+}
+
+.wedding-cover.has-personal-ticket .wedding-ornament-bottom {
+  display: none;
+}
+
 .wedding-rsvp {
   max-width: none;
   background: #3a2b20;
@@ -5927,6 +5998,21 @@ input {
   .wedding-cover h1 { font-size: clamp(3rem, 15vw, 5rem); }
   .wedding-ornament { font-size: 2.6rem; }
   .wedding-ornament-bottom { font-size: 3.8rem; }
+  .wedding-cover.has-personal-ticket .wedding-cover-inner {
+    align-self: start;
+    gap: clamp(8px, 1.8vh, 14px);
+    padding-top: max(42px, calc(env(safe-area-inset-top, 0px) + 24px));
+  }
+  .wedding-cover.has-personal-ticket .wedding-cover-inner h1 {
+    font-size: clamp(2.3rem, 10vw, 3rem);
+  }
+  .wedding-cover.has-personal-ticket .wedding-invite-qr {
+    right: auto;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    width: min(320px, calc(100% - 48px));
+    transform: translateX(-50%);
+  }
   .wedding-section { width: min(100% - 28px, 900px); padding: 64px 0; }
   .wedding-couple-grid { grid-template-columns: 1fr; gap: 14px; }
   .wedding-ampersand { font-size: 3rem; }
@@ -8258,26 +8344,34 @@ input {
   z-index: 4;
   top: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
   margin: 4px 0 18px;
   padding: 10px;
   border: 1px solid rgba(32, 53, 46, 0.1);
   background: rgba(255, 255, 255, 0.96);
   box-shadow: 0 8px 20px rgba(32, 53, 46, 0.06);
   backdrop-filter: blur(12px);
+  scrollbar-width: none;
+}
+
+.buyer-dashboard-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .buyer-dashboard-nav button {
+  flex: 0 0 auto;
   border: 0;
   background: transparent;
-  padding: 9px 14px;
+  padding: 9px 10px;
   border-radius: 999px;
   color: #40534a;
   font: inherit;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .buyer-dashboard-nav button:hover,
@@ -8415,7 +8509,7 @@ input {
   }
 
   .buyer-dashboard-nav button {
-    padding: 8px 10px;
+    padding: 8px;
     font-size: 0.74rem;
   }
 

@@ -518,9 +518,10 @@ test('shows the personalized recipient name on the invitation cover before openi
 
   await waitFor(() => expect(container.querySelector('.wedding-recipient-name strong')?.textContent).toBe('Nadia Putri'));
   expect(screen.getByText('Kepada Yth.')).toBeDefined();
+  expect(container.querySelector('.wedding-cover .wedding-invite-qr-code svg')).not.toBeNull();
   expect(screen.getByRole('button', { name: /buka undangan/i })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: /buka undangan/i }));
-  expect(await screen.findByRole('heading', { name: 'QR kehadiran Nadia Putri' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Untuk Nadia Putri' })).toBeDefined();
   expect(container.querySelector('.wedding-envelope-recipient strong')?.textContent).toBe('Nadia Putri');
   expect(container.querySelector('.wedding-invite-qr svg')).not.toBeNull();
   expect(screen.getByRole('link', { name: 'BUKA TIKET QR' }).getAttribute('href')).toBe(`${window.location.origin}/undangan-ticket/${ticketToken}`);
@@ -619,7 +620,7 @@ test('opens personalized invitations through the /undangan/:slug link', async ()
   vi.unstubAllGlobals();
 });
 
-test('shows a verified personal ticket QR outside the invitation cover', async () => {
+test('shows a verified personal ticket QR on the locked invitation cover', async () => {
   const ticketToken = 'q'.repeat(42);
   const invitation = {
     id: 'guest-ticket-invitation',
@@ -648,6 +649,8 @@ test('shows a verified personal ticket QR outside the invitation cover', async (
 
   const qrSection = await screen.findByRole('region', { name: 'Tiket undangan personal' });
   expect(qrSection.querySelector('.wedding-invite-qr-code svg')).not.toBeNull();
+  expect(qrSection.closest('.wedding-cover')).not.toBeNull();
+  expect(container.querySelector('.public-invitation-page').classList.contains('is-cover-locked')).toBe(true);
   expect(screen.getByRole('button', { name: 'BUKA UNDANGAN' }).disabled).toBe(false);
   expect(container.querySelector('.wedding-content').getAttribute('aria-hidden')).toBe('true');
   vi.unstubAllGlobals();

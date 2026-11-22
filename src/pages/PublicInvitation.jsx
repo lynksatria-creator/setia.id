@@ -560,7 +560,7 @@ export default function PublicInvitation({
   return (
     <main className={`public-invitation-page public-template-${templateClass} wedding-frame-${frameClass} wedding-cover-model-${coverModel}${motionPreset ? ` wedding-motion-${motionPreset}` : ''} ${isOpened ? 'is-opened' : ''}${isReadOnlyPreview ? ' is-read-only-preview' : ''}${isStandalonePage && !isOpened ? ' is-cover-locked' : ''}`} style={customStyle}>
       {isReadOnlyPreview ? <div className="draft-test-preview-banner" role="status">Pratinjau draft · tidak dipublikasikan · RSVP dan buku tamu nonaktif{previewExpiresAt ? ` · Link berlaku sampai ${new Date(previewExpiresAt).toLocaleString('id-ID')}` : ''}</div> : null}
-      <section className={`wedding-cover${coverVideo ? ' has-cover-video' : ''}${content.cover_image && !coverVideo ? ' has-cover-image' : ''}`}>
+      <section className={`wedding-cover${coverVideo ? ' has-cover-video' : ''}${content.cover_image && !coverVideo ? ' has-cover-image' : ''}${guestTicketUrl ? ' has-personal-ticket' : ''}`}>
         {content.cover_image && !coverVideo ? <img className="wedding-cover-image" src={content.cover_image} alt="" aria-hidden="true" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
         {coverVideo ? <video className="wedding-cover-video" src={coverVideo} autoPlay={!prefersReducedMotion} muted loop playsInline aria-label="Video latar undangan" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
         <div className="wedding-cover-shimmer" aria-hidden="true" />
@@ -576,20 +576,21 @@ export default function PublicInvitation({
           <p className="wedding-region-label">Template · {templateName}</p>
           <button className="wedding-open-button" disabled={inviteeLoading || Boolean(ticketToken && inviteeError)} onClick={openInvitation}>{inviteeLoading ? 'MEMUAT NAMA TAMU…' : 'BUKA UNDANGAN'}</button>
         </div>
+        {guestTicketUrl ? (
+          <section className="wedding-section wedding-invite-qr" aria-label="Tiket undangan personal">
+            <div className="wedding-invite-qr-copy">
+              <p className="wedding-eyebrow">TIKET UNDANGAN</p>
+              <h2>Untuk {inviteeName}</h2>
+              <p>Tunjukkan QR ini kepada panitia saat tiba.</p>
+              <a className="wedding-calendar-button" href={guestTicketUrl}>BUKA TIKET QR</a>
+            </div>
+            <div className="wedding-invite-qr-code">
+              <QRCodeSVG value={guestTicketUrl} size={140} level="H" includeMargin title={`QR kehadiran ${inviteeName}`} />
+            </div>
+          </section>
+        ) : null}
         <div className="wedding-ornament wedding-ornament-bottom">{theme.ornament}</div>
       </section>
-
-      {guestTicketUrl ? (
-        <section className="wedding-section wedding-invite-qr" aria-label="Tiket undangan personal">
-          <p className="wedding-eyebrow">TIKET UNDANGAN PERSONAL</p>
-          <h2>QR kehadiran {inviteeName}</h2>
-          <p>Tunjukkan QR unik ini kepada panitia saat tiba di acara.</p>
-          <div className="wedding-invite-qr-code">
-            <QRCodeSVG value={guestTicketUrl} size={192} level="H" includeMargin title={`QR kehadiran ${inviteeName}`} />
-          </div>
-          <a className="wedding-calendar-button" href={guestTicketUrl}>BUKA TIKET QR</a>
-        </section>
-      ) : null}
 
       <audio ref={musicRef} className="wedding-audio" loop preload="metadata" autoPlay={Boolean(content.music_url)} src={content.music_url || undefined} controls={isOpened} onPlay={() => { setIsMusicPlaying(true); setMusicPlaybackMessage(''); }} onPause={() => setIsMusicPlaying(false)}>Browser Anda belum mendukung audio.</audio>
       {content.music_url && isOpened ? <><button className="wedding-music-toggle" onClick={toggleMusic}>{isMusicPlaying ? 'Jeda musik' : 'Putar musik'}</button>{musicPlaybackMessage ? <p className="wedding-music-message" role="status">{musicPlaybackMessage}</p> : null}</> : null}
