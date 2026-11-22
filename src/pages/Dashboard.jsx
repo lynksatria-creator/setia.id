@@ -622,6 +622,15 @@ const downloadGuestbookSpreadsheet = async (entries, filename, tickets = null) =
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
+const BUYER_MENU_OPTIONS = ['dashboard', 'invitations', 'active', 'guide', 'scan'];
+
+const getBuyerMenuFromLocation = () => {
+  const searchParams = new URLSearchParams(window.location.search);
+  const requestedMenu = searchParams.get('menu');
+  if (BUYER_MENU_OPTIONS.includes(requestedMenu)) return requestedMenu;
+  return searchParams.has('template') ? 'invitations' : 'dashboard';
+};
+
 export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const { user, token, isChecking, logout } = useAuth();
   const requestedTemplateId = new URLSearchParams(window.location.search).get('template');
@@ -630,7 +639,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [invitations, setInvitations] = useState([]);
   const [deliveryTicketsByInvitation, setDeliveryTicketsByInvitation] = useState({});
   const [isLoadingDeliveryTickets, setIsLoadingDeliveryTickets] = useState(false);
-  const [buyerMenu, setBuyerMenu] = useState(requestedTemplate ? 'invitations' : 'dashboard');
+  const [buyerMenu, setBuyerMenu] = useState(getBuyerMenuFromLocation);
   const [previewInvitation, setPreviewInvitation] = useState(null);
   const [previewDevice, setPreviewDevice] = useState('mobile');
   const [previewRecipientName, setPreviewRecipientName] = useState(() => new URLSearchParams(window.location.search).get('to') || '');
@@ -652,6 +661,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [editingId, setEditingId] = useState(null);
   const [activationPlanSelections, setActivationPlanSelections] = useState({});
   const [paymentMethodId, setPaymentMethodId] = useState('');
+  const [creatingPaymentInvitationId, setCreatingPaymentInvitationId] = useState('');
   const [activePayment, setActivePayment] = useState(null);
   const [transferReference, setTransferReference] = useState('');
   const [whatsAppInvitationId, setWhatsAppInvitationId] = useState(null);
@@ -696,6 +706,21 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [affiliateForm, setAffiliateForm] = useState({
     full_name: '', email: '', password: '', basic_quota: 0, premium_quota: 0,
   });
+
+  useEffect(() => {
+    const syncBuyerMenu = () => setBuyerMenu(getBuyerMenuFromLocation());
+    window.addEventListener('popstate', syncBuyerMenu);
+    return () => window.removeEventListener('popstate', syncBuyerMenu);
+  }, []);
+
+  const selectBuyerMenu = (menu) => {
+    if (!BUYER_MENU_OPTIONS.includes(menu)) return;
+    setBuyerMenu(menu);
+    const nextUrl = new URL(window.location.href);
+    if (nextUrl.searchParams.get('menu') === menu) return;
+    nextUrl.searchParams.set('menu', menu);
+    window.history.pushState({}, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+  };
 
   useEffect(() => {
     if (!shareDialogInvitationId) return undefined;
@@ -1143,7 +1168,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const editInvitation = (invitation) => {
     const content = invitation.content || {};
     const eventGroup = eventGroups.find((group) => group.options.includes(content.event_type || 'Pernikahan'))?.label || 'Pernikahan';
-    setBuyerMenu('invitations');
+    selectBuyerMenu('invitations');
     setEditingId(invitation.id);
     setSetupComplete(true);
     setSetupGroup(eventGroup);
@@ -1502,18 +1527,24 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     }
   };
 
-  const beginPayment = async (invitation) => {
+  const beginPayment = async (invitation, methodId, planId) => {
     setError('');
     setMessage('');
-    const planId = activationPlanSelections[invitation.id] || invitation.plan_id;
+    if (!methodId) {
+      setError('Pilih metode pembayaran yang tersedia sebelum melanjutkan.');
+      return;
+    }
+    setCreatingPaymentInvitationId(invitation.id);
     try {
-      const payment = await paymentsApi.create(token, invitation.id, paymentMethodId, planId);
+      const payment = await paymentsApi.create(token, invitation.id, methodId, planId);
       setActivePayment(payment);
       if (payment.redirect_url) window.location.assign(payment.redirect_url);
       else setMessage('Instruksi transfer siap. Setelah transfer, kirim referensi untuk verifikasi admin.');
       await refreshInvitations();
     } catch (requestError) {
       setError(requestError.message);
+    } finally {
+      setCreatingPaymentInvitationId('');
     }
   };
 
@@ -1974,7 +2005,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     setOwnerGuestbook([]);
     setInvitationTickets([]);
     setTicketScanStatus('');
-    if (user?.role === 'user') setBuyerMenu('scan');
+    if (user?.role === 'user') selectBuyerMenu('scan');
     try {
       const [entries, { tickets }] = await Promise.all([
         guestbookApi.listOwner(token, invitation.id),
@@ -2086,11 +2117,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
             <>
               <PaymentReturnBanner onCheckStatus={checkMidtransStatus} />
               <nav className="buyer-dashboard-nav" aria-label="Menu akun pembeli">
-                <button type="button" aria-current={buyerMenu === 'dashboard' ? 'page' : undefined} onClick={() => setBuyerMenu('dashboard')}>Dashboard</button>
-                <button type="button" aria-current={buyerMenu === 'invitations' ? 'page' : undefined} onClick={() => setBuyerMenu('invitations')}>Undangan</button>
-                <button type="button" aria-current={buyerMenu === 'active' ? 'page' : undefined} onClick={() => setBuyerMenu('active')}>Undangan Aktif</button>
-                <button type="button" aria-current={buyerMenu === 'guide' ? 'page' : undefined} onClick={() => setBuyerMenu('guide')}>Cara penggunaan</button>
-                <button type="button" aria-current={buyerMenu === 'scan' ? 'page' : undefined} onClick={() => setBuyerMenu('scan')}>Scan QR</button>
+                <button type="button" aria-current={buyerMenu === 'dashboard' ? 'page' : undefined} onClick={() => selectBuyerMenu('dashboard')}>Dashboard</button>
+                <button type="button" aria-current={buyerMenu === 'invitations' ? 'page' : undefined} onClick={() => selectBuyerMenu('invitations')}>Undangan</button>
+                <button type="button" aria-current={buyerMenu === 'active' ? 'page' : undefined} onClick={() => selectBuyerMenu('active')}>Undangan Aktif</button>
+                <button type="button" aria-current={buyerMenu === 'guide' ? 'page' : undefined} onClick={() => selectBuyerMenu('guide')}>Cara penggunaan</button>
+                <button type="button" aria-current={buyerMenu === 'scan' ? 'page' : undefined} onClick={() => selectBuyerMenu('scan')}>Scan QR</button>
               </nav>
               <section className="buyer-dashboard-overview buyer-dashboard-view" hidden={!showBuyerDashboard}>
                 <div>
@@ -2103,7 +2134,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                   <article><strong>{activeInvitations.filter((invitation) => invitation.status === 'published').length}</strong><span>Sudah dipublikasikan</span></article>
                   <article><strong>{draftInvitations.length}</strong><span>Draft / belum tayang</span></article>
                 </div>
-                <button type="button" className="primary-btn" onClick={() => setBuyerMenu('invitations')}>Buat atau lanjutkan undangan</button>
+                <button type="button" className="primary-btn" onClick={() => selectBuyerMenu('invitations')}>Buat atau lanjutkan undangan</button>
               </section>
               <section className="account-panel buyer-dashboard-guestbook buyer-dashboard-view" hidden={!showBuyerDashboard}>
                 <div className="account-panel-heading">
@@ -2534,11 +2565,15 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                   const showGroupHeading = user?.role !== 'user' && group !== visibleInvitationGroups[index - 1]?.group;
                   const plan = billing.plans.find((item) => item.id === invitation.plan_id);
                   const activationPlanId = activationPlanSelections[invitation.id] || invitation.plan_id;
-                  const activationPlan = billing.plans.find((item) => item.id === activationPlanId && item.enabled !== false) || plan;
+                  const activationPlan = billing.plans.find((item) => item.id === activationPlanId && item.enabled !== false)
+                    || billing.plans.find((item) => item.enabled !== false);
                   const activationBulkEnabled = getPackageEntitlements({ plan_id: activationPlan?.id }, activationPlan).bulkUploadEnabled;
                   const activationPaymentMethods = activationBulkEnabled
                     ? billing.payment_methods.filter((method) => method.provider === 'midtrans')
                     : billing.payment_methods;
+                  const selectedActivationPaymentMethodId = activationPaymentMethods.some((method) => method.id === paymentMethodId)
+                    ? paymentMethodId
+                    : activationPaymentMethods[0]?.id || '';
                   const active = user.is_test_account || isInvitationActive(invitation);
                   const invitationUrl = buildPersonalizedInvitationUrl(invitation.slug, '');
                   const { bulkUploadEnabled } = getPackageEntitlements(invitation, plan);
@@ -2591,9 +2626,9 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                             const packageEntitlements = getPackageEntitlements({ plan_id: item.id }, item);
                             return <option key={item.id} value={item.id}>{item.name} · Rp {Number(item.price).toLocaleString('id-ID')} · {item.duration_days} hari{packageEntitlements.bulkUploadEnabled ? ` · Bulk maks. ${packageEntitlements.maxRecipients}` : ' · Tanpa bulk'}</option>;
                           })}</select></label>
-                          <label className="payment-method-select">Metode<select value={paymentMethodId} onChange={(event) => setPaymentMethodId(event.target.value)}>{activationPaymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
+                          <label className="payment-method-select">Metode<select value={selectedActivationPaymentMethodId} onChange={(event) => setPaymentMethodId(event.target.value)}>{activationPaymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}</select></label>
                           {activationBulkEnabled ? <p className="form-hint">Limit {getPackageEntitlements({ plan_id: activationPlan?.id }, activationPlan).maxRecipients} penerima dibeli bersama paket dan hanya dapat diaktifkan melalui Midtrans Snap.</p> : null}
-                          <button className="primary-btn" disabled={!activationPlan || !activationPaymentMethods.some((method) => method.id === paymentMethodId)} onClick={() => beginPayment(invitation)}>Bayar & aktifkan · Rp {Number(activationPlan?.price || 0).toLocaleString('id-ID')}</button>
+                          <button type="button" className="primary-btn" disabled={!activationPlan || !selectedActivationPaymentMethodId || creatingPaymentInvitationId === invitation.id} onClick={() => beginPayment(invitation, selectedActivationPaymentMethodId, activationPlan.id)}>{creatingPaymentInvitationId === invitation.id ? 'Menyiapkan pembayaran…' : `Bayar & aktifkan · Rp ${Number(activationPlan?.price || 0).toLocaleString('id-ID')}`}</button>
                         </> : null}
                         {invitation.status === 'published' ? <a className="secondary-btn invitation-share-button" href={`${buildPersonalizedInvitationUrl(invitation.slug, '')}#rsvp`} target="_blank" rel="noreferrer">Buka link RSVP ↗</a> : null}
                         {user.role === 'user' && invitation.status === 'published' ? <>
@@ -2792,7 +2827,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                 <li><strong>Aktifkan dan publikasikan.</strong><span>Selesaikan pembayaran paket bila diperlukan, lalu pilih Publish agar tautan undangan dapat dibuka oleh tamu.</span></li>
                 <li><strong>Bagikan dan pantau tamu.</strong><span>Kirim tautan undangan melalui WhatsApp. Buka RSVP & Buku Tamu untuk membaca konfirmasi kehadiran atau memindai tiket barcode saat acara.</span></li>
               </ol>
-              <button type="button" className="secondary-btn" onClick={() => setBuyerMenu('invitations')}>Mulai kelola undangan</button>
+              <button type="button" className="secondary-btn" onClick={() => selectBuyerMenu('invitations')}>Mulai kelola undangan</button>
             </section>
           ) : null}
 

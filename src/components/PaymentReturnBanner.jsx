@@ -13,7 +13,15 @@ export function PaymentReturnBanner({ onCheckStatus }) {
       if (['settlement', 'capture', 'success'].includes(txStatus)) {
         onCheckStatus?.(orderId);
       }
-      window.history.replaceState({}, '', window.location.pathname);
+      const cleanUrl = new URL(window.location.href);
+      ['order_id', 'transaction_status', 'status_code', 'transaction_id', 'payment_type', 'fraud_status'].forEach((key) => {
+        cleanUrl.searchParams.delete(key);
+      });
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`,
+      );
     }
   }, []);
 

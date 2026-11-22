@@ -1111,7 +1111,7 @@ const mountPublishedInvitationDashboard = (planId, settings = {}) => {
       json: async () => payload,
     };
   }));
-  window.history.pushState({}, '', '/undangan-dashboard');
+  window.history.pushState({}, '', settings.dashboardPath || '/undangan-dashboard');
   renderApp();
 };
 
@@ -1139,7 +1139,43 @@ test('bulk-enabled activation only offers Midtrans', async () => {
   expect(activationPackage.value).toBe('basic');
   fireEvent.change(activationPackage, { target: { value: 'premium' } });
   expect(Array.from(screen.getByLabelText('Metode').options).map((option) => option.value)).toEqual(['midtrans']);
-  expect(screen.getByRole('button', { name: 'Bayar & aktifkan · Rp 249.000' }).disabled).toBe(false);
+  const paymentButton = screen.getByRole('button', { name: 'Bayar & aktifkan · Rp 249.000' });
+  expect(paymentButton.disabled).toBe(false);
+  fireEvent.click(paymentButton);
+  await waitFor(() => {
+    const paymentRequest = globalThis.fetch.mock.calls.find(([url, options]) => (
+      new URL(url, window.location.origin).pathname.endsWith('/payments') && options.method === 'POST'
+    ));
+    expect(paymentRequest).toBeDefined();
+    expect(JSON.parse(paymentRequest[1].body)).toEqual({ payment_method_id: 'midtrans', plan_id: 'premium' });
+  });
+});
+
+test('an unavailable invitation package falls back to an enabled package when paying', async () => {
+  mountPublishedInvitationDashboard('premium', {
+    status: 'draft',
+    billingPlans: [
+      { id: 'basic', name: 'Basic', price: 99000, duration_days: 30, enabled: true },
+      { id: 'premium', name: 'Premium', price: 249000, duration_days: 365, enabled: false },
+    ],
+    paymentMethods: [
+      { id: 'midtrans', name: 'Midtrans checkout', provider: 'midtrans', enabled: true },
+    ],
+  });
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Undangan', exact: true }));
+  expect(screen.getByLabelText('Paket aktivasi').value).toBe('basic');
+  const paymentButton = screen.getByRole('button', { name: 'Bayar & aktifkan · Rp 99.000' });
+  expect(paymentButton.disabled).toBe(false);
+  fireEvent.click(paymentButton);
+
+  await waitFor(() => {
+    const paymentRequest = globalThis.fetch.mock.calls.find(([url, options]) => (
+      new URL(url, window.location.origin).pathname.endsWith('/payments') && options.method === 'POST'
+    ));
+    expect(paymentRequest).toBeDefined();
+    expect(JSON.parse(paymentRequest[1].body)).toEqual({ payment_method_id: 'midtrans', plan_id: 'basic' });
+  });
 });
 
 test('buyer dashboard shows guests, attendance responses, and greetings', async () => {
@@ -1523,22 +1559,33 @@ test('buyer menu separates active invitations, hides higher-tier package cards, 
   expect(screen.getByRole('button', { name: 'Undangan Aktif', exact: true })).toBeDefined();
 
   await openActiveInvitationsMenu();
+  expect(new URLSearchParams(window.location.search).get('menu')).toBe('active');
   expect(await screen.findByText('Hari Bahagia')).toBeDefined();
   expect(screen.queryByText('Draft Keluarga')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Undangan', exact: true }));
+  expect(new URLSearchParams(window.location.search).get('menu')).toBe('invitations');
   expect(await screen.findByText('Draft Keluarga')).toBeDefined();
   expect(screen.queryByText('Hari Bahagia')).toBeNull();
   expect(screen.queryByRole('heading', { name: /semua kebutuhan undangan/i })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: /cara penggunaan/i }));
+  expect(new URLSearchParams(window.location.search).get('menu')).toBe('guide');
   expect(screen.getByRole('heading', { name: /cara menggunakan undangan/i })).toBeDefined();
   expect(screen.queryByRole('heading', { name: 'Draft Keluarga' })).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Scan QR', exact: true }));
+  expect(new URLSearchParams(window.location.search).get('menu')).toBe('scan');
   expect(await screen.findByRole('heading', { name: /scan tiket qr tamu/i })).toBeDefined();
   expect(screen.getByLabelText(/pilih undangan yang akan dipindai/i).value).toBe('invitation-1');
   expect(screen.getByRole('button', { name: /scan barcode dengan kamera/i })).toBeDefined();
+});
+
+test('a dashboard menu deep link opens the requested section', async () => {
+  mountPublishedInvitationDashboard('basic', { dashboardPath: '/undangan-dashboard?menu=guide' });
+
+  expect(await screen.findByRole('heading', { name: /cara menggunakan undangan/i })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Cara penggunaan', exact: true }).getAttribute('aria-current')).toBe('page');
 });
 
 test('the event dashboard opens a camera scanner in its guestbook', async () => {
