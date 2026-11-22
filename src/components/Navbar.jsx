@@ -8,6 +8,7 @@ export const invitationNavigation = [
   { label: 'Paket Harga', href: '/undangan/harga' },
   { label: 'Testimoni', href: '/undangan/testimoni' },
   { label: 'FAQ', href: '/undangan/faq' },
+  { label: 'Hubungi Kami', href: '/undangan/hubungi-kami' },
 ];
 
 export default function Navbar({ siteName, logo = 'U', logoImage, activePath = '/undangan', onLogin, onRegister }) {

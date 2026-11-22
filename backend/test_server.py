@@ -175,6 +175,19 @@ class FakeRegistrationOtpCollection:
         self.documents.pop(query["email"], None)
 
 
+class FakeAdminPasswordOverrides:
+    def __init__(self):
+        self.documents = {}
+
+    async def find_one(self, query, _projection=None):
+        return copy.deepcopy(self.documents.get(query["email"]))
+
+    async def update_one(self, query, update, upsert=False):
+        assert upsert is True
+        document = self.documents.setdefault(query["email"], {})
+        document.update(copy.deepcopy(update["$set"]))
+
+
 class FakeUsersCollection:
     def __init__(self):
         self.documents = {}
@@ -663,6 +676,110 @@ def test_health_endpoint_is_public():
 
     assert response.status_code == 200
     assert response.json()["message"] == "Nuansa Invite API is running"
+
+
+def test_public_contact_ticket_emails_owner_and_sender_and_limits_repeated_requests(monkeypatch):
+    monkeypatch.setenv("GMAIL_SMTP_APP_PASSWORD", "test-app-password")
+    server._contact_ticket_submissions.clear()
+    sent_messages = []
+    monkeypatch.setattr(
+        server,
+        "_send_gmail_smtp_message",
+        lambda message, password: sent_messages.append((message, password)),
+    )
+    payload = {
+        "name": "Amira",
+        "email": "amira@example.com",
+        "subject": "Bantuan undangan",
+        "message": "Saya perlu bantuan untuk mengatur halaman undangan.",
+    }
+
+    with TestClient(server.app) as client:
+        responses = [
+            client.post("/api/public/contact-tickets", json=payload)
+            for _ in range(server.CONTACT_TICKET_RATE_LIMIT)
+        ]
+        limited_response = client.post("/api/public/contact-tickets", json=payload)
+
+    assert all(response.status_code == 200 for response in responses)
+    ticket_id = responses[0].json()["ticket_id"]
+    assert ticket_id.startswith("NI-")
+    assert responses[0].json()["status"] == "sent"
+    assert len(sent_messages) == server.CONTACT_TICKET_RATE_LIMIT * 2
+    notification, notification_password = sent_messages[0]
+    confirmation, confirmation_password = sent_messages[1]
+    assert notification["To"] == server.GMAIL_SMTP_USERNAME
+    assert notification["Reply-To"] == "Amira <amira@example.com>"
+    assert ticket_id in notification["Subject"]
+    assert confirmation["To"] == "amira@example.com"
+    assert notification_password == confirmation_password == "test-app-password"
+    assert limited_response.status_code == 429
+    server._contact_ticket_submissions.clear()
+
+
+def test_admin_password_recovery_verifies_email_and_persists_new_password(monkeypatch):
+    secret = "test-secret-that-is-at-least-32-characters-long"
+    monkeypatch.setenv("JWT_SECRET", secret)
+    monkeypatch.setenv("GMAIL_SMTP_APP_PASSWORD", "test-app-password")
+    monkeypatch.setenv("ADMIN_EMAIL", "super@example.com")
+    monkeypatch.setenv("ADMIN_PASSWORD_HASH", server.bcrypt.hashpw(b"OldAdminPass123", server.bcrypt.gensalt()).decode())
+    monkeypatch.setenv("SITE_ADMIN_CREDENTIALS_JSON", "{}")
+    reset_otps = FakeRegistrationOtpCollection()
+    password_overrides = FakeAdminPasswordOverrides()
+    monkeypatch.setattr(
+        server,
+        "db",
+        SimpleNamespace(
+            admin_password_reset_otps=reset_otps,
+            admin_password_overrides=password_overrides,
+        ),
+    )
+    monkeypatch.setattr(server.secrets, "randbelow", lambda _maximum: 123456)
+    sent_messages = []
+    monkeypatch.setattr(
+        server,
+        "_send_gmail_smtp_message",
+        lambda message, password: sent_messages.append((message, password)),
+    )
+    client = TestClient(server.app)
+
+    request = client.post(
+        "/api/admin/password-reset/request",
+        json={"email": "super@example.com"},
+    )
+    unknown_account = client.post(
+        "/api/admin/password-reset/request",
+        json={"email": "unknown@example.com"},
+    )
+    assert request.status_code == 200
+    assert unknown_account.json() == request.json()
+    assert len(sent_messages) == 1
+    assert sent_messages[0][0]["To"] == "super@example.com"
+
+    confirmation = client.post(
+        "/api/admin/password-reset/confirm",
+        json={
+            "email": "super@example.com",
+            "code": "123456",
+            "new_password": "NewAdminPass456",
+        },
+    )
+
+    assert confirmation.status_code == 200
+    assert confirmation.json()["message"].startswith("Kata sandi admin berhasil diperbarui.")
+    assert reset_otps.documents == {}
+    assert server.verify_admin_password(
+        "NewAdminPass456",
+        password_overrides.documents["super@example.com"]["password_hash"],
+    )
+    assert client.post(
+        "/api/admin/login",
+        json={"email": "super@example.com", "password": "NewAdminPass456"},
+    ).status_code == 200
+    assert client.post(
+        "/api/admin/login",
+        json={"email": "super@example.com", "password": "OldAdminPass123"},
+    ).status_code == 401
 
 
 def test_seo_config_is_per_site_public_and_admin_managed(monkeypatch):
@@ -1404,7 +1521,10 @@ def test_site_admin_login_is_limited_to_its_configured_site(monkeypatch):
     monkeypatch.setenv("SITE_ADMIN_CREDENTIALS_JSON", server.json.dumps({
         "nunuy": {"email": "nunuy@example.com", "password_hash": nunuy_hash},
     }))
-    monkeypatch.setattr(server, "db", SimpleNamespace(platform_settings=FakeEmptySettings()))
+    monkeypatch.setattr(server, "db", SimpleNamespace(
+        platform_settings=FakeEmptySettings(),
+        admin_password_overrides=FakeAdminPasswordOverrides(),
+    ))
     client = TestClient(server.app)
 
     login = client.post("/api/admin/login", json={"email": "nunuy@example.com", "password": "NunuyPassword123"})

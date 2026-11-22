@@ -640,7 +640,7 @@ const downloadGuestbookSpreadsheet = async (entries, filename, tickets = null) =
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
-const BUYER_MENU_OPTIONS = ['dashboard', 'invitations', 'active', 'guestbook-admin', 'guide', 'scan'];
+const BUYER_MENU_OPTIONS = ['dashboard', 'invitations', 'active', 'guestbook-admin', 'guide', 'scan', 'attendance'];
 
 const getBuyerMenuFromLocation = () => {
   const searchParams = new URLSearchParams(window.location.search);
@@ -664,6 +664,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [guestbookInvitation, setGuestbookInvitation] = useState(null);
   const [ownerGuestbook, setOwnerGuestbook] = useState([]);
   const [invitationTickets, setInvitationTickets] = useState([]);
+  const [guestbookRosterTab, setGuestbookRosterTab] = useState('all');
   const [ticketSearchQuery, setTicketSearchQuery] = useState('');
   const [manualCheckInTicketId, setManualCheckInTicketId] = useState('');
   const [ticketScanStatus, setTicketScanStatus] = useState('');
@@ -730,7 +731,12 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   });
 
   useEffect(() => {
-    const syncBuyerMenu = () => setBuyerMenu(getBuyerMenuFromLocation());
+    const syncBuyerMenu = () => {
+      const menu = getBuyerMenuFromLocation();
+      setBuyerMenu(menu);
+      if (menu === 'attendance') setGuestbookRosterTab('checked-in');
+      if (menu === 'scan') setGuestbookRosterTab('all');
+    };
     window.addEventListener('popstate', syncBuyerMenu);
     return () => window.removeEventListener('popstate', syncBuyerMenu);
   }, []);
@@ -738,6 +744,8 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const selectBuyerMenu = (menu) => {
     if (!BUYER_MENU_OPTIONS.includes(menu)) return;
     setBuyerMenu(menu);
+    if (menu === 'attendance') setGuestbookRosterTab('checked-in');
+    if (menu === 'scan') setGuestbookRosterTab('all');
     const nextUrl = new URL(window.location.href);
     if (nextUrl.searchParams.get('menu') === menu) return;
     nextUrl.searchParams.set('menu', menu);
@@ -843,9 +851,12 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const normalizedTicketSearchQuery = ticketSearchQuery.trim().toLocaleLowerCase();
   const digitTicketSearchQuery = ticketSearchQuery.replace(/\D/g, '');
   const visibleInvitationTickets = invitationTickets.filter((ticket) => (
-    !normalizedTicketSearchQuery
-    || (ticket.name || '').toLocaleLowerCase().includes(normalizedTicketSearchQuery)
-    || Boolean(digitTicketSearchQuery && (ticket.phone || '').replace(/\D/g, '').includes(digitTicketSearchQuery))
+    (guestbookRosterTab !== 'checked-in' || ticket.checked_in_at)
+    && (
+      !normalizedTicketSearchQuery
+      || (ticket.name || '').toLocaleLowerCase().includes(normalizedTicketSearchQuery)
+      || Boolean(digitTicketSearchQuery && (ticket.phone || '').replace(/\D/g, '').includes(digitTicketSearchQuery))
+    )
   ));
   const showBuyerDashboard = user?.role !== 'user' || buyerMenu === 'dashboard';
   const showBuyerInvitations = user?.role !== 'user' || buyerMenu === 'invitations';
@@ -1970,6 +1981,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
             : ticket
         )));
       }
+      selectBuyerMenu('attendance');
       const resultMessage = createTicketCheckInMessage(result);
       setMessage(resultMessage);
       setTicketScanStatus(resultMessage);
@@ -2004,6 +2016,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
       const statusMessage = result.already_checked_in
         ? `${ticket.name} sudah tercatat hadir.`
         : `${ticket.name} berhasil ditandai hadir secara manual.`;
+      selectBuyerMenu('attendance');
       setMessage(statusMessage);
       setTicketScanStatus(statusMessage);
     } catch (requestError) {
@@ -2083,13 +2096,14 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     }
   };
 
-  const openGuestbook = async (invitation) => {
+  const openGuestbook = async (invitation, menu = 'scan') => {
     setGuestbookInvitation(invitation);
     setOwnerGuestbook([]);
     setInvitationTickets([]);
     setTicketSearchQuery('');
+    setGuestbookRosterTab(menu === 'attendance' ? 'checked-in' : 'all');
     setTicketScanStatus('');
-    if (user?.role === 'user') selectBuyerMenu('scan');
+    if (user?.role === 'user') selectBuyerMenu(menu);
     try {
       const [entries, { tickets }] = await Promise.all([
         guestbookApi.listOwner(token, invitation.id),
@@ -2114,7 +2128,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   }, [invitations, requestedGuestbookSlug, token]);
 
   useEffect(() => {
-    if (user?.role !== 'user' || buyerMenu !== 'scan') {
+    if (user?.role !== 'user' || !['scan', 'attendance'].includes(buyerMenu)) {
       autoOpenedScanInvitationId.current = '';
       return;
     }
@@ -2131,7 +2145,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     if (autoOpenedScanInvitationId.current === invitation.id) return;
 
     autoOpenedScanInvitationId.current = invitation.id;
-    openGuestbook(invitation);
+    openGuestbook(invitation, buyerMenu);
   }, [buyerMenu, guestbookInvitation, invitations, user?.role]);
 
   useEffect(() => {
@@ -2185,15 +2199,6 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     }
   };
 
-  const removeGuestbook = async (entry) => {
-    try {
-      await guestbookApi.remove(token, guestbookInvitation.id, entry.id);
-      setOwnerGuestbook((current) => current.filter((item) => item.id !== entry.id));
-    } catch (requestError) {
-      setError(requestError.message);
-    }
-  };
-
   if (isChecking || isLoading) return <main className="account-page container"><p>Memuat dashboard…</p></main>;
   if (!user || !token) {
     return (
@@ -2226,6 +2231,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                 <button type="button" aria-current={buyerMenu === 'guestbook-admin' ? 'page' : undefined} onClick={() => selectBuyerMenu('guestbook-admin')}>Admin Buku Tamu</button>
                 <button type="button" aria-current={buyerMenu === 'guide' ? 'page' : undefined} onClick={() => selectBuyerMenu('guide')}>Cara penggunaan</button>
                 <button type="button" aria-current={buyerMenu === 'scan' ? 'page' : undefined} onClick={() => selectBuyerMenu('scan')}>Scan QR</button>
+                <button type="button" aria-current={buyerMenu === 'attendance' ? 'page' : undefined} onClick={() => selectBuyerMenu('attendance')}>Daftar hadir</button>
               </nav>
               <section className="buyer-dashboard-overview buyer-dashboard-view" hidden={!showBuyerDashboard}>
                 <div>
@@ -2936,12 +2942,12 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
             </section>
           ) : null}
 
-          {(user.role === 'user' && buyerMenu === 'scan') || user.role === 'dashboard_admin' || (user.role !== 'user' && guestbookInvitation) ? (
+          {(user.role === 'user' && ['scan', 'attendance'].includes(buyerMenu)) || user.role === 'dashboard_admin' || (user.role !== 'user' && guestbookInvitation) ? (
             <section className="account-panel guestbook-management-panel buyer-scan-view">
               <div className="account-panel-heading">
                 <div>
                   <span className="eyebrow">Tamu undangan</span>
-                  <h2>Scan QR & buku tamu</h2>
+                  <h2>{buyerMenu === 'attendance' ? 'Daftar hadir tamu' : 'Scan QR & buku tamu'}</h2>
                   {guestbookInvitation ? <p>{guestbookInvitation.title}</p> : null}
                 </div>
                 {guestbookInvitation ? <button className="text-button" onClick={() => setGuestbookInvitation(null)}>Tutup buku tamu</button> : null}
@@ -2953,7 +2959,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                     value={guestbookInvitation?.id || ''}
                     onChange={(event) => {
                       const invitation = checkInInvitations.find((item) => item.id === event.target.value);
-                      if (invitation) openGuestbook(invitation);
+                      if (invitation) openGuestbook(invitation, buyerMenu === 'attendance' ? 'attendance' : 'scan');
                       else {
                         setGuestbookInvitation(null);
                         setOwnerGuestbook([]);
@@ -2980,15 +2986,31 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                     <strong>{invitationTickets.filter((ticket) => ticket.checked_in_at).length}</strong><span>check-in</span>
                     <strong>{ownerGuestbook.filter((entry) => !isTicketCheckInEntry(entry)).length}</strong><span>total RSVP</span>
                   </div>
-                  <div className="guestbook-checkin">
+                  {buyerMenu !== 'attendance' ? <div className="guestbook-checkin">
                     <h3>Scan tiket QR tamu</h3>
                     <p>Pilih undangan di atas, lalu arahkan kamera ke QR tiket tamu untuk mencatat check-in. Tiket terhubung langsung ke buku tamu undangan ini dan tidak dapat digunakan dua kali.</p>
                     {ticketScanStatus ? <p className="guestbook-scan-result" role="status">{ticketScanStatus}</p> : null}
                     <GuestbookScanner onScan={handleTicketScan} autoStart={user.role === 'user' && checkInInvitations.length === 1} />
-                  </div>
+                  </div> : null}
                   <section className="invitation-recipient-roster">
                     <h3>Daftar tamu undangan</h3>
                     <p className="form-hint">Cari berdasarkan nama atau nomor HP. Check-in dapat dilakukan dengan memindai QR atau menandai hadir secara manual.</p>
+                    <nav className="guestbook-roster-tabs" aria-label="Menu daftar tamu">
+                      <button
+                        type="button"
+                        aria-current={guestbookRosterTab === 'all' ? 'page' : undefined}
+                        onClick={() => setGuestbookRosterTab('all')}
+                      >
+                        Semua tamu ({invitationTickets.length})
+                      </button>
+                      <button
+                        type="button"
+                        aria-current={guestbookRosterTab === 'checked-in' ? 'page' : undefined}
+                        onClick={() => setGuestbookRosterTab('checked-in')}
+                      >
+                        Daftar hadir ({invitationTickets.filter((ticket) => ticket.checked_in_at).length})
+                      </button>
+                    </nav>
                     <label className="invitation-ticket-search">
                       Cari tamu
                       <input
@@ -3031,10 +3053,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                           <p>{entry.message}</p>
                         </div>
                         {user.role === 'user' ? (
-                          <div>
-                            <button onClick={() => moderateGuestbook(entry, entry.status === 'visible' ? 'hidden' : 'visible')}>{entry.status === 'visible' ? 'Sembunyikan' : 'Tampilkan'}</button>
-                            <button className="danger-text" onClick={() => removeGuestbook(entry)}>Hapus</button>
-                          </div>
+                          <button onClick={() => moderateGuestbook(entry, entry.status === 'visible' ? 'hidden' : 'visible')}>{entry.status === 'visible' ? 'Sembunyikan' : 'Tampilkan'}</button>
                         ) : null}
                       </article>
                     )) : <p className="form-hint">Belum ada RSVP atau ucapan untuk undangan ini.</p>}

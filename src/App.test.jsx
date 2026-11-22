@@ -277,6 +277,7 @@ test.each([
   ['/undangan/harga', /pilih paket sesuai kebutuhan acara anda/i, 'Paket Harga'],
   ['/undangan/testimoni', /momen istimewa, cerita yang selalu dikenang/i, 'Testimoni'],
   ['/undangan/faq', /pertanyaan seputar undangan digital/i, 'FAQ'],
+  ['/undangan/hubungi-kami', /hubungi kami/i, 'Hubungi Kami'],
 ])('opens the Nuansa Invite %s page from its matching menu', (path, heading, menuLabel) => {
   window.history.pushState({}, '', path);
   renderApp();
@@ -291,6 +292,44 @@ test.each([
     expect(screen.queryByText('RSVP online')).toBeNull();
     expect(screen.queryByText('Personal & elegan')).toBeNull();
   }
+});
+
+test('public contact form sends a ticket request and displays its confirmation', async () => {
+  const requests = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+    const path = new URL(url, window.location.origin).pathname;
+    requests.push({ path, options });
+    const payload = path === '/api/public/contact-tickets'
+      ? { ticket_id: 'NI-20261122-AB12CD34', status: 'sent' }
+      : path.startsWith('/api/public/seo/')
+        ? { seo: null }
+        : { contact: null };
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: { get: () => 'application/json' },
+      json: async () => payload,
+    };
+  }));
+  window.history.pushState({}, '', '/undangan/hubungi-kami');
+  renderApp();
+
+  fireEvent.change(screen.getByLabelText('Nama'), { target: { value: 'Amira' } });
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'amira@example.com' } });
+  fireEvent.change(screen.getByLabelText('Subjek'), { target: { value: 'Bantuan undangan' } });
+  fireEvent.change(screen.getByLabelText('Pesan'), { target: { value: 'Saya perlu bantuan mengatur undangan.' } });
+  fireEvent.click(screen.getByRole('button', { name: /kirim tiket/i }));
+
+  expect(await screen.findByText(/NI-20261122-AB12CD34/)).toBeDefined();
+  const submission = requests.find((request) => request.path === '/api/public/contact-tickets');
+  expect(JSON.parse(submission.options.body)).toEqual({
+    name: 'Amira',
+    email: 'amira@example.com',
+    subject: 'Bantuan undangan',
+    message: 'Saya perlu bantuan mengatur undangan.',
+  });
+  vi.unstubAllGlobals();
 });
 
 test('replaces the previous brand in saved invitation website content', () => {
@@ -577,6 +616,40 @@ test('opens personalized invitations through the /undangan/:slug link', async ()
   expect((await screen.findByPlaceholderText('Nama Anda')).value).toBe('Bapak Andi');
   expect(screen.getByRole('button', { name: 'BUKA UNDANGAN' })).toBeDefined();
   expect(fetchMock.mock.calls.some(([url]) => new URL(url, window.location.origin).pathname.endsWith('/public/invitations/alya-fajar'))).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+test('shows a verified personal ticket QR outside the invitation cover', async () => {
+  const ticketToken = 'q'.repeat(42);
+  const invitation = {
+    id: 'guest-ticket-invitation',
+    title: 'Alya & Fajar',
+    slug: 'alya-fajar',
+    status: 'published',
+    content: { event_type: 'Pernikahan', couple_names: 'Alya & Fajar' },
+  };
+  vi.stubGlobal('fetch', vi.fn(async (url) => {
+    const path = new URL(url, window.location.origin).pathname;
+    const payload = path === '/api/public/invitations/alya-fajar'
+      ? invitation
+      : path === `/api/public/invitation-tickets/${ticketToken}`
+        ? { name: 'Nadia Putri', invitation_id: invitation.id }
+        : [];
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: { get: () => 'application/json' },
+      json: async () => payload,
+    };
+  }));
+  window.history.pushState({}, '', `/undangan/alya-fajar?ticket=${ticketToken}`);
+  const { container } = renderApp();
+
+  const qrSection = await screen.findByRole('region', { name: 'Tiket undangan personal' });
+  expect(qrSection.querySelector('.wedding-invite-qr-code svg')).not.toBeNull();
+  expect(screen.getByRole('button', { name: 'BUKA UNDANGAN' }).disabled).toBe(false);
+  expect(container.querySelector('.wedding-content').getAttribute('aria-hidden')).toBe('true');
   vi.unstubAllGlobals();
 });
 
@@ -1255,6 +1328,7 @@ test('guestbook separates RSVP responses from the full ticket recipient list', a
   expect(screen.getByText('Bima')).toBeDefined();
   expect(screen.getByText('Hadir')).toBeDefined();
   expect(screen.getAllByText('Sampai bertemu.').length).toBeGreaterThan(0);
+  expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
 
   fireEvent.change(screen.getByRole('searchbox', { name: 'Cari tamu' }), { target: { value: '6289876' } });
   expect(screen.getByText('Bima')).toBeDefined();
@@ -1262,6 +1336,8 @@ test('guestbook separates RSVP responses from the full ticket recipient list', a
   fireEvent.click(screen.getByRole('button', { name: 'Tandai hadir' }));
   expect(await screen.findByText('Manual')).toBeDefined();
   expect(screen.getByRole('button', { name: 'Sudah hadir' }).disabled).toBe(true);
+  expect(await screen.findByRole('heading', { name: 'Daftar hadir tamu' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Daftar hadir (2)' }).getAttribute('aria-current')).toBe('page');
   expect(fetch).toHaveBeenCalledWith(
     expect.stringContaining('/invitations/invitation-1/tickets/ticket-not-scanned/check-in'),
     expect.objectContaining({ method: 'POST' }),
@@ -1317,6 +1393,8 @@ test('dashboard admin can mark a guest present manually', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Tandai hadir' }));
 
   expect(await screen.findByText('Manual')).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Daftar hadir tamu' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Daftar hadir (1)' }).getAttribute('aria-current')).toBe('page');
   expect(fetch).toHaveBeenCalledWith(
     expect.stringContaining('/invitations/invitation-1/tickets/ticket-admin-check-in/check-in'),
     expect.objectContaining({ method: 'POST' }),
@@ -1721,6 +1799,50 @@ test('shows the unified super admin login page', () => {
 
   expect(screen.getByRole('heading', { name: 'Super Admin' })).toBeDefined();
   expect(screen.getByLabelText('Email admin')).toBeDefined();
+});
+
+test('super admin can request and confirm a password reset code', async () => {
+  const requests = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+    const path = new URL(url, window.location.origin).pathname;
+    requests.push({ path, options });
+    const payload = path.endsWith('/password-reset/request')
+      ? { message: 'Jika email terdaftar, kode verifikasi telah dikirim.' }
+      : path.endsWith('/password-reset/confirm')
+        ? { message: 'Kata sandi admin berhasil diperbarui.' }
+        : {};
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: { get: () => 'application/json' },
+      json: async () => payload,
+    };
+  }));
+  sessionStorage.clear();
+  window.history.pushState({}, '', '/setia-creative-admin');
+  renderApp();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Lupa kata sandi?' }));
+  fireEvent.change(screen.getByLabelText('Email admin'), { target: { value: 'admin@example.com' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Kirim kode verifikasi' }));
+  expect(await screen.findByRole('heading', { name: 'Atur kata sandi baru' })).toBeDefined();
+  fireEvent.change(screen.getByLabelText('Kode verifikasi'), { target: { value: '123456' } });
+  fireEvent.change(screen.getByLabelText('Kata sandi baru'), { target: { value: 'NewAdminPass456' } });
+  fireEvent.change(screen.getByLabelText('Konfirmasi kata sandi baru'), { target: { value: 'NewAdminPass456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Simpan kata sandi baru' }));
+
+  expect(await screen.findByRole('heading', { name: 'Super Admin' })).toBeDefined();
+  expect(requests.map((request) => request.path)).toEqual([
+    '/api/admin/password-reset/request',
+    '/api/admin/password-reset/confirm',
+  ]);
+  expect(JSON.parse(requests[1].options.body)).toEqual({
+    email: 'admin@example.com',
+    code: '123456',
+    new_password: 'NewAdminPass456',
+  });
+  vi.unstubAllGlobals();
 });
 
 test('super admin can review affiliate history, manage ads, and deactivate without deletion', async () => {

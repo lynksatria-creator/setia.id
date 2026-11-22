@@ -60,6 +60,13 @@ GMAIL_SMTP_HOST = "smtp.gmail.com"
 GMAIL_SMTP_PORT = 587
 GMAIL_SMTP_USERNAME = "nuansainvite.site@gmail.com"
 GMAIL_SMTP_FROM_NAME = "Nuansa Invite"
+CONTACT_TICKET_RATE_LIMIT = 3
+CONTACT_TICKET_RATE_WINDOW = timedelta(hours=1)
+ADMIN_PASSWORD_RESET_CODE_LIFETIME = timedelta(minutes=10)
+ADMIN_PASSWORD_RESET_RESEND_INTERVAL = timedelta(seconds=60)
+ADMIN_PASSWORD_RESET_MAX_ATTEMPTS = 5
+_contact_ticket_submissions = {}
+_contact_ticket_submissions_lock = asyncio.Lock()
 
 
 def ensure_invitation_document_size(invitation):
@@ -154,6 +161,27 @@ class UserLogin(BaseModel):
 class AdminLogin(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=256)
+
+
+class AdminPasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class AdminPasswordResetConfirmation(BaseModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^\d{6}$")
+    new_password: str = Field(min_length=8, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_admin_password_strength(cls, value: str):
+        if not re.search(r"[a-z]", value):
+            raise ValueError("Kata sandi harus memiliki minimal satu huruf kecil.")
+        if not re.search(r"[A-Z]", value):
+            raise ValueError("Kata sandi harus memiliki minimal satu huruf besar.")
+        if not re.search(r"[0-9]", value):
+            raise ValueError("Kata sandi harus memiliki minimal satu angka.")
+        return value
 
 
 class PlanConfig(BaseModel):
@@ -527,6 +555,21 @@ class NunuyConsultationStatusUpdate(BaseModel):
     status: Literal["new", "contacted", "closed"]
 
 
+class PublicContactTicketCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    subject: str = Field(min_length=4, max_length=160)
+    message: str = Field(min_length=10, max_length=4000)
+
+    @field_validator("name", "subject", "message")
+    @classmethod
+    def normalize_contact_ticket_text(cls, value: str):
+        value = value.strip()
+        if not value:
+            raise ValueError("Kolom tidak boleh kosong.")
+        return value
+
+
 class InvitationTicketRecipient(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     phone: str = Field(pattern=r"^628[0-9]{7,11}$")
@@ -614,6 +657,29 @@ def ensure_utc(value):
     return value.astimezone(timezone.utc)
 
 
+async def reserve_contact_ticket_submission(email):
+    now = datetime.now(timezone.utc)
+    email_key = hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+    async with _contact_ticket_submissions_lock:
+        for key, timestamps in list(_contact_ticket_submissions.items()):
+            active_timestamps = [
+                timestamp for timestamp in timestamps
+                if now - timestamp < CONTACT_TICKET_RATE_WINDOW
+            ]
+            if active_timestamps:
+                _contact_ticket_submissions[key] = active_timestamps
+            else:
+                _contact_ticket_submissions.pop(key, None)
+
+        recent_submissions = _contact_ticket_submissions.get(email_key, [])
+        if len(recent_submissions) >= CONTACT_TICKET_RATE_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail="Batas pengiriman tiket tercapai. Coba lagi dalam satu jam.",
+            )
+        _contact_ticket_submissions[email_key] = [*recent_submissions, now]
+
+
 async def send_registration_code_email(email, full_name, code):
     settings = get_gmail_smtp_settings()
     text_body = (
@@ -660,6 +726,121 @@ async def send_registration_code_email(email, full_name, code):
         raise HTTPException(
             status_code=502,
             detail="Email OTP gagal dikirim melalui Gmail SMTP. Coba lagi beberapa saat.",
+        ) from None
+
+
+async def send_admin_password_reset_email(email, code, settings):
+    text_body = (
+        "Kami menerima permintaan untuk mengatur ulang kata sandi admin.\n\n"
+        f"Kode verifikasi Anda: {code}\n\n"
+        "Kode berlaku selama 10 menit dan hanya dapat digunakan satu kali. "
+        "Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan email ini."
+    )
+    html_body = (
+        "<p>Kami menerima permintaan untuk mengatur ulang kata sandi admin.</p>"
+        f"<p>Kode verifikasi Anda: <strong>{escape(code)}</strong></p>"
+        "<p>Kode berlaku selama 10 menit dan hanya dapat digunakan satu kali. "
+        "Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan email ini.</p>"
+    )
+    message = EmailMessage(policy=SMTP_POLICY)
+    message["Subject"] = "Kode pengaturan ulang kata sandi admin"
+    message["From"] = formataddr((GMAIL_SMTP_FROM_NAME, GMAIL_SMTP_USERNAME))
+    message["To"] = email
+    message.set_content(text_body)
+    message.add_alternative(html_body, subtype="html")
+    try:
+        await asyncio.to_thread(_send_gmail_smtp_message, message, settings["app_password"])
+    except smtplib.SMTPAuthenticationError as error:
+        logging.getLogger(__name__).warning(
+            "Gmail SMTP menolak autentikasi untuk reset kata sandi admin (SMTP %s).",
+            error.smtp_code,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Kode reset gagal dikirim karena autentikasi Gmail SMTP ditolak. Periksa Google App Password.",
+        ) from None
+    except (smtplib.SMTPException, OSError) as error:
+        logging.getLogger(__name__).warning(
+            "Pengiriman kode reset kata sandi admin gagal (%s).",
+            type(error).__name__,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Kode reset gagal dikirim melalui Gmail SMTP. Coba lagi beberapa saat.",
+        ) from None
+
+
+async def send_contact_ticket_emails(payload, ticket_id, settings):
+    email = str(payload.email)
+    subject = f"[{ticket_id}] {payload.subject}"
+    safe_name = escape(payload.name)
+    safe_email = escape(email)
+    safe_subject = escape(payload.subject)
+    safe_message = escape(payload.message).replace("\n", "<br>")
+
+    notification = EmailMessage(policy=SMTP_POLICY)
+    notification["Subject"] = subject
+    notification["From"] = formataddr((GMAIL_SMTP_FROM_NAME, GMAIL_SMTP_USERNAME))
+    notification["To"] = GMAIL_SMTP_USERNAME
+    notification["Reply-To"] = formataddr((payload.name, email))
+    notification.set_content(
+        f"Tiket {ticket_id}\n"
+        f"Nama: {payload.name}\n"
+        f"Email: {email}\n"
+        f"Subjek: {payload.subject}\n\n"
+        f"{payload.message}"
+    )
+    notification.add_alternative(
+        f"<h2>Tiket {escape(ticket_id)}</h2>"
+        f"<p><strong>Nama:</strong> {safe_name}<br>"
+        f"<strong>Email:</strong> {safe_email}<br>"
+        f"<strong>Subjek:</strong> {safe_subject}</p>"
+        f"<p>{safe_message}</p>",
+        subtype="html",
+    )
+
+    confirmation = EmailMessage(policy=SMTP_POLICY)
+    confirmation["Subject"] = f"Kami menerima pesan Anda [{ticket_id}]"
+    confirmation["From"] = formataddr((GMAIL_SMTP_FROM_NAME, GMAIL_SMTP_USERNAME))
+    confirmation["To"] = email
+    confirmation["Reply-To"] = GMAIL_SMTP_USERNAME
+    confirmation.set_content(
+        f"Halo {payload.name},\n\n"
+        f"Kami menerima pesan Anda dengan nomor tiket {ticket_id}.\n"
+        f"Subjek: {payload.subject}\n\n"
+        "Tim Nuansa Invite akan membalas melalui email ini.\n\n"
+        "Salam,\nNuansa Invite"
+    )
+    confirmation.add_alternative(
+        f"<p>Halo {safe_name},</p>"
+        f"<p>Kami menerima pesan Anda dengan nomor tiket "
+        f"<strong>{escape(ticket_id)}</strong>.</p>"
+        f"<p>Subjek: {safe_subject}</p>"
+        "<p>Tim Nuansa Invite akan membalas melalui email ini.</p>"
+        "<p>Salam,<br>Nuansa Invite</p>",
+        subtype="html",
+    )
+
+    try:
+        await asyncio.to_thread(_send_gmail_smtp_message, notification, settings["app_password"])
+        await asyncio.to_thread(_send_gmail_smtp_message, confirmation, settings["app_password"])
+    except smtplib.SMTPAuthenticationError as error:
+        logging.getLogger(__name__).warning(
+            "Gmail SMTP menolak autentikasi untuk tiket kontak (SMTP %s).",
+            error.smtp_code,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Tiket gagal dikirim karena autentikasi Gmail SMTP ditolak. Periksa Google App Password.",
+        ) from None
+    except (smtplib.SMTPException, OSError) as error:
+        logging.getLogger(__name__).warning(
+            "Pengiriman tiket kontak Gmail SMTP gagal (%s).",
+            type(error).__name__,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Tiket gagal dikirim melalui Gmail SMTP. Coba lagi beberapa saat.",
         ) from None
 
 
@@ -879,6 +1060,18 @@ def get_site_admin_accounts():
         if not isinstance(account, dict) or not account.get("email") or not account.get("password_hash"):
             raise HTTPException(status_code=503, detail=f"Kredensial admin {site} belum lengkap.")
     return accounts
+
+
+def get_configured_admin_account(email):
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
+    if admin_email and password_hash and email == admin_email:
+        return {"scope": "all", "password_hash": password_hash}
+
+    for site, account in get_site_admin_accounts().items():
+        if email == account["email"].strip().lower():
+            return {"scope": site, "password_hash": account["password_hash"]}
+    return None
 
 
 def slugify(value: str):
@@ -1345,29 +1538,122 @@ async def update_admin_portal_ads(payload: PortalAdsConfigUpdate, _admin=Depends
 @api_router.post("/admin/login")
 async def admin_login(payload: AdminLogin):
     get_jwt_secret()
-    admin_email = os.environ.get("ADMIN_EMAIL", "").lower()
-    password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "")
+    admin_email = os.environ.get("ADMIN_EMAIL", "").strip().lower()
+    password_hash = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
     site_accounts = get_site_admin_accounts()
     if not (admin_email and password_hash) and not site_accounts:
         raise HTTPException(status_code=503, detail="ADMIN_EMAIL dan ADMIN_PASSWORD_HASH belum dikonfigurasi.")
 
     email = payload.email.lower()
-    if admin_email and password_hash and email == admin_email and verify_admin_password(payload.password, password_hash):
-        scope = "all"
-    else:
-        scope = next((
-            site
-            for site, account in site_accounts.items()
-            if email == account["email"].lower() and verify_admin_password(payload.password, account["password_hash"])
-        ), None)
-    if scope is None:
+    account = get_configured_admin_account(email)
+    if account is None:
+        raise HTTPException(status_code=401, detail="Email atau kata sandi admin salah.")
+    password_override = await db.admin_password_overrides.find_one(
+        {"email": email},
+        {"_id": 0, "password_hash": 1},
+    )
+    effective_password_hash = (
+        password_override.get("password_hash")
+        if password_override
+        else account["password_hash"]
+    )
+    if not verify_admin_password(payload.password, effective_password_hash):
         raise HTTPException(status_code=401, detail="Email atau kata sandi admin salah.")
 
     return {
-        "access_token": create_access_token(email, role="admin", scope=scope),
+        "access_token": create_access_token(email, role="admin", scope=account["scope"]),
         "token_type": "bearer",
-        "user": {"email": email, "role": "admin", "scope": scope},
+        "user": {"email": email, "role": "admin", "scope": account["scope"]},
     }
+
+
+@api_router.post("/admin/password-reset/request")
+async def request_admin_password_reset(payload: AdminPasswordResetRequest):
+    settings = get_gmail_smtp_settings()
+    secret = get_jwt_secret()
+    await db.admin_password_reset_otps.create_index("email", unique=True)
+    await db.admin_password_reset_otps.create_index("expires_at", expireAfterSeconds=0)
+
+    email = str(payload.email).lower()
+    now = datetime.now(timezone.utc)
+    existing = await db.admin_password_reset_otps.find_one({"email": email})
+    if (
+        existing
+        and existing.get("last_sent_at")
+        and now - ensure_utc(existing["last_sent_at"]) < ADMIN_PASSWORD_RESET_RESEND_INTERVAL
+    ):
+        return {
+            "message": "Jika email terdaftar, kode verifikasi telah dikirim. Periksa kotak masuk atau folder spam.",
+        }
+
+    if get_configured_admin_account(email):
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        await send_admin_password_reset_email(email, code, settings)
+        pending_reset = {
+            "email": email,
+            "code_hash": hmac.new(secret.encode("utf-8"), code.encode("ascii"), hashlib.sha256).hexdigest(),
+            "attempts": 0,
+            "last_sent_at": now,
+            "expires_at": now + ADMIN_PASSWORD_RESET_CODE_LIFETIME,
+        }
+        await db.admin_password_reset_otps.replace_one(
+            {"email": email},
+            pending_reset,
+            upsert=True,
+        )
+
+    return {
+        "message": "Jika email terdaftar, kode verifikasi telah dikirim. Periksa kotak masuk atau folder spam.",
+    }
+
+
+@api_router.post("/admin/password-reset/confirm")
+async def confirm_admin_password_reset(payload: AdminPasswordResetConfirmation):
+    secret = get_jwt_secret()
+    email = str(payload.email).lower()
+    pending = await db.admin_password_reset_otps.find_one({"email": email})
+    if pending is None:
+        raise HTTPException(status_code=400, detail="Kode reset tidak valid atau sudah kedaluwarsa.")
+
+    now = datetime.now(timezone.utc)
+    if now >= ensure_utc(pending["expires_at"]):
+        await db.admin_password_reset_otps.delete_one({"email": email})
+        raise HTTPException(status_code=400, detail="Kode reset tidak valid atau sudah kedaluwarsa.")
+    if pending.get("attempts", 0) >= ADMIN_PASSWORD_RESET_MAX_ATTEMPTS:
+        await db.admin_password_reset_otps.delete_one({"email": email})
+        raise HTTPException(status_code=429, detail="Batas percobaan kode reset tercapai. Minta kode baru.")
+
+    expected_hash = hmac.new(
+        secret.encode("utf-8"),
+        payload.code.encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected_hash, pending["code_hash"]):
+        updated = await db.admin_password_reset_otps.find_one_and_update(
+            {"email": email, "attempts": {"$lt": ADMIN_PASSWORD_RESET_MAX_ATTEMPTS}},
+            {"$inc": {"attempts": 1}},
+            return_document=ReturnDocument.AFTER,
+        )
+        if updated is None:
+            await db.admin_password_reset_otps.delete_one({"email": email})
+            raise HTTPException(status_code=429, detail="Batas percobaan kode reset tercapai. Minta kode baru.")
+        raise HTTPException(status_code=400, detail="Kode reset tidak valid atau sudah kedaluwarsa.")
+
+    if get_configured_admin_account(email) is None:
+        await db.admin_password_reset_otps.delete_one({"email": email})
+        raise HTTPException(status_code=400, detail="Akun admin tidak lagi tersedia untuk pemulihan.")
+
+    password_hash = bcrypt.hashpw(
+        payload.new_password.encode("utf-8"),
+        bcrypt.gensalt(),
+    ).decode("utf-8")
+    await db.admin_password_overrides.update_one(
+        {"email": email},
+        {"$set": {"email": email, "password_hash": password_hash, "updated_at": now}},
+        upsert=True,
+    )
+    await db.admin_password_reset_otps.delete_one({"email": email})
+    return {"message": "Kata sandi admin berhasil diperbarui. Silakan masuk dengan kata sandi baru."}
 
 
 @api_router.get("/billing/config")
@@ -1378,6 +1664,15 @@ async def get_public_billing_config():
         "payment_methods": [method for method in config["payment_methods"] if method.get("enabled", True)],
         "gateway_ready": bool(os.environ.get("MIDTRANS_SERVER_KEY", "").strip()),
     }
+
+
+@api_router.post("/public/contact-tickets")
+async def create_public_contact_ticket(payload: PublicContactTicketCreate):
+    settings = get_gmail_smtp_settings()
+    await reserve_contact_ticket_submission(str(payload.email))
+    ticket_id = f"NI-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(4).upper()}"
+    await send_contact_ticket_emails(payload, ticket_id, settings)
+    return {"ticket_id": ticket_id, "status": "sent"}
 
 
 @api_router.get("/admin/billing/config")

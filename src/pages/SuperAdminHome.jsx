@@ -30,7 +30,12 @@ export default function SuperAdminHome({ onLogin }) {
   const [token, setToken] = useState(() => sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [recoveryStep, setRecoveryStep] = useState('login');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scope = getAdminScope(token);
   const scopedPanel = scope && scope !== 'all' ? scopedPanels[scope] : null;
@@ -42,6 +47,7 @@ export default function SuperAdminHome({ onLogin }) {
   const handleLogin = async (event) => {
     event.preventDefault();
     setError('');
+    setStatus('');
     setIsLoading(true);
     try {
       const result = await adminApi.login({ email, password });
@@ -56,6 +62,59 @@ export default function SuperAdminHome({ onLogin }) {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handlePasswordResetRequest = async (event) => {
+    event.preventDefault();
+    setError('');
+    setStatus('');
+    setIsLoading(true);
+    try {
+      const result = await adminApi.requestPasswordReset({ email });
+      setRecoveryStep('confirm');
+      setStatus(result.message);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePasswordResetConfirmation = async (event) => {
+    event.preventDefault();
+    setError('');
+    setStatus('');
+    if (newPassword !== confirmNewPassword) {
+      setError('Konfirmasi kata sandi baru tidak sama.');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const result = await adminApi.confirmPasswordReset({
+        email,
+        code: recoveryCode,
+        new_password: newPassword,
+      });
+      setRecoveryStep('login');
+      setRecoveryCode('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPassword('');
+      setStatus(result.message);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const returnToLogin = () => {
+    setRecoveryStep('login');
+    setRecoveryCode('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setError('');
+    setStatus('');
   };
 
   const logout = () => {
@@ -87,15 +146,97 @@ export default function SuperAdminHome({ onLogin }) {
     return (
       <main className="billing-admin-login super-admin-login">
         <a className="brand" href="/"><span className="logo-mark">S</span>Setia Creative</a>
-        <form className="billing-admin-login-card" onSubmit={handleLogin}>
-          <p className="eyebrow">Satu akses untuk semua panel</p>
-          <h1>Super Admin</h1>
-          <p>Masuk dengan akun admin situs atau Super Admin.</p>
-          <label>Email admin<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label>Kata sandi<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+        <form
+          className="billing-admin-login-card"
+          onSubmit={recoveryStep === 'login' ? handleLogin : recoveryStep === 'request' ? handlePasswordResetRequest : handlePasswordResetConfirmation}
+        >
+          <p className="eyebrow">{recoveryStep === 'login' ? 'Satu akses untuk semua panel' : 'Pemulihan akun admin'}</p>
+          <h1>{recoveryStep === 'login' ? 'Super Admin' : recoveryStep === 'request' ? 'Lupa kata sandi?' : 'Atur kata sandi baru'}</h1>
+          <p>
+            {recoveryStep === 'login'
+              ? 'Masuk dengan akun admin situs atau Super Admin.'
+              : recoveryStep === 'request'
+                ? 'Masukkan email admin terdaftar untuk menerima kode verifikasi.'
+                : `Masukkan kode yang dikirim ke ${email} dan buat kata sandi baru.`}
+          </p>
+          {recoveryStep !== 'confirm' ? (
+            <label>
+              Email admin
+              <input
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                required
+              />
+            </label>
+          ) : (
+            <>
+              <label>
+                Kode verifikasi
+                <input
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  value={recoveryCode}
+                  onChange={(event) => setRecoveryCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  required
+                />
+              </label>
+              <label>
+                Kata sandi baru
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={72}
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                Konfirmasi kata sandi baru
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  maxLength={72}
+                  value={confirmNewPassword}
+                  onChange={(event) => setConfirmNewPassword(event.target.value)}
+                  required
+                />
+              </label>
+              <small className="super-admin-password-hint">Gunakan minimal 8 karakter dengan huruf besar, huruf kecil, dan angka.</small>
+            </>
+          )}
+          {recoveryStep === 'login' ? (
+            <>
+              <label>Kata sandi<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+              <button className="super-admin-forgot-link" type="button" onClick={() => { setError(''); setStatus(''); setRecoveryStep('request'); }}>
+                Lupa kata sandi?
+              </button>
+            </>
+          ) : null}
           {error ? <p className="form-error" role="alert">{error}</p> : null}
-          <button className="primary-btn" disabled={isLoading}>{isLoading ? 'Memeriksa…' : 'Masuk'}</button>
-          <a className="super-admin-public-link" href="/undangan">Kunjungi website Nuansa Invite</a>
+          {status ? <p className="auth-status" role="status">{status}</p> : null}
+          <button className="primary-btn" disabled={isLoading}>
+            {isLoading
+              ? 'Memproses…'
+              : recoveryStep === 'login'
+                ? 'Masuk'
+                : recoveryStep === 'request'
+                  ? 'Kirim kode verifikasi'
+                  : 'Simpan kata sandi baru'}
+          </button>
+          {recoveryStep === 'login' ? (
+            <a className="super-admin-public-link" href="/undangan">Kunjungi website Nuansa Invite</a>
+          ) : (
+            <button className="super-admin-forgot-link super-admin-recovery-back" type="button" onClick={returnToLogin}>
+              Kembali ke masuk
+            </button>
+          )}
         </form>
       </main>
     );

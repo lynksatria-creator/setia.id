@@ -18,6 +18,7 @@ import DraftTestPreview from './pages/DraftTestPreview';
 import GuestTicket from './pages/GuestTicket';
 import NunuyWedding from './pages/NunuyWedding';
 import NunuyConsultationAdmin from './components/NunuyConsultationAdmin';
+import ContactTickets from './pages/ContactTickets';
 import { PublicTestimonials, TestimonialModeration } from './components/PublicTestimonials';
 import SuperAdminNav from './components/SuperAdminNav';
 import SeoHead from './components/SeoHead';
@@ -2781,6 +2782,12 @@ const invitationPages = {
     title: 'Pertanyaan seputar undangan digital.',
     description: 'Temukan jawaban tentang pembuatan undangan, template, RSVP, dan fitur yang tersedia.',
   },
+  '/undangan/hubungi-kami': {
+    label: 'Hubungi Kami',
+    eyebrow: 'Dukungan Nuansa Invite',
+    title: 'Hubungi Kami',
+    description: 'Kirim pertanyaan atau kendala Anda. Tim Nuansa Invite akan menghubungi Anda melalui email.',
+  },
 };
 
 const InvitationFeatureGrid = ({ features }) => (
@@ -3029,6 +3036,8 @@ const InvitationHome = ({ path = '/undangan' }) => {
             </div>
           </section>
         ) : null}
+
+        {path === '/undangan/hubungi-kami' ? <ContactTickets /> : null}
 
         {isHome ? (
           <Blog articles={data.articles} onOpen={(slug) => navigate(`/undangan-blog/${slug}`)} />

@@ -17,6 +17,180 @@
   font-family: 'Plus Jakarta Sans', Arial, sans-serif;
 }
 
+.invitation-contact-ticket-section {
+  padding-top: clamp(36px, 6vw, 72px);
+  padding-bottom: clamp(64px, 8vw, 104px);
+}
+
+.invitation-contact-ticket-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: clamp(28px, 6vw, 88px);
+  align-items: start;
+}
+
+.invitation-contact-ticket-info {
+  padding: clamp(24px, 4vw, 44px) 0;
+}
+
+.invitation-contact-ticket-info h2 {
+  margin: 0 0 16px;
+  color: var(--theme-text, #2c2621);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 1.12;
+}
+
+.invitation-contact-ticket-info > p:not(.eyebrow) {
+  max-width: 440px;
+  color: var(--muted);
+  line-height: 1.8;
+}
+
+.invitation-contact-ticket-info > a {
+  display: inline-flex;
+  margin-top: 12px;
+  color: var(--theme-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.invitation-contact-ticket-note {
+  display: flex;
+  gap: 12px;
+  max-width: 440px;
+  margin-top: 36px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--theme-primary), transparent 82%);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--theme-primary), #fff 94%);
+  color: var(--muted);
+}
+
+.invitation-contact-ticket-note > span {
+  color: var(--theme-primary);
+  font-size: 1.2rem;
+}
+
+.invitation-contact-ticket-note p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.invitation-contact-ticket-form {
+  padding: clamp(22px, 4vw, 40px);
+  border: 1px solid color-mix(in srgb, var(--theme-primary), transparent 84%);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 24px 70px rgba(44, 38, 33, 0.08);
+}
+
+.invitation-contact-ticket-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.invitation-contact-ticket-fields label {
+  display: grid;
+  gap: 8px;
+  color: var(--theme-text, #2c2621);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.invitation-contact-ticket-full {
+  grid-column: 1 / -1;
+}
+
+.invitation-contact-ticket-fields input,
+.invitation-contact-ticket-fields textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid #e5dfd5;
+  border-radius: 12px;
+  background: #fff;
+  color: #2c2621;
+  font: inherit;
+  font-weight: 400;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.invitation-contact-ticket-fields textarea {
+  min-height: 144px;
+  resize: vertical;
+}
+
+.invitation-contact-ticket-fields input:focus,
+.invitation-contact-ticket-fields textarea:focus {
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary), transparent 84%);
+}
+
+.invitation-contact-ticket-form > .primary-btn {
+  margin-top: 22px;
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+}
+
+.invitation-contact-ticket-form > .primary-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+  transform: none;
+}
+
+.invitation-contact-ticket-error,
+.invitation-contact-ticket-success {
+  margin: 18px 0 0;
+  line-height: 1.6;
+}
+
+.invitation-contact-ticket-error {
+  color: #a32929;
+}
+
+.invitation-contact-ticket-success {
+  color: #216b4b;
+}
+
+.invitation-contact-ticket-privacy {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .invitation-contact-ticket-layout {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .invitation-contact-ticket-info {
+    padding: 0;
+  }
+
+  .invitation-contact-ticket-note {
+    margin-top: 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .invitation-contact-ticket-form {
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+
+  .invitation-contact-ticket-fields {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
 .invitation-shell .container {
   width: min(1200px, calc(100% - 48px));
 }

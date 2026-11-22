@@ -84,6 +84,10 @@ export const nunuyConsultationsApi = {
   }),
 };
 
+export const contactTicketsApi = {
+  createPublic: (data) => apiRequest('/public/contact-tickets', { method: 'POST', body: JSON.stringify(data) }),
+};
+
 export const invitationsApi = {
   list: (token) => apiRequest('/invitations', { token }),
   create: (token, data) => apiRequest('/invitations', { token, method: 'POST', body: JSON.stringify(data) }),
@@ -166,6 +170,8 @@ export const paymentsApi = {
 
 export const adminApi = {
   login: (data) => apiRequest('/admin/login', { method: 'POST', body: JSON.stringify(data) }),
+  requestPasswordReset: (data) => apiRequest('/admin/password-reset/request', { method: 'POST', body: JSON.stringify(data) }),
+  confirmPasswordReset: (data) => apiRequest('/admin/password-reset/confirm', { method: 'POST', body: JSON.stringify(data) }),
   billingConfig: (token) => apiRequest('/admin/billing/config', { token }),
   updateBillingConfig: (token, data) => apiRequest('/admin/billing/config', { token, method: 'PUT', body: JSON.stringify(data) }),
   seoConfig: (token, site) => apiRequest(`/admin/seo/${encodeURIComponent(site)}`, { token }),

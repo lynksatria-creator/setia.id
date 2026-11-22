@@ -174,6 +174,57 @@
 .super-admin-login .super-admin-public-link {
   color: #345244;
   font-size: 0.78rem;
+}
+
+.super-admin-forgot-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #345244;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.super-admin-recovery-back {
+  justify-self: center;
+  margin-top: 12px;
+}
+
+.super-admin-password-hint {
+  color: #66746d;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.guestbook-roster-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(32, 53, 46, 0.12);
+}
+
+.guestbook-roster-tabs button {
+  padding: 9px 13px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #66746d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.guestbook-roster-tabs button[aria-current="page"] {
+  border-bottom-color: #9e7632;
+  color: #294b3e;
   font-weight: 700;
   text-align: center;
 }
