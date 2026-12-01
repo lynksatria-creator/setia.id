@@ -382,7 +382,6 @@ jobs:
           install -d -m 755 /etc/nginx/conf.d
           printf '%s\n' \
             'client_max_body_size 16m;' \
-            'gzip on;' \
             'gzip_vary on;' \
             'gzip_min_length 1024;' \
             'gzip_comp_level 5;' \
