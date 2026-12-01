@@ -1912,6 +1912,8 @@ input {
   grid-template-columns: 260px minmax(0, 1fr);
   min-height: 100vh;
   align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
   background: #f8fafc;
 }
 
@@ -1942,26 +1944,175 @@ input {
   gap: 8px;
 }
 
-.admin-sidebar nav a {
+.admin-sidebar nav a,
+.admin-sidebar nav button {
   display: flex;
   min-height: 46px;
   align-items: center;
   color: rgba(255, 255, 255, 0.75);
   padding: 0.8rem 0.9rem;
   border-radius: 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
   text-decoration: none;
+  text-align: left;
+  cursor: pointer;
   transition: background 150ms ease, color 150ms ease;
 }
 
 .admin-sidebar nav a:hover,
-.admin-sidebar nav a.is-active {
+.admin-sidebar nav a.is-active,
+.admin-sidebar nav button:hover,
+.admin-sidebar nav button.is-active {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
 
-.admin-sidebar nav a:focus-visible {
+.admin-sidebar nav a:focus-visible,
+.admin-sidebar nav button:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: 2px;
+}
+
+.admin-menu-disclosure {
+  position: relative;
+  min-width: 0;
+}
+
+.admin-menu-disclosure > summary {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .06);
+  color: #fff;
+  cursor: pointer;
+  list-style: none;
+}
+
+.admin-menu-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin-menu-disclosure > summary::after {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-right: 2px solid rgba(255, 255, 255, .72);
+  border-bottom: 2px solid rgba(255, 255, 255, .72);
+  content: '';
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 150ms ease;
+}
+
+.admin-menu-disclosure[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.admin-menu-disclosure > summary:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.admin-menu-disclosure > summary span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.admin-menu-disclosure > summary small {
+  color: rgba(255, 255, 255, .62);
+  font-size: .68rem;
+  font-weight: 600;
+}
+
+.admin-menu-disclosure > summary strong {
+  overflow: hidden;
+  color: #fff;
+  font-size: .9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-menu-options {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(62vh, 440px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid rgba(15, 23, 42, .08);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, .2);
+}
+
+.admin-sidebar nav .admin-menu-options > button,
+.admin-sidebar nav .admin-menu-group > button {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+  color: #334155;
+  font: inherit;
+  font-size: .86rem;
+  text-align: left;
+  cursor: pointer;
+  transform: none;
+}
+
+.admin-sidebar nav .admin-menu-options > button:hover,
+.admin-sidebar nav .admin-menu-group > button:hover,
+.admin-sidebar nav .admin-menu-options > button.is-active,
+.admin-sidebar nav .admin-menu-group > button.is-active {
+  background: #f1edff;
+  color: #5b21b6;
+}
+
+.admin-sidebar nav .admin-menu-options > button:focus-visible,
+.admin-sidebar nav .admin-menu-group > button:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: -2px;
+}
+
+.admin-menu-group {
+  margin-top: 6px;
+  padding-top: 7px;
+  border-top: 1px solid #eef0f4;
+}
+
+.admin-menu-group p {
+  margin: 0;
+  padding: 5px 11px;
+  color: #64748b;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.nunuy-admin-welcome {
+  border-left: 4px solid #8861a2;
+}
+
+.nunuy-admin-welcome h2 {
+  margin: 0 0 8px;
+}
+
+.nunuy-admin-welcome p {
+  max-width: 720px;
 }
 
 .admin-panel-block[id],
@@ -2128,15 +2279,113 @@ input {
     overflow-x: auto;
   }
 
-  .admin-sidebar nav a {
+  .admin-sidebar nav a,
+  .admin-sidebar nav button {
     min-height: 40px;
     flex-shrink: 0;
     padding: 0.65rem 0.75rem;
     white-space: nowrap;
   }
+
+  .admin-sidebar-nunuy {
+    gap: 10px;
+    overflow: visible;
+  }
+
+  .admin-sidebar-nunuy nav {
+    display: block;
+    min-width: 0;
+    flex: 1;
+    overflow: visible;
+  }
+
+  .admin-sidebar-nunuy .admin-menu-disclosure {
+    width: 100%;
+    min-width: 160px;
+  }
+
+  .admin-sidebar-nunuy .logout-button {
+    flex-shrink: 0;
+    margin-top: 0;
+  }
 }
 
 @media (max-width: 600px) {
+  .admin-sidebar.admin-sidebar-nunuy {
+    display: grid;
+    grid-template-areas:
+      "brand logout"
+      "menu menu";
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px 16px;
+  }
+
+  .admin-sidebar-nunuy .brand-box {
+    grid-area: brand;
+    min-width: 0;
+  }
+
+  .admin-sidebar-nunuy nav {
+    grid-area: menu;
+    width: 100%;
+  }
+
+  .admin-sidebar-nunuy .admin-menu-disclosure {
+    width: 100%;
+  }
+
+  .admin-sidebar-nunuy .admin-menu-options {
+    width: 100%;
+    max-height: min(58vh, 420px);
+  }
+
+  .admin-sidebar-nunuy .logout-button {
+    grid-area: logout;
+  }
+
+  .admin-main {
+    min-width: 0;
+    padding: 20px 16px 48px;
+  }
+
+  .admin-main > .super-admin-nav {
+    display: grid;
+    gap: 8px;
+    margin: -20px -16px 20px;
+    padding: 12px 16px;
+  }
+
+  .admin-main > .super-admin-nav .super-admin-nav-group {
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .admin-main > .super-admin-nav .super-admin-nav-group strong,
+  .admin-main > .super-admin-nav .super-admin-nav-group a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .admin-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .admin-actions > * {
+    display: flex;
+    min-width: 0;
+    justify-content: center;
+    padding: .72rem .55rem;
+    font-size: .8rem;
+    text-align: center;
+  }
+
   .whatsapp-contact-link {
     right: calc(14px + env(safe-area-inset-right, 0px));
     bottom: calc(14px + env(safe-area-inset-bottom, 0px));

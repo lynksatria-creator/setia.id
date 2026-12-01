@@ -3095,3 +3095,74 @@
     margin-left: 3px;
   }
 }
+
+.nunuy-site {
+  --nunuy-muted: #66596d;
+}
+
+.nunuy-site :where(
+  .nunuy-hero-description,
+  .nunuy-intro-grid > div > p:not(.nunuy-lead),
+  .nunuy-section-heading > p,
+  .nunuy-service-copy > p,
+  .nunuy-package-card > p:not(.nunuy-package-mood),
+  .nunuy-detail-lead,
+  .nunuy-detail-body p,
+  .nunuy-consult-copy > p
+) {
+  color: var(--nunuy-muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.nunuy-site .nunuy-hero-description {
+  color: #5f5266;
+}
+
+.nunuy-site .nunuy-header .nunuy-brand-copy strong {
+  font-size: clamp(14px, 1.3vw, 17px);
+}
+
+.nunuy-site .nunuy-nav a {
+  font-size: 11px;
+}
+
+.nunuy-site .nunuy-kicker,
+.nunuy-site .nunuy-section-label {
+  font-size: 10px;
+}
+
+.nunuy-site :where(.nunuy-service-card, .nunuy-package-card, .nunuy-article-card, .nunuy-team-card) {
+  border-radius: 20px;
+  box-shadow: 0 16px 38px rgba(57, 40, 67, .08);
+}
+
+@media (max-width: 640px) {
+  .nunuy-site .nunuy-header .nunuy-brand-copy strong {
+    font-size: 13px;
+  }
+
+  .nunuy-site .nunuy-header .nunuy-nav-cta {
+    font-size: 10px;
+  }
+
+  .nunuy-site .nunuy-kicker {
+    font-size: 9px;
+  }
+
+  .nunuy-site .nunuy-hero-brand {
+    font-size: 10px;
+  }
+
+  .nunuy-site .nunuy-hero-description {
+    font-size: 14px;
+  }
+
+  .nunuy-site .nunuy-button {
+    font-size: 11px;
+  }
+
+  .nunuy-site .nunuy-hero-stats span {
+    font-size: 10px;
+  }
+}

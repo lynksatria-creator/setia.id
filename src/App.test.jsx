@@ -2022,6 +2022,31 @@ test('opens Nuansa Invite admin from its own direct link after one super admin l
   sessionStorage.clear();
 });
 
+test('Nunuy admin separates its website editors into individual menu sections', () => {
+  sessionStorage.setItem(SUPER_ADMIN_SESSION_KEY, SUPER_ADMIN_TEST_TOKEN);
+  window.history.pushState({}, '', '/nunuy-admin');
+  renderApp();
+
+  const menuDetails = screen.getByText('Bagian website').closest('details');
+  const adminMenu = menuDetails.querySelector('summary');
+  fireEvent.click(adminMenu);
+  expect(menuDetails.open).toBe(true);
+  expect(screen.getByText('Konten Website')).toBeDefined();
+  expect(screen.getByText('Tampilan & Media')).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Layanan' }));
+
+  expect(screen.getByRole('heading', { name: 'Kelola Layanan' })).toBeDefined();
+  expect(screen.getByDisplayValue('LAYANAN KAMI')).toBeDefined();
+  expect(screen.queryByDisplayValue('A LITTLE ABOUT US')).toBeNull();
+  expect(screen.queryByText('Kelola website Wedding dengan lebih terarah')).toBeNull();
+
+  fireEvent.click(adminMenu);
+  fireEvent.click(screen.getByRole('button', { name: 'Kontak & Sosial' }));
+  expect(screen.getByRole('heading', { name: 'Kelola Kontak & Sosial' })).toBeDefined();
+  expect(screen.getByDisplayValue('+62 812-7788-1122')).toBeDefined();
+  sessionStorage.clear();
+});
+
 test('keeps the previous Portal admin URL as an alias', () => {
   sessionStorage.clear();
   sessionStorage.setItem(SUPER_ADMIN_SESSION_KEY, SUPER_ADMIN_TEST_TOKEN);
@@ -2229,11 +2254,11 @@ test.each([
   expect(screen.getAllByRole('link', { name: 'Aurora Media' }).every((link) => link.getAttribute('href') === 'https://auroramedia.online/')).toBe(true);
 });
 
-test('renders the Nunuy wedding experience with real-data disclaimers and consultation', () => {
+test('renders the Nunuy wedding experience with real-data disclaimers and consultation', async () => {
   window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
   const { container } = renderApp();
 
-  expect(screen.getByRole('heading', { name: /make your wedding unforgettable/i })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: /make your wedding unforgettable/i })).toBeDefined();
   expect(screen.getAllByText('Hubungi kami')).toHaveLength(3);
   expect(screen.getByRole('heading', { name: 'Silver' })).toBeDefined();
   expect(screen.getByRole('heading', { name: 'Gold' })).toBeDefined();
@@ -2260,6 +2285,8 @@ test('renders the Nunuy wedding experience with real-data disclaimers and consul
   expect(container.querySelector('.nunuy-floating-whatsapp').getAttribute('href')).toContain('wa.me/6281277881122');
   expect(container.querySelector('.nunuy-floating-whatsapp svg')).toBeDefined();
   expect(container.querySelector('.nunuy-floating-whatsapp').textContent).toBe('');
+  expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).toHaveTextContent('6281277881122');
+  expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).not.toHaveClass('whatsapp-contact-link');
 });
 
 test('Nunuy uses the provided brand logo and its own favicon', async () => {

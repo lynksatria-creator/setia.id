@@ -858,6 +858,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
   const [credentials, setCredentials] = useState({ username: defaultAdmins[site].username, passwordHash: '' });
   const [loggedIn, setLoggedIn] = useState(hasScopedAccess);
   const [activeAdminSection, setActiveAdminSection] = useState('dashboard');
+  const nunuyMenuRef = useRef(null);
   const [formData, setFormData] = useState(() => site === 'admin'
     ? normalizeInvitationBrand(normalizePortalData(loadData(dataKey, defaultData)))
     : normalizeInvitationBrand(site === 'invitation'
@@ -1063,13 +1064,71 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
   }
 
   const adminNavigationItems = [
-    { id: 'dashboard', label: 'Dashboard', href: '#admin-dashboard' },
-    { id: 'content', label: 'Content', href: '#admin-content' },
-    { id: 'theme', label: 'Theme', href: '#admin-theme' },
-    { id: 'media', label: 'Media', href: '#admin-media' },
-    ...(superAdminAuthenticated ? [{ id: 'seo', label: 'SEO', href: '/setia-creative-admin/seo' }] : []),
-    ...(site === 'admin' ? [{ id: 'ads', label: 'Iklan', href: '#admin-ads' }] : []),
+    ...(site === 'nunuy' ? [
+      { id: 'dashboard', label: 'Ringkasan' },
+      { id: 'media', label: 'Identitas & Media' },
+      { id: 'home', label: 'Beranda' },
+      { id: 'navigation', label: 'Navigasi & Label' },
+      { id: 'about', label: 'Tentang Kami' },
+      { id: 'services', label: 'Layanan' },
+      { id: 'packages', label: 'Paket Wedding' },
+      { id: 'gallery', label: 'Galeri' },
+      { id: 'portfolio', label: 'Portofolio' },
+      { id: 'testimonials', label: 'Testimoni' },
+      { id: 'journal', label: 'Inspirasi' },
+      { id: 'faq', label: 'FAQ' },
+      { id: 'consultation', label: 'Form Konsultasi' },
+      { id: 'consultations', label: 'Pesan Masuk' },
+      { id: 'contact', label: 'Kontak & Sosial' },
+      { id: 'seo', label: 'SEO' },
+      { id: 'theme', label: 'Tema & Warna' },
+      { id: 'footer', label: 'Footer' },
+    ] : [
+      { id: 'dashboard', label: 'Dashboard', href: '#admin-dashboard' },
+      { id: 'content', label: 'Content', href: '#admin-content' },
+      { id: 'theme', label: 'Theme', href: '#admin-theme' },
+      { id: 'media', label: 'Media', href: '#admin-media' },
+      ...(superAdminAuthenticated ? [{ id: 'seo', label: 'SEO', href: '/setia-creative-admin/seo' }] : []),
+      ...(site === 'admin' ? [{ id: 'ads', label: 'Iklan', href: '#admin-ads' }] : []),
+    ]),
   ];
+  const nunuyAdminMenuGroups = [
+    { label: 'Konten Website', itemIds: ['home', 'navigation', 'about', 'services', 'packages', 'gallery', 'portfolio', 'testimonials', 'journal', 'faq', 'consultation', 'footer'] },
+    { label: 'Kontak & Konsultasi', itemIds: ['contact', 'consultations'] },
+    { label: 'Tampilan & Media', itemIds: ['media', 'theme'] },
+    { label: 'Pengaturan', itemIds: ['seo'] },
+  ];
+  const nunuyEditorFields = {
+    home: ['hero'],
+    navigation: ['navigation', 'uiLabels'],
+    about: ['about'],
+    services: ['serviceSection'],
+    packages: ['packageSection', 'packages'],
+    gallery: ['gallery'],
+    portfolio: ['portfolio'],
+    testimonials: ['testimonials'],
+    journal: ['journal'],
+    faq: ['faq'],
+    consultation: ['consultation'],
+    contact: ['contact', 'whatsapp', 'social'],
+    seo: ['seo'],
+    theme: ['theme', 'brandColors'],
+    footer: ['footer'],
+  };
+  const activeNunuyFields = nunuyEditorFields[activeAdminSection] || [];
+  const nunuyEditorData = Object.fromEntries(
+    activeNunuyFields
+      .filter((key) => Object.prototype.hasOwnProperty.call(formData, key))
+      .map((key) => {
+        if (key !== 'hero' || activeAdminSection !== 'home') return [key, formData[key]];
+        return [key, Object.fromEntries(Object.entries(formData.hero || {}).filter(([field]) => field !== 'image'))];
+      }),
+  );
+  const activeNunuyMenu = adminNavigationItems.find((item) => item.id === activeAdminSection);
+  const selectNunuyAdminSection = (sectionId) => {
+    setActiveAdminSection(sectionId);
+    if (nunuyMenuRef.current) nunuyMenuRef.current.open = false;
+  };
   const publicWebsiteUrl = {
     admin: getSiteUrl('aurora'),
     gibrig: getSiteUrl('entertainment', '/gibrig'),
@@ -1079,10 +1138,48 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
 
   return (
     <div className="admin-shell admin-dashboard">
-      <aside className="admin-sidebar">
+      <aside className={`admin-sidebar${site === 'nunuy' ? ' admin-sidebar-nunuy' : ''}`}>
         <div className="brand-box">{label}</div>
         <nav aria-label={`Navigasi ${label}`}>
-          {adminNavigationItems.map((item) => (
+          {site === 'nunuy' ? (
+            <details className="admin-menu-disclosure" ref={nunuyMenuRef}>
+              <summary aria-label="Menu admin Wedding" aria-controls="nunuy-admin-menu">
+                <span>
+                  <small>Bagian website</small>
+                  <strong>{activeNunuyMenu?.label || 'Ringkasan'}</strong>
+                </span>
+              </summary>
+              <div className="admin-menu-options" id="nunuy-admin-menu">
+                <button
+                  type="button"
+                  className={activeAdminSection === 'dashboard' ? 'is-active' : undefined}
+                  aria-current={activeAdminSection === 'dashboard' ? 'page' : undefined}
+                  onClick={() => selectNunuyAdminSection('dashboard')}
+                >
+                  Ringkasan
+                </button>
+                {nunuyAdminMenuGroups.map((group) => (
+                  <div className="admin-menu-group" key={group.label}>
+                    <p>{group.label}</p>
+                    {group.itemIds.map((itemId) => {
+                      const item = adminNavigationItems.find((menuItem) => menuItem.id === itemId);
+                      return item ? (
+                        <button
+                          type="button"
+                          key={item.id}
+                          className={activeAdminSection === item.id ? 'is-active' : undefined}
+                          aria-current={activeAdminSection === item.id ? 'page' : undefined}
+                          onClick={() => selectNunuyAdminSection(item.id)}
+                        >
+                          {item.label}
+                        </button>
+                      ) : null;
+                    })}
+                  </div>
+                ))}
+              </div>
+            </details>
+          ) : adminNavigationItems.map((item) => (
             <a
               href={item.href}
               key={item.id}
@@ -1117,7 +1214,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
         {editorMessage ? <p className="admin-editor-message" role="status">{editorMessage}</p> : null}
         {editorError ? <p className="form-error admin-editor-error" role="alert">{editorError}</p> : null}
 
-        <section className="stats-grid" id="admin-dashboard">
+        {(site !== 'nunuy' || activeAdminSection === 'dashboard') ? <section className="stats-grid" id="admin-dashboard">
           {site === 'nunuy' ? [
             ['Layanan aktif', formData.serviceSection?.items?.filter((item) => item.active !== false).length || 0],
             ['Paket aktif', formData.packageSection?.items?.filter((item) => item.active !== false).length || 0],
@@ -1130,9 +1227,16 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
               <div className="stat-card"><span>Contacts</span><strong>240</strong></div>
               <div className="stat-card"><span>Inquiry</span><strong>96</strong></div>
             </>}
-        </section>
+        </section> : null}
 
-        <section className="admin-panel-block" id="admin-media">
+        {site === 'nunuy' && activeAdminSection === 'dashboard' ? (
+          <section className="admin-panel-block nunuy-admin-welcome">
+            <h2>Kelola website Wedding dengan lebih terarah</h2>
+            <p className="muted">Pilih menu di samping untuk mengatur setiap bagian secara terpisah. Perubahan baru tampil di website setelah Anda menekan Publish.</p>
+          </section>
+        ) : null}
+
+        {(site !== 'nunuy' || activeAdminSection === 'media') ? <section className="admin-panel-block" id="admin-media">
           <h3>Logo, gambar & tampilan</h3>
           <p className="muted">{description}</p>
           <div className="form-grid">
@@ -1154,9 +1258,9 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
             {formData.logoImage ? <div className="admin-media-preview"><span>Pratinjau logo</span><img src={formData.logoImage} alt="Pratinjau logo website" /></div> : null}
             {formData.hero?.image ? <div className="admin-media-preview admin-hero-preview"><span>Pratinjau hero</span><img src={formData.hero.image} alt="Pratinjau gambar utama website" /></div> : null}
           </div>
-        </section>
+        </section> : null}
 
-        <section className="admin-panel-block">
+        {site !== 'nunuy' ? <section className="admin-panel-block">
           <h3>Nomor HP & WhatsApp</h3>
           <p className="muted">Atur nomor telepon dan nomor WhatsApp khusus untuk website ini. Nomor WhatsApp ditampilkan sebagai tombol kontak di website publik.</p>
           <div className="form-grid">
@@ -1179,7 +1283,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
               <input value={formData.whatsapp?.message || ''} onChange={(event) => updateField(['whatsapp', 'message'], event.target.value)} placeholder="Halo, saya ingin bertanya..." />
             </label>
           </div>
-        </section>
+        </section> : null}
 
         {site === 'admin' ? (
           <>
@@ -1382,27 +1486,34 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
             </div>
           </section>
         ) : null}
-        {superAdminAuthenticated || scope === (site === 'admin' ? 'portal' : site) ? (
+        {(superAdminAuthenticated || scope === (site === 'admin' ? 'portal' : site))
+          && (site !== 'nunuy' || activeAdminSection === 'testimonials') ? (
           <TestimonialModeration site={site === 'admin' ? 'portal' : site} token={sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY)} />
         ) : null}
-        {site === 'nunuy' && (superAdminAuthenticated || scope === 'nunuy') ? (
+        {site === 'nunuy'
+          && activeAdminSection === 'consultations'
+          && (superAdminAuthenticated || scope === 'nunuy') ? (
           <NunuyConsultationAdmin token={sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY)} />
         ) : null}
-        <section className="admin-panel-block" id={site === 'admin' ? undefined : 'admin-content'}>
-          <h3>Pengaturan semua konten</h3>
-          <p className="muted">Edit teks, data kontak, daftar layanan, paket, FAQ, tema, ukuran, dan seluruh data website.</p>
+        {(site !== 'nunuy' || activeNunuyFields.length > 0) ? <section className="admin-panel-block" id={site === 'admin' ? undefined : 'admin-content'}>
+          <h3>{site === 'nunuy' ? `Kelola ${activeNunuyMenu?.label || 'Konten'}` : 'Pengaturan semua konten'}</h3>
+          <p className="muted">{site === 'nunuy'
+            ? `Atur bagian ${activeNunuyMenu?.label || 'website'} secara terpisah. Perubahan tersimpan setelah menekan Publish.`
+            : 'Edit teks, data kontak, daftar layanan, paket, FAQ, tema, ukuran, dan seluruh data website.'}</p>
           <StructuredEditor
-            data={Object.fromEntries(Object.entries(formData).filter(([key]) => key !== 'seo'))}
+            data={site === 'nunuy'
+              ? nunuyEditorData
+              : Object.fromEntries(Object.entries(formData).filter(([key]) => key !== 'seo'))}
             onChange={updateField}
             onImageUpload={handleImageUpload}
           />
-          <div className="admin-custom-theme">
+          {(site !== 'nunuy' || activeAdminSection === 'theme') ? <div className="admin-custom-theme">
             <label>Nama tema kustom<input value={customThemeName} onChange={(event) => setCustomThemeName(event.target.value)} placeholder="Tema baru saya" /></label>
             <button type="button" className="secondary-btn" onClick={saveCustomTheme}>Simpan warna sebagai tema</button>
-          </div>
-        </section>
+          </div> : null}
+        </section> : null}
 
-        <section className="admin-panel-block">
+        {(site !== 'nunuy' || activeAdminSection === 'theme') ? <section className="admin-panel-block" id={site === 'nunuy' ? 'admin-theme' : undefined}>
           <h3>100 template desain untuk {label.replace(' Admin', '')}</h3>
           <p className="muted">Template original dengan kombinasi layout, tipografi, warna, dan proporsi yang dapat diedit lagi setelah diterapkan.</p>
           <label className="theme-search-label">Cari template<input value={themeSearch} onChange={(event) => setThemeSearch(event.target.value)} placeholder="Cari gaya atau warna" /></label>
@@ -1420,7 +1531,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
             {filteredThemes.length === 0 ? <p role="status">Template tidak ditemukan.</p> : null}
           </div>
           <p className="muted">{getThemeCatalog(site).length} template bawaan · {customThemes.length} tema kustom</p>
-        </section>
+        </section> : null}
       </main>
     </div>
   );
