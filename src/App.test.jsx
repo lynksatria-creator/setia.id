@@ -280,9 +280,10 @@ test.each([
   ['/undangan/hubungi-kami', /hubungi kami/i, 'Hubungi Kami'],
 ])('opens the Nuansa Invite %s page from its matching menu', async (path, heading, menuLabel) => {
   window.history.pushState({}, '', path);
-  renderApp();
+  const { container } = renderApp();
 
   expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeDefined();
+  expect(container.querySelector('.invitation-shell')?.classList.contains('invitation-landing-page')).toBe(path === '/undangan');
   const navigation = screen.getByRole('navigation', { name: 'Navigasi Nuansa Invite' });
   const activeLink = navigation.querySelector('[aria-current="page"]');
   expect(activeLink.textContent).toBe(menuLabel);

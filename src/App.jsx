@@ -2985,7 +2985,7 @@ const InvitationHome = ({ path = '/undangan' }) => {
   }, [isHome]);
 
   return (
-    <div className={`site-shell invitation-shell theme-layout-${data.theme?.layout || 'editorial'} theme-preset-${data.theme?.preset || 'default'}`} style={themeStyle(data.theme)}>
+    <div className={`site-shell invitation-shell${isHome ? ' invitation-landing-page' : ''} theme-layout-${data.theme?.layout || 'editorial'} theme-preset-${data.theme?.preset || 'default'}`} style={themeStyle(data.theme)}>
       <SeoHead siteId="invitation" siteBasePath="/undangan" title={data.seo.title} description={data.seo.description} keywords={data.seo.keywords} image={data.hero.image} siteName={data.siteName} noIndex={data.seo.noIndex} canonicalUrl={data.seo.canonicalUrl} faviconUrl="/undangan-favicon.svg" />
       <Navbar
         siteName={data.siteName}
