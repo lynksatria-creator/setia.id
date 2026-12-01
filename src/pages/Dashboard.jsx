@@ -102,6 +102,7 @@ const invitationTemplates = [
   { id: 'corporate-event', name: 'Corporate / Event', category: 'Umum', description: 'Profesional dan modern', colors: ['#334155', '#f8fafc'] },
   { id: 'custom-premium', name: 'Custom Premium', category: 'Custom', description: 'Bebas dirancang sendiri', colors: ['#7c3aed', '#faf5ff'] },
   { id: 'gen-z-editorial', name: 'Gen Z Editorial', category: 'Gen Z', description: 'Gradient pop, sticker mood, dan tipografi editorial', colors: ['#7c3aed', '#ffb4d9'] },
+  { id: 'modern-motion', name: 'Modern Motion', category: 'Pernikahan', description: 'Gaya editorial modern dengan gradasi aurora dan animasi lembut', colors: ['#145b63', '#f2f7f5'] },
 ];
 
 const eventGroups = [
@@ -270,7 +271,7 @@ const musicCatalog = [
 ];
 
 const eventTemplateRecommendations = {
-  Pernikahan: { categories: ['Pernikahan', 'Gen Z'] },
+  Pernikahan: { templateIds: ['modern-motion'], categories: ['Pernikahan', 'Gen Z'] },
   'Akad Nikah': { categories: ['Islami', 'Nusantara'] },
   Resepsi: { categories: ['Pernikahan', 'Gen Z'] },
   'Akad & Resepsi': { categories: ['Pernikahan', 'Islami', 'Nusantara'] },
@@ -708,9 +709,13 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
   const [error, setError] = useState('');
   const [recipientNames, setRecipientNames] = useState({});
   const [recipientPhones, setRecipientPhones] = useState({});
+  const [rsvpCandidates, setRsvpCandidates] = useState([]);
+  const [isLoadingRsvpCandidates, setIsLoadingRsvpCandidates] = useState(false);
+  const [rsvpCandidatesError, setRsvpCandidatesError] = useState('');
   const [personalizedTickets, setPersonalizedTickets] = useState({});
   const [preparingPersonalizedTicketId, setPreparingPersonalizedTicketId] = useState('');
   const [qrInvitationId, setQrInvitationId] = useState('');
+  const rsvpCandidatesRequestId = useRef(0);
   const openedGuestbookSlug = useRef('');
   const autoOpenedScanInvitationId = useRef('');
   const autoOpenedAdminInvitationId = useRef('');
@@ -1641,6 +1646,37 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
     }
   };
 
+  const openPersonalizedInvitationShare = (invitation) => {
+    const requestId = rsvpCandidatesRequestId.current + 1;
+    rsvpCandidatesRequestId.current = requestId;
+    setShareDialogInvitationId(invitation.id);
+    setShareDialogType('invitation');
+    setRsvpCandidates([]);
+    setRsvpCandidatesError('');
+    setIsLoadingRsvpCandidates(true);
+    guestbookApi.listOwner(token, invitation.id)
+      .then((entries) => {
+        if (rsvpCandidatesRequestId.current !== requestId) return;
+        if (!Array.isArray(entries)) throw new Error('Daftar RSVP calon tamu tidak dapat dimuat.');
+        setRsvpCandidates(entries.filter((entry) => (
+          !isTicketCheckInEntry(entry)
+          && entry.status !== 'hidden'
+          && typeof entry.name === 'string'
+          && entry.name.trim()
+        )));
+      })
+      .catch((requestError) => {
+        if (rsvpCandidatesRequestId.current === requestId) {
+          setRsvpCandidatesError(requestError.message);
+        }
+      })
+      .finally(() => {
+        if (rsvpCandidatesRequestId.current === requestId) {
+          setIsLoadingRsvpCandidates(false);
+        }
+      });
+  };
+
   const toggleInvitationPublish = async (invitation) => {
     setError('');
     try {
@@ -2227,6 +2263,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
               <nav className="buyer-dashboard-nav" aria-label="Menu akun pembeli">
                 <button type="button" aria-current={buyerMenu === 'dashboard' ? 'page' : undefined} onClick={() => selectBuyerMenu('dashboard')}>Dashboard</button>
                 <button type="button" aria-current={buyerMenu === 'invitations' ? 'page' : undefined} onClick={() => selectBuyerMenu('invitations')}>Undangan</button>
+                <a href="/undangan/template">Semua Template</a>
                 <button type="button" aria-current={buyerMenu === 'active' ? 'page' : undefined} onClick={() => selectBuyerMenu('active')}>Undangan Aktif</button>
                 <button type="button" aria-current={buyerMenu === 'guestbook-admin' ? 'page' : undefined} onClick={() => selectBuyerMenu('guestbook-admin')}>Admin Buku Tamu</button>
                 <button type="button" aria-current={buyerMenu === 'guide' ? 'page' : undefined} onClick={() => selectBuyerMenu('guide')}>Cara penggunaan</button>
@@ -2745,7 +2782,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                         {invitation.status === 'published' ? <a className="secondary-btn invitation-share-button" href={`${buildPersonalizedInvitationUrl(invitation.slug, '')}#rsvp`} target="_blank" rel="noreferrer">Buka link RSVP ↗</a> : null}
                         {user.role === 'user' && invitation.status === 'published' ? <>
                           <button className="secondary-btn" type="button" onClick={() => copyInvitationLink(invitation, '#rsvp')}>Salin link dashboard RSVP</button>
-                          <button className="secondary-btn" type="button" onClick={() => { setShareDialogInvitationId(invitation.id); setShareDialogType('invitation'); }}>Bagikan undangan</button>
+                          <button className="secondary-btn" type="button" onClick={() => openPersonalizedInvitationShare(invitation)}>Bagikan undangan</button>
                         </> : null}
                         {shareDialogInvitationId === invitation.id ? (
                           shareDialogType === 'invitation' ? (
@@ -2754,9 +2791,11 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                               <button className="invitation-share-modal-close" type="button" aria-label="Tutup" onClick={() => { setShareDialogInvitationId(null); setWhatsAppInvitationId(null); }}>×</button>
                               <h3 id={`share-dialog-title-${invitation.id}`}>Bagikan undangan</h3>
                               <div className="personalized-invitation-share">
+                            {rsvpCandidatesError ? <p className="recipient-preview-error" role="alert">Daftar RSVP calon tamu tidak dapat dimuat: {rsvpCandidatesError}</p> : null}
                             <label>
-                              Nama calon tamu
+                              Nama calon tamu dari RSVP
                               <input
+                                list={`rsvp-candidates-${invitation.id}`}
                                 value={recipientNames[invitation.id] || ''}
                                 onChange={(event) => {
                                   setRecipientNames((current) => ({ ...current, [invitation.id]: event.target.value }));
@@ -2768,7 +2807,19 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                                 }}
                                 placeholder="Contoh: Bapak Andi sekeluarga"
                               />
+                              <datalist id={`rsvp-candidates-${invitation.id}`}>
+                                {rsvpCandidates.map((candidate) => (
+                                  <option key={candidate.id} value={candidate.name.trim()} />
+                                ))}
+                              </datalist>
                             </label>
+                            <p className="form-hint">
+                              {isLoadingRsvpCandidates
+                                ? 'Memuat nama dari daftar RSVP…'
+                                : rsvpCandidates.length
+                                  ? 'Pilih nama calon tamu dari daftar RSVP; nomor WhatsApp diisi manual.'
+                                  : 'Belum ada nama di daftar RSVP. Anda tetap dapat mengisi nama secara manual; nomor WhatsApp diisi manual.'}
+                            </p>
                             <label>
                               Nomor WhatsApp calon tamu
                               <input

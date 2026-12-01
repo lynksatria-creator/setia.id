@@ -34,6 +34,30 @@ test('applies invitation colors without replacing the selected template or cover
   expect(page.style.getPropertyValue('--inv-primary')).not.toBe('#1D4ED8');
 });
 
+test('preserves a distinct cover palette for each invitation theme', () => {
+  const royalInvitation = {
+    title: 'Alya & Bima',
+    slug: 'alya-bima',
+    content: { event_type: 'Pernikahan', couple_names: 'Alya & Bima', template_id: 'royal-black-gold' },
+  };
+  const emeraldInvitation = {
+    title: 'Alya & Bima',
+    slug: 'alya-bima',
+    content: { event_type: 'Pernikahan', couple_names: 'Alya & Bima', template_id: 'emerald-royal' },
+  };
+
+  const { container: royalContainer } = render(<PublicInvitation invitation={royalInvitation} />);
+  const { container: emeraldContainer } = render(<PublicInvitation invitation={emeraldInvitation} />);
+  const royalCover = royalContainer.querySelector('.public-invitation-page').style.getPropertyValue('--public-cover');
+  const emeraldCover = emeraldContainer.querySelector('.public-invitation-page').style.getPropertyValue('--public-cover');
+
+  expect(royalCover).toContain('#050505');
+  expect(emeraldCover).toContain('#092f28');
+  expect(royalContainer.querySelector('.public-invitation-page').style.getPropertyValue('--inv-cover-primary')).toBe('#f5dfaa');
+  expect(emeraldContainer.querySelector('.public-invitation-page').style.getPropertyValue('--inv-cover-primary')).toBe('#14543f');
+  expect(royalCover).not.toBe(emeraldCover);
+});
+
 test('marks read-only draft previews and displays a preview notice', () => {
   const invitation = {
     title: 'Alya & Bima',

@@ -557,6 +557,7 @@ const defaultInvitationData = {
     { name: 'Floral Champagne', category: 'Tasyakuran', description: 'Tema hangat dengan aesthetic floral yang cocok untuk event keluarga.', active: true, palette: 'champagne' },
     { name: 'Navy Luxe', category: 'Corporate Event', description: 'Desain formal, premium, dan cocok untuk acara institusi dengan gaya modern.', active: true, palette: 'navy' },
     { name: 'Lilac Romance', category: 'Lamaran', description: 'Nuansa lilac yang lembut dengan kombinasi elegan untuk moment spesial.', active: true, palette: 'lilac' },
+    { name: 'Modern Motion', category: 'Pernikahan', description: 'Gaya editorial modern dengan gradasi aurora dan animasi lembut.', active: true, palette: 'modern', colors: ['#145b63', '#f2f7f5'] },
   ],
   categories: ['Pernikahan', 'Khitanan', 'Ulang Tahun', 'Aqiqah', 'Tasyakuran', 'Anniversary', 'Engagement', 'Graduation', 'Event', 'Custom invitation'],
   demoItems: [
@@ -591,6 +592,19 @@ const defaultInvitationData = {
     { q: 'Apakah undangan bisa dibagikan ke WhatsApp?', a: 'Ya, setiap undangan memiliki link unik dan tombol share WhatsApp yang siap dipakai.' },
     { q: 'Apakah tersedia fitur login dan dashboard pengguna?', a: 'Ya, sistem ini didesain untuk user dashboard, admin dashboard, dan pengelolaan undangan yang lebih rapi.' },
   ],
+};
+
+const mergeInvitationDataDefaults = (saved) => {
+  const merged = mergeDataDefaults(defaultInvitationData, saved);
+  const templates = Array.isArray(merged.templates) ? merged.templates : [];
+  const existingNames = new Set(templates.map((template) => String(template.name || '').trim().toLowerCase()));
+  return {
+    ...merged,
+    templates: [
+      ...templates,
+      ...defaultInvitationData.templates.filter((template) => !existingNames.has(template.name.toLowerCase())),
+    ],
+  };
 };
 
 const defaultAdmins = {
@@ -841,7 +855,9 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
   const [activeAdminSection, setActiveAdminSection] = useState('dashboard');
   const [formData, setFormData] = useState(() => site === 'admin'
     ? normalizeInvitationBrand(normalizePortalData(loadData(dataKey, defaultData)))
-    : normalizeInvitationBrand(mergeDataDefaults(defaultData, loadData(dataKey, defaultData))));
+    : normalizeInvitationBrand(site === 'invitation'
+      ? mergeInvitationDataDefaults(loadData(dataKey, defaultData))
+      : mergeDataDefaults(defaultData, loadData(dataKey, defaultData))));
   const [themeName, setThemeName] = useState('Luxury Gold');
   const [configMessage, setConfigMessage] = useState('');
   const [customThemes, setCustomThemes] = useState(() => {
@@ -2805,7 +2821,7 @@ const InvitationHome = ({ path = '/undangan' }) => {
   const [data, setData] = useState(() => {
     const saved = loadData(storage.invitation, defaultInvitationData);
     return normalizeInvitationBrand({
-      ...mergeDataDefaults(defaultInvitationData, saved),
+      ...mergeInvitationDataDefaults(saved),
       logoImage: saved.logoImage || defaultInvitationData.logoImage,
     });
   });
@@ -3128,8 +3144,8 @@ function App() {
 
   if (path.startsWith('/undangan-preview/')) {
     const templateSlug = path.slice('/undangan-preview/'.length).split('/')[0];
-    const invitationData = loadData(storage.invitation, defaultInvitationData);
-    const template = [...(invitationData.templates || []), ...defaultInvitationData.templates].find((item, index, items) =>
+    const invitationData = mergeInvitationDataDefaults(loadData(storage.invitation, defaultInvitationData));
+    const template = invitationData.templates.find((item) =>
       slugify(item.name) === templateSlug
       || slugify(item.name).replace(/-romance$/, '') === templateSlug
       || templateSlug === `${slugify(item.name)}-${item.category}`.toLowerCase()

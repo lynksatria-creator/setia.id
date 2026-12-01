@@ -519,6 +519,7 @@ test('shows the personalized recipient name on the invitation cover before openi
   await waitFor(() => expect(container.querySelector('.wedding-recipient-name strong')?.textContent).toBe('Nadia Putri'));
   expect(screen.getByText('Kepada Yth.')).toBeDefined();
   expect(container.querySelector('.wedding-cover .wedding-invite-qr-code svg')).not.toBeNull();
+  expect(container.querySelector('.wedding-cover .wedding-invite-qr-code svg title').textContent).toBe('QR kehadiran Nadia Putri');
   expect(screen.getByRole('button', { name: /buka undangan/i })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: /buka undangan/i }));
   expect(await screen.findByRole('heading', { name: 'Untuk Nadia Putri' })).toBeDefined();
@@ -896,8 +897,9 @@ test('filters Nuansa Invite templates by category and can show all categories', 
   window.history.pushState({}, '', '/undangan/template');
   const { container } = renderApp();
 
-  expect(container.querySelectorAll('.template-card')).toHaveLength(6);
+  expect(container.querySelectorAll('.template-card')).toHaveLength(7);
   expect(screen.getByRole('heading', { name: 'Desain undangan yang siap Anda gunakan' })).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'Modern Motion' })).toBeDefined();
   expect(screen.getByRole('button', { name: /Klasik Emas/ })).toBeDefined();
   expect(screen.getByRole('button', { name: /Dusty Rose/ })).toBeDefined();
 
@@ -907,8 +909,23 @@ test('filters Nuansa Invite templates by category and can show all categories', 
   expect(container.querySelector('.template-card .template-tag').textContent).toBe('Dusty Rose');
 
   fireEvent.click(screen.getByRole('button', { name: /Semua/ }));
-  expect(container.querySelectorAll('.template-card')).toHaveLength(6);
+  expect(container.querySelectorAll('.template-card')).toHaveLength(7);
   expect(screen.getByRole('heading', { name: 'Desain undangan yang siap Anda gunakan' })).toBeDefined();
+});
+
+test('adds Modern Motion to a previously saved template catalog', () => {
+  const previousInvitationConfig = localStorage.getItem('invitation-cms');
+  localStorage.setItem('invitation-cms', JSON.stringify({
+    templates: [{ name: 'Luxury Gold', category: 'Pernikahan', description: 'Tema klasik', active: true, palette: 'gold' }],
+  }));
+  window.history.pushState({}, '', '/undangan/template');
+  const page = renderApp();
+
+  expect(screen.getByRole('heading', { name: 'Modern Motion' })).toBeDefined();
+
+  page.unmount();
+  if (previousInvitationConfig === null) localStorage.removeItem('invitation-cms');
+  else localStorage.setItem('invitation-cms', previousInvitationConfig);
 });
 
 test('template preview content follows its selected event category', () => {
@@ -1294,6 +1311,13 @@ test('buyer dashboard shows guests, attendance responses, and greetings', async 
   expect(managementRequests.every(([, options]) => options.headers.get('Authorization') === 'Bearer test-token')).toBe(true);
 });
 
+test('buyer navigation links to all invitation templates', async () => {
+  mountPublishedInvitationDashboard('basic');
+
+  const templateLink = await screen.findByRole('link', { name: 'Semua Template' });
+  expect(templateLink.getAttribute('href')).toBe('/undangan/template');
+});
+
 test('guestbook separates RSVP responses from the full ticket recipient list', async () => {
   mountPublishedInvitationDashboard('business', {
     guestbookEntries: [
@@ -1587,17 +1611,27 @@ test('configured package entitlements control bulk upload and recipient caps for
 });
 
 test('personalized invitation sharing creates a unique guestbook QR before WhatsApp sharing', async () => {
-  mountPublishedInvitationDashboard('basic');
+  mountPublishedInvitationDashboard('basic', {
+    guestbookEntries: [{
+      id: 'rsvp-1',
+      name: 'Dewi Lestari',
+      attendance: 'attending',
+      status: 'visible',
+      source: 'rsvp',
+    }],
+  });
 
   await openActiveInvitationsMenu();
   expect(screen.queryByLabelText(/nama calon tamu/i)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Bagikan undangan' }));
   expect(screen.getByRole('dialog', { name: 'Bagikan undangan' })).toBeDefined();
+  await waitFor(() => expect(document.querySelector('#rsvp-candidates-invitation-1 option[value="Dewi Lestari"]')).not.toBeNull());
   fireEvent.change(screen.getByLabelText(/nama calon tamu/i), { target: { value: 'Dewi Lestari' } });
   fireEvent.change(screen.getByLabelText(/nomor whatsapp calon tamu/i), { target: { value: '081234567890' } });
   fireEvent.click(screen.getByRole('button', { name: /buat qr & siapkan whatsapp/i }));
 
   expect(await screen.findByText('QR unik untuk Dewi Lestari')).toBeDefined();
+  expect(document.querySelector('.personalized-ticket-card svg title').textContent).toBe('Tiket QR buku tamu untuk Dewi Lestari');
   const ticketLink = screen.getByRole('link', { name: /lihat \/ cetak qr tamu/i });
   expect(new URL(ticketLink.href).pathname).toMatch(/^\/undangan-ticket\/[A-Za-z0-9_-]{32,64}$/);
   const whatsappLink = screen.getByRole('link', { name: /buka whatsapp berisi undangan \+ qr/i });

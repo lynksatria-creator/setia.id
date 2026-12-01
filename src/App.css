@@ -6031,7 +6031,7 @@ input {
 
 .wedding-cover {
   background-image:
-    linear-gradient(135deg, color-mix(in srgb, var(--inv-primary, #b88e44), transparent 74%), rgba(44, 38, 33, 0.28)),
+    linear-gradient(135deg, color-mix(in srgb, var(--inv-cover-primary, var(--inv-primary, #b88e44)), transparent 74%), rgba(44, 38, 33, 0.28)),
     var(--inv-cover-photo, none),
     var(--public-cover, linear-gradient(135deg, #f8f6f2, #b88e44 45%, #fffdf8));
   font-family: var(--public-font, 'Cormorant Garamond', Georgia, serif);
@@ -6143,6 +6143,83 @@ input {
 @keyframes genz-sticker-float {
   0%, 100% { transform: translateY(0) rotate(-9deg); }
   50% { transform: translateY(-14px) rotate(8deg); }
+}
+
+.public-template-modern-motion:not(.wedding-motion-none) .wedding-cover {
+  background-size: 180% 180%;
+  animation: modern-motion-gradient 18s ease-in-out infinite alternate;
+}
+
+.public-template-modern-motion .wedding-cover-shimmer {
+  background:
+    radial-gradient(ellipse at 18% 20%, rgba(119, 223, 204, 0.3), transparent 34%),
+    radial-gradient(ellipse at 84% 78%, rgba(232, 199, 157, 0.24), transparent 32%),
+    linear-gradient(180deg, rgba(12, 31, 47, 0.12), rgba(12, 31, 47, 0.48));
+}
+
+.public-template-modern-motion:not(.wedding-motion-none) .wedding-cover-shimmer {
+  animation: modern-motion-glow 12s ease-in-out infinite alternate;
+}
+
+.public-template-modern-motion .wedding-cover-inner::before {
+  border-color: rgba(229, 241, 235, 0.5);
+  border-radius: 22px;
+}
+
+.public-template-modern-motion .wedding-cover-inner::after {
+  inset: -19px -28px;
+  border-color: rgba(229, 241, 235, 0.22);
+  border-radius: 30px;
+}
+
+.public-template-modern-motion .wedding-cover h1 {
+  font-family: var(--public-display-font, 'Avenir Next', 'Segoe UI', sans-serif);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+}
+
+.public-template-modern-motion .wedding-open-button {
+  border: 0;
+  border-radius: 999px;
+  background: #f2f7f5;
+  box-shadow: 0 12px 36px rgba(8, 29, 38, 0.28);
+  color: #16434b;
+}
+
+.public-template-modern-motion:not(.wedding-motion-none) .wedding-ornament {
+  animation: modern-motion-float 7s ease-in-out infinite;
+}
+
+.public-template-modern-motion:not(.wedding-motion-none) .wedding-ornament-bottom {
+  animation-delay: -3.5s;
+}
+
+.public-template-modern-motion:not(.wedding-motion-none).is-opened .wedding-content > .wedding-section {
+  animation: modern-motion-reveal 700ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.public-template-modern-motion.is-opened .wedding-content > .wedding-section:nth-of-type(2) { animation-delay: 80ms; }
+.public-template-modern-motion.is-opened .wedding-content > .wedding-section:nth-of-type(3) { animation-delay: 140ms; }
+.public-template-modern-motion.is-opened .wedding-content > .wedding-section:nth-of-type(4) { animation-delay: 200ms; }
+
+@keyframes modern-motion-gradient {
+  from { background-position: 0% 40%; }
+  to { background-position: 100% 60%; }
+}
+
+@keyframes modern-motion-glow {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+@keyframes modern-motion-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+
+@keyframes modern-motion-reveal {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .wedding-content {
@@ -8360,23 +8437,29 @@ input {
   display: none;
 }
 
-.buyer-dashboard-nav button {
+.buyer-dashboard-nav button,
+.buyer-dashboard-nav a {
+  display: inline-flex;
+  align-items: center;
   flex: 0 0 auto;
   border: 0;
   background: transparent;
-  padding: 9px 10px;
+  padding: 9px 7px;
   border-radius: 999px;
   color: #40534a;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
 }
 
 .buyer-dashboard-nav button:hover,
 .buyer-dashboard-nav button:focus-visible,
-.buyer-dashboard-nav button[aria-current='page'] {
+.buyer-dashboard-nav button[aria-current='page'],
+.buyer-dashboard-nav a:hover,
+.buyer-dashboard-nav a:focus-visible {
   background: #edf3ee;
   color: #294b3e;
 }
@@ -8508,7 +8591,8 @@ input {
     padding: 7px;
   }
 
-  .buyer-dashboard-nav button {
+  .buyer-dashboard-nav button,
+  .buyer-dashboard-nav a {
     padding: 8px;
     font-size: 0.74rem;
   }
@@ -11796,16 +11880,84 @@ input {
   }
 
   .template-preview-modal-backdrop {
-    padding: 8px;
+    overflow: hidden;
+    place-items: stretch;
+    padding: 0;
+    background: var(--bg-surface);
   }
 
   .template-preview-modal {
-    max-height: 96vh;
-    border-radius: 16px;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .template-preview-modal-header {
+    flex: 0 0 auto;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+
+  .template-preview-modal-header > div {
+    min-width: 0;
+  }
+
+  .template-preview-modal-header .eyebrow {
+    margin: 0;
+    font-size: 0.62rem;
+  }
+
+  .template-preview-modal-header h2 {
+    font-size: clamp(1.05rem, 4vw, 1.3rem);
+  }
+
+  .template-preview-close {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
   }
 
   .template-preview-modal-viewport {
-    padding: 12px;
+    min-height: 0;
+    padding: 0;
+    overscroll-behavior: contain;
+  }
+
+  .template-preview-phone {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .template-preview-modal-actions {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr);
+    gap: 8px;
+    justify-content: stretch;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .template-preview-modal-actions > * {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    justify-content: center;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    text-align: center;
   }
 }
 .templates-grid,

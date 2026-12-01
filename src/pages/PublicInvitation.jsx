@@ -10,6 +10,67 @@ const defaultSchedule = [
   { time: '14.00 WIB', title: 'Acara Selesai' },
 ];
 
+const countdownLabels = { days: 'Hari', hours: 'Jam', minutes: 'Menit', seconds: 'Detik' };
+
+const demoScheduleForEvent = (eventType) => {
+  const eventKey = String(eventType || '').trim().toLowerCase();
+  if (['pernikahan', 'wedding', 'akad nikah', 'resepsi', 'akad & resepsi', 'walimatul ursy'].includes(eventKey)) return defaultSchedule;
+  if (['engagement', 'lamaran', 'tunangan'].includes(eventKey)) {
+    return [
+      { time: '10.00 WIB', title: 'Kedatangan keluarga' },
+      { time: '10.30 WIB', title: 'Penyampaian maksud' },
+      { time: '11.00 WIB', title: 'Doa bersama' },
+      { time: '11.30 WIB', title: 'Ramah tamah' },
+    ];
+  }
+  if (eventKey === 'aqiqah') {
+    return [
+      { time: '10.00 WIB', title: 'Pembukaan' },
+      { time: '10.30 WIB', title: 'Doa dan prosesi aqiqah' },
+      { time: '11.00 WIB', title: 'Kebersamaan keluarga' },
+      { time: '11.30 WIB', title: 'Ramah tamah' },
+    ];
+  }
+  if (eventKey === 'khitanan') {
+    return [
+      { time: '10.00 WIB', title: 'Pembukaan' },
+      { time: '10.30 WIB', title: 'Doa bersama' },
+      { time: '11.00 WIB', title: 'Kebersamaan keluarga' },
+      { time: '11.30 WIB', title: 'Ramah tamah' },
+    ];
+  }
+  if (['ulang tahun', 'birthday'].includes(eventKey)) {
+    return [
+      { time: '10.00 WIB', title: 'Sambutan' },
+      { time: '10.30 WIB', title: 'Perayaan dan potong kue' },
+      { time: '11.00 WIB', title: 'Makan bersama' },
+      { time: '11.30 WIB', title: 'Foto bersama' },
+    ];
+  }
+  if (['wisuda', 'graduation'].includes(eventKey)) {
+    return [
+      { time: '10.00 WIB', title: 'Pembukaan' },
+      { time: '10.30 WIB', title: 'Prosesi wisuda' },
+      { time: '11.00 WIB', title: 'Ucapan selamat' },
+      { time: '11.30 WIB', title: 'Foto bersama' },
+    ];
+  }
+  if (eventKey === 'corporate event') {
+    return [
+      { time: '09.00 WIB', title: 'Registrasi tamu' },
+      { time: '10.00 WIB', title: 'Sambutan' },
+      { time: '10.30 WIB', title: 'Acara peresmian' },
+      { time: '11.00 WIB', title: 'Ramah tamah' },
+    ];
+  }
+  return [
+    { time: '10.00 WIB', title: 'Pembukaan' },
+    { time: '10.30 WIB', title: 'Acara utama' },
+    { time: '11.00 WIB', title: 'Kebersamaan dan ramah tamah' },
+    { time: '11.30 WIB', title: 'Penutup' },
+  ];
+};
+
 const formatCountdown = (target) => {
   const distance = Math.max(0, target - Date.now());
   return {
@@ -76,6 +137,7 @@ const templateNames = {
   'corporate-event': 'Corporate / Event',
   'custom-premium': 'Custom Premium',
   'gen-z-editorial': 'Gen Z Editorial',
+  'modern-motion': 'Modern Motion',
 };
 
 const templateThemes = {
@@ -110,6 +172,7 @@ const templateThemes = {
   'corporate-event': { primary: '#334155', accent: '#b08b4c', background: '#f8fafc', font: 'Arial, sans-serif', cover: 'linear-gradient(135deg, #0f172a, #475569 55%, #c5a258)', ornament: '◆' },
   'custom-premium': { primary: '#6d28d9', accent: '#c09a55', background: '#faf5ff', font: 'Georgia, serif', cover: 'linear-gradient(135deg, #2e1065, #7c3aed 55%, #d8b36a)', ornament: '✦' },
   'gen-z-editorial': { primary: '#32156b', accent: '#ff4fa3', background: '#fff3fa', font: 'Arial, sans-serif', cover: 'linear-gradient(135deg, #4c1d95, #e879f9 48%, #fb7185)', ornament: '✷' },
+  'modern-motion': { primary: '#16434b', accent: '#d3b17b', background: '#f2f7f5', font: 'Avenir Next, Segoe UI, sans-serif', cover: 'linear-gradient(135deg, #10293d, #17615f 52%, #ad8069)', ornament: '◌' },
 };
 
 const templateFrames = {
@@ -122,6 +185,7 @@ const templateFrames = {
   'graduation-gold': 'academic', anniversary: 'heart', engagement: 'heart', 'baby-shower': 'soft', tasyakuran: 'islamic',
   'corporate-event': 'geometric', 'custom-premium': 'custom',
   'gen-z-editorial': 'genz',
+  'modern-motion': 'modern',
 };
 const allowedFrameStyles = new Set([
   'ornate-gold', 'black-corner', 'maroon', 'classic', 'ivory', 'rose', 'emerald', 'navy',
@@ -170,6 +234,7 @@ const templateCopy = {
   'corporate-event': { kicker: 'A Signature Event', greeting: 'Dengan hormat, kami mengundang Anda untuk hadir dalam agenda penting dan berkesan ini.', quote: 'Ideas become impact when we build them together.', source: 'Corporate Event', storyTitle: 'The Agenda Ahead', storyText: 'Mari bertemu, bertukar gagasan, dan menciptakan momentum baru bersama.', closing: 'We look forward to welcoming you.' },
   'custom-premium': { kicker: 'Your Story, Your Signature', greeting: 'Setiap cerita memiliki warna sendiri. Mari mulai merancang momen yang sepenuhnya milik Anda.', quote: 'The most beautiful design is the one that feels like you.', source: 'Custom Premium', storyTitle: 'Made Especially for You', storyText: 'Tidak ada batas untuk membuat undangan yang mencerminkan cerita, rasa, dan karakter Anda.', closing: 'Your moment deserves a signature.' },
   'gen-z-editorial': { kicker: 'Main Character Energy', greeting: 'Save the date! Hari spesial kami bakal makin seru kalau kamu ikut hadir. See you there!', quote: 'Make memories, take pictures, stay a little longer.', source: 'The Moodboard', storyTitle: 'Our Plot Twist', storyText: 'Dari satu momen random, sekarang jadi cerita favorit yang mau kami rayakan bareng kamu.', closing: 'Outfit ready, camera ready, let’s celebrate!' },
+  'modern-motion': { kicker: 'A Moment in Motion', greeting: 'Dengan penuh kebahagiaan, kami mengundang Anda untuk merayakan awal cerita baru bersama kami.', quote: 'A beautiful beginning, made brighter when shared.', source: 'Our Celebration', storyTitle: 'The Story Begins Here', storyText: 'Satu hari istimewa, banyak cerita, dan orang-orang terkasih yang membuat semuanya berarti.', closing: 'We cannot wait to celebrate with you.' },
 };
 
 const paletteFamilies = {
@@ -182,7 +247,7 @@ const paletteFamilies = {
 
 const templatePaletteFamily = (templateClass) => {
   if (templateClass.startsWith('traditional-') || templateClass.startsWith('islamic-')) return 'traditional';
-  if (['navy-royal', 'royal-black-gold', 'corporate-event', 'khitanan-royal', 'birthday-kids'].includes(templateClass)) return 'sapphire';
+  if (['navy-royal', 'royal-black-gold', 'corporate-event', 'khitanan-royal', 'birthday-kids', 'modern-motion'].includes(templateClass)) return 'sapphire';
   if (['garden-luxury', 'emerald-royal', 'islamic-emerald', 'traditional-sunda', 'minimalist-luxury', 'aqiqah-elegant'].includes(templateClass)) return 'botanical';
   if (templateClass.includes('rose') || templateClass.includes('pink') || ['anniversary', 'engagement', 'birthday-luxury', 'baby-shower', 'floral-elegant'].includes(templateClass)) return 'rose';
   return 'ivory';
@@ -363,13 +428,16 @@ export default function PublicInvitation({
   );
   const gallery = Array.isArray(content.gallery) ? content.gallery : [];
   const story = Array.isArray(content.love_story) ? content.love_story : [];
-  const schedule = Array.isArray(content.schedule) ? content.schedule : (content.demo_template ? defaultSchedule : []);
+  const eventTypeKey = String(content.event_type || '').trim().toLowerCase();
+  const schedule = Array.isArray(content.schedule) ? content.schedule : (content.demo_template ? demoScheduleForEvent(content.event_type) : []);
   const coupleNames = (content.couple_names || '').trim();
   const [groomName, brideName] = coupleNames.split(/\s*&\s*/);
   const prefersReducedMotion = typeof window.matchMedia === 'function'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isWeddingEvent = ['pernikahan', 'wedding', 'akad nikah', 'resepsi', 'akad & resepsi', 'walimatul ursy'].includes(eventTypeKey);
   const isCoupleEvent = Boolean(content.couple_names)
-    || ['Pernikahan', 'Akad Nikah', 'Resepsi', 'Akad & Resepsi', 'Lamaran', 'Tunangan', 'Walimatul Ursy'].includes(content.event_type);
+    || isWeddingEvent
+    || ['engagement', 'lamaran', 'tunangan', 'anniversary'].includes(eventTypeKey);
   const honoreeName = content.honoree_name || invitation.title;
   const eventLabel = content.event_type || 'Acara istimewa';
   const defaultEvents = content.event_type === 'Akad & Resepsi'
@@ -410,7 +478,7 @@ export default function PublicInvitation({
   const storyItems = typeof content.story === 'string' && content.story.trim()
       ? [{ title: eventLabel, date: content.event_date || '', text: content.story }]
       : isTemplateDemo
-        ? [{ title: copy.storyTitle, date: isCoupleEvent ? 'Our chapter' : eventLabel, text: copy.storyText }]
+        ? [{ title: copy.storyTitle, date: isCoupleEvent ? 'Awal cerita' : eventLabel, text: copy.storyText }]
         : story;
   const coupleProfileItems = [
     {
@@ -462,7 +530,7 @@ export default function PublicInvitation({
     primary: primaryColor,
     accent: accentColor,
     background: backgroundColor,
-    cover: familyCover,
+    cover: customColorsEnabled ? familyCover : baseTheme.cover,
   };
   const frameClass = allowedFrameStyles.has(content.frame_style)
     ? content.frame_style
@@ -486,9 +554,11 @@ export default function PublicInvitation({
       : palette.surface,
     '--inv-primary': primaryColor,
     '--inv-primary-accent': accentColor,
+    '--inv-cover-primary': customColorsEnabled ? primaryColor : baseTheme.primary,
+    '--inv-cover-accent': customColorsEnabled ? accentColor : baseTheme.accent,
     '--inv-text': palette.text,
     '--inv-border': `color-mix(in srgb, ${primaryColor}, white 72%)`,
-    '--inv-cover-photo': `url("${coverPhotos[templatePaletteFamily(templateClass)]}")`,
+    '--inv-cover-photo': isCoupleEvent ? `url("${coverPhotos[templatePaletteFamily(templateClass)]}")` : 'none',
     '--public-font': 'DM Sans, Avenir Next, Segoe UI, sans-serif',
     '--public-display-font': theme.font,
     '--public-cover': theme.cover,
@@ -592,19 +662,19 @@ export default function PublicInvitation({
         <div className="wedding-ornament wedding-ornament-bottom">{theme.ornament}</div>
       </section>
 
-      <audio ref={musicRef} className="wedding-audio" loop preload="metadata" autoPlay={Boolean(content.music_url)} src={content.music_url || undefined} controls={isOpened} onPlay={() => { setIsMusicPlaying(true); setMusicPlaybackMessage(''); }} onPause={() => setIsMusicPlaying(false)}>Browser Anda belum mendukung audio.</audio>
+      {content.music_url ? <audio ref={musicRef} className="wedding-audio" loop preload="metadata" autoPlay src={content.music_url} controls={isOpened} onPlay={() => { setIsMusicPlaying(true); setMusicPlaybackMessage(''); }} onPause={() => setIsMusicPlaying(false)}>Browser Anda belum mendukung audio.</audio> : null}
       {content.music_url && isOpened ? <><button className="wedding-music-toggle" onClick={toggleMusic}>{isMusicPlaying ? 'Jeda musik' : 'Putar musik'}</button>{musicPlaybackMessage ? <p className="wedding-music-message" role="status">{musicPlaybackMessage}</p> : null}</> : null}
 
       <div ref={contentRef} className="wedding-content" aria-hidden={!isOpened}>
         <section className="wedding-section wedding-greeting"><p className="wedding-eyebrow">{content.event_type || copy.kicker}</p><p>{greeting}</p><span className="gold-divider">{theme.ornament}</span></section>
 
-        {isCoupleEvent ? coupleProfileItems.length ? <section className="wedding-section wedding-couple"><p className="wedding-eyebrow">THE HAPPY COUPLE</p><h2>Mempelai</h2><div className="wedding-couple-grid">{coupleProfileItems.map((person, index) => <div className="wedding-person" key={`${person.relationship}-${index}`}>{person.photo ? <img src={person.photo} alt={person.name || person.alt} style={{ objectPosition: `${galleryPositionX}% ${galleryPositionY}%`, transform: `scale(${galleryZoom / 100})` }} /> : null}{person.name ? <h3>{person.name}</h3> : null}{person.parents ? <p>{person.relationship} dari<br />{person.parents}</p> : null}{person.instagram ? <a href={`https://instagram.com/${person.instagram.replace('@', '')}`} target="_blank" rel="noreferrer">{person.instagram}</a> : null}</div>)}</div></section> : null : content.honoree_name || content.honoree_photo || content.story ? <section className="wedding-section wedding-honoree"><p className="wedding-eyebrow">ACARA SPESIAL</p>{content.honoree_photo ? <img className="wedding-honoree-photo" src={content.honoree_photo} alt={content.honoree_name || `Foto ${eventLabel.toLowerCase()}`} loading="lazy" /> : null}{content.honoree_name ? <h2>{content.honoree_name}</h2> : null}{content.story ? <p>{content.story}</p> : null}</section> : null}
+        {isCoupleEvent ? coupleProfileItems.length ? <section className="wedding-section wedding-couple"><p className="wedding-eyebrow">{isWeddingEvent ? 'PASANGAN MEMPELAI' : 'PASANGAN'}</p><h2>{isWeddingEvent ? 'Mempelai' : 'Pasangan'}</h2><div className="wedding-couple-grid">{coupleProfileItems.map((person, index) => <div className="wedding-person" key={`${person.relationship}-${index}`}>{person.photo ? <img src={person.photo} alt={person.name || person.alt} style={{ objectPosition: `${galleryPositionX}% ${galleryPositionY}%`, transform: `scale(${galleryZoom / 100})` }} /> : null}{person.name ? <h3>{person.name}</h3> : null}{person.parents ? <p>{person.relationship} dari<br />{person.parents}</p> : null}{person.instagram ? <a href={`https://instagram.com/${person.instagram.replace('@', '')}`} target="_blank" rel="noreferrer">{person.instagram}</a> : null}</div>)}</div></section> : null : content.honoree_name || content.honoree_photo || content.story ? <section className="wedding-section wedding-honoree"><p className="wedding-eyebrow">ACARA SPESIAL</p>{content.honoree_photo ? <img className="wedding-honoree-photo" src={content.honoree_photo} alt={content.honoree_name || `Foto ${eventLabel.toLowerCase()}`} loading="lazy" /> : null}{content.honoree_name ? <h2>{content.honoree_name}</h2> : null}{content.story ? <p>{content.story}</p> : null}</section> : null}
 
         <section className="wedding-section wedding-quote"><span className="wedding-quote-ornament" aria-hidden="true">❦</span><p>“{content.quote || copy.quote}”</p><strong>{content.quote_source || copy.source}</strong></section>
 
         {storyItems.length ? <section className="wedding-section wedding-story"><p className="wedding-eyebrow">{storySectionTitle}</p><h2>{storySectionTitle}</h2><div className="love-story-timeline">{storyItems.map((item, index) => <article key={`${item.title}-${index}`}>{item.date ? <span>{item.date}</span> : null}<div>{item.title ? <h3>{item.title}</h3> : null}{item.text ? <p>{item.text}</p> : null}{item.image ? <img src={item.image} alt={item.title || 'Cerita acara'} loading="lazy" /> : null}</div></article>)}</div></section> : null}
 
-        {eventItems.length ? <section className="wedding-section wedding-events"><p className="wedding-eyebrow">SAVE THE DATE</p><h2>Detail acara</h2><div className="wedding-event-grid">{eventItems.map((event, index) => {
+        {eventItems.length ? <section className="wedding-section wedding-events"><p className="wedding-eyebrow">INFORMASI ACARA</p><h2>Detail acara</h2><div className="wedding-event-grid">{eventItems.map((event, index) => {
           const location = [event.venue, event.address].filter((value) => typeof value === 'string' && value.trim()).join(', ');
           const mapsUrl = event.maps_url || (location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}` : '');
           const mapEmbedUrl = location ? `https://www.google.com/maps?q=${encodeURIComponent(location)}&output=embed` : '';
@@ -618,11 +688,11 @@ export default function PublicInvitation({
           </article>;
         })}</div></section> : null}
 
-        {content.event_date ? <section className="wedding-section wedding-countdown"><p className="wedding-eyebrow">{isCoupleEvent ? 'MENUJU HARI BAHAGIA' : 'MENUJU ACARA'}</p><h2>{isCoupleEvent ? 'Our special day' : 'Hitung mundur acara'}</h2><div className="countdown-grid">{Object.entries(countdown).map(([label, value]) => <div key={label}><strong>{String(value).padStart(2, '0')}</strong><span>{label}</span></div>)}</div><a className="wedding-calendar-button" href={calendarUrl(content, invitation)} target="_blank" rel="noreferrer">TAMBAHKAN KE KALENDER</a></section> : null}
+        {content.event_date ? <section className="wedding-section wedding-countdown"><p className="wedding-eyebrow">{isWeddingEvent ? 'MENUJU HARI BAHAGIA' : isCoupleEvent ? 'MENUJU HARI SPESIAL' : 'MENUJU ACARA'}</p><h2>{isWeddingEvent ? 'Hari bahagia kami' : isCoupleEvent ? 'Hari spesial kami' : 'Hitung mundur acara'}</h2><div className="countdown-grid">{Object.entries(countdown).map(([label, value]) => <div key={label}><strong>{String(value).padStart(2, '0')}</strong><span>{countdownLabels[label] || label}</span></div>)}</div><a className="wedding-calendar-button" href={calendarUrl(content, invitation)} target="_blank" rel="noreferrer">TAMBAHKAN KE KALENDER</a></section> : null}
 
         {schedule.length ? <section className="wedding-section wedding-schedule"><p className="wedding-eyebrow">SUSUNAN ACARA</p><h2>Rangkaian momen</h2><div className="schedule-list">{schedule.map((item, index) => <div key={`${item.time || ''}-${item.title || index}`}>{item.time ? <strong>{item.time}</strong> : null}{item.title ? <span>{item.title}</span> : null}</div>)}</div></section> : null}
 
-        {gallery.length ? <section className="wedding-section wedding-gallery"><p className="wedding-eyebrow">MOMENTS</p><h2>Our beautiful moments</h2><div className="wedding-gallery-grid">{gallery.map((image, index) => <button key={`${image}-${index}`} onClick={() => setSelectedImage(image)}><img src={image} alt={`Momen acara ${index + 1}`} loading="lazy" style={{ objectPosition: `${galleryPositionX}% ${galleryPositionY}%`, '--wedding-gallery-zoom': galleryZoom / 100, '--wedding-gallery-hover-zoom': galleryZoom / 100 * 1.05 }} /></button>)}</div></section> : null}
+        {gallery.length ? <section className="wedding-section wedding-gallery"><p className="wedding-eyebrow">{isWeddingEvent ? 'MOMEN KAMI' : isCoupleEvent ? 'MOMEN SPESIAL' : 'GALERI ACARA'}</p><h2>{isWeddingEvent ? 'Kenangan hari bahagia' : isCoupleEvent ? 'Momen spesial kami' : `Momen ${eventLabel.toLowerCase()}`}</h2><div className="wedding-gallery-grid">{gallery.map((image, index) => <button key={`${image}-${index}`} onClick={() => setSelectedImage(image)}><img src={image} alt={`Momen ${eventLabel.toLowerCase()} ${index + 1}`} loading="lazy" style={{ objectPosition: `${galleryPositionX}% ${galleryPositionY}%`, '--wedding-gallery-zoom': galleryZoom / 100, '--wedding-gallery-hover-zoom': galleryZoom / 100 * 1.05 }} /></button>)}</div></section> : null}
 
         {content.video_url && !coverVideo ? <section className="wedding-section wedding-video"><p className="wedding-eyebrow">OUR BEAUTIFUL MOMENTS</p><h2>{isCoupleEvent ? 'Film kisah kami' : 'Video acara'}</h2>{isDirectVideoUrl(content.video_url) ? <video src={content.video_url} controls playsInline preload="metadata" /> : <iframe src={videoEmbedUrl(content.video_url)} title="Video undangan" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />}</section> : null}
 
@@ -631,7 +701,6 @@ export default function PublicInvitation({
           {digitalEnvelope.e_wallet?.enabled && digitalEnvelope.e_wallet.provider && digitalEnvelope.e_wallet.account_name && digitalEnvelope.e_wallet.account_number ? <article><h3>{digitalEnvelope.e_wallet.provider}</h3><p>Atas nama <strong>{digitalEnvelope.e_wallet.account_name}</strong></p><p className="wedding-account-number">Nomor akun <strong>{digitalEnvelope.e_wallet.account_number}</strong></p><button type="button" className="wedding-copy-button" onClick={() => copyAccountNumber(digitalEnvelope.e_wallet.account_number)}>{copiedAccount === digitalEnvelope.e_wallet.account_number ? 'Nomor tersalin ✓' : 'Salin nomor rekening'}</button></article> : null}
           {digitalEnvelope.qris?.enabled && digitalEnvelope.qris.image_url ? <article><h3>QRIS</h3><img src={digitalEnvelope.qris.image_url} alt="Kode QRIS untuk hadiah digital" loading="lazy" />{digitalEnvelope.qris.instructions ? <p>{digitalEnvelope.qris.instructions}</p> : null}</article> : null}
         </div></section> : null}
-
 
         <section id="rsvp" className="wedding-section wedding-rsvp"><p className="wedding-eyebrow">UNDANGAN RESMI</p><h2>Konfirmasi kehadiran</h2><p>{isCoupleEvent ? 'Mohon konfirmasi kehadiran dan titipkan doa terbaik untuk perjalanan kami.' : `Mohon konfirmasi kehadiran Anda di acara ${eventLabel.toLowerCase()}.`}</p>{content.rsvp_url ? <a className="wedding-calendar-button" href={content.rsvp_url} target="_blank" rel="noreferrer">KONFIRMASI RSVP</a> : null}<form className="wedding-guest-form" onSubmit={submitGuestbook}><input value={guestForm.name} onChange={(event) => setGuestForm({ ...guestForm, name: event.target.value })} placeholder="Nama Anda" required minLength={2} /><select value={guestForm.attendance} onChange={(event) => setGuestForm({ ...guestForm, attendance: event.target.value })}><option value="attending">Saya akan hadir</option><option value="not_attending">Maaf, belum bisa hadir</option><option value="maybe">Masih tentatif</option></select><input type="number" min="1" max="10" value={guestForm.guests} onChange={(event) => setGuestForm({ ...guestForm, guests: Number(event.target.value) })} aria-label="Jumlah tamu" /><textarea value={guestForm.message} onChange={(event) => setGuestForm({ ...guestForm, message: event.target.value })} placeholder="Tulis ucapan dan doa..." required minLength={2} /><button className="wedding-calendar-button" disabled={isGuestSubmitting}>{isGuestSubmitting ? 'MENGIRIM...' : 'KIRIM RSVP & UCAPAN'}</button>{guestMessage ? <span className="wedding-guest-message" role="status">{guestMessage}</span> : null}</form></section>
         <section className="wedding-section wedding-guestbook"><p className="wedding-eyebrow">BUKU TAMU</p><h2>Ucapan untuk kami</h2><div className="wedding-guestbook-list">{guestbook.length ? guestbook.map((entry) => <article key={entry.id}><strong>{entry.name}</strong><span>{entry.attendance === 'attending' ? 'Akan hadir' : entry.attendance === 'maybe' ? 'Masih tentatif' : 'Belum bisa hadir'}{entry.guests > 1 ? ` · ${entry.guests} tamu` : ''}</span><p>{entry.message}</p></article>) : <p>Jadilah yang pertama meninggalkan ucapan.</p>}</div></section>

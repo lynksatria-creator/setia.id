@@ -47,6 +47,7 @@ const templateId = (template) => {
     'custom premium': 'custom-premium',
     'lilac romance': 'custom-premium',
     'gen z editorial': 'gen-z-editorial',
+    'modern motion': 'modern-motion',
   };
   return nameMap[name] || ({ gold: 'luxury-gold', pink: 'rose-gold-romance', emerald: 'emerald-royal', champagne: 'elegant-white-gold', navy: 'navy-royal', lilac: 'custom-premium' }[template.palette] || slugify(template.name));
 };
@@ -58,12 +59,24 @@ const templateFamily = (template) => {
   if (value.includes('rose') || value.includes('pink') || value.includes('floral') || value.includes('romance')) return 'Dusty Rose';
   return 'Klasik Emas';
 };
-const templatePreviewCovers = {
-  'Klasik Emas': 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
-  'Adat & Budaya': 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=800&q=80',
-  'Modern Minimalis': 'https://images.unsplash.com/photo-1515934751635-c81c6bc9a2d8?auto=format&fit=crop&w=800&q=80',
-  'Royal Sapphire': 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=800&q=80',
-  'Dusty Rose': 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=800&q=80',
+const couplePreviewCover = 'url("https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80")';
+const couplePreviewCategories = new Set(['pernikahan', 'wedding', 'engagement', 'lamaran', 'tunangan', 'anniversary']);
+const previewArtByEvent = {
+  pernikahan: '✦',
+  wedding: '✦',
+  engagement: '♡',
+  lamaran: '♡',
+  tunangan: '♡',
+  anniversary: '♡',
+  aqiqah: '✿',
+  khitanan: '✦',
+  'ulang tahun': '✷',
+  birthday: '✷',
+  tasyakuran: '❖',
+  wisuda: '✧',
+  graduation: '✧',
+  'corporate event': '▦',
+  event: '◉',
 };
 
 const previewDetailsByCategory = {
@@ -72,7 +85,7 @@ const previewDetailsByCategory = {
   engagement: { eventType: 'Engagement', title: 'Dina & Reza', coupleNames: 'Dina & Reza' },
   lamaran: { eventType: 'Lamaran', title: 'Dina & Reza', coupleNames: 'Dina & Reza' },
   tunangan: { eventType: 'Tunangan', title: 'Dina & Reza', coupleNames: 'Dina & Reza' },
-  anniversary: { eventType: 'Anniversary', title: 'Dina & Reza', honoreeName: 'Dina & Reza' },
+  anniversary: { eventType: 'Anniversary', title: 'Dina & Reza', coupleNames: 'Dina & Reza' },
   aqiqah: { eventType: 'Aqiqah', title: 'Aqiqah Naira', honoreeName: 'Naira' },
   khitanan: { eventType: 'Khitanan', title: 'Khitanan Rafi', honoreeName: 'Rafi' },
   'ulang tahun': { eventType: 'Ulang Tahun', title: 'Ulang Tahun Naira', honoreeName: 'Naira' },
@@ -100,6 +113,7 @@ const readHashTemplate = (templates) => {
 
 export const createPreviewInvitation = (template) => {
   const details = previewDetails(template.category);
+  const isCouplePreview = couplePreviewCategories.has(details.eventType.toLowerCase());
   return {
     id: `template-demo-${slugify(template.name)}`,
     title: details.title,
@@ -115,10 +129,10 @@ export const createPreviewInvitation = (template) => {
       event_time: '10:00',
       venue: details.eventType === 'Corporate Event' ? 'Ruang Acara Perusahaan' : 'Tempat Acara',
       address: 'Indonesia',
-      gallery: [
+      gallery: isCouplePreview ? [
         'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1000&q=85',
-        'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1000&q=85',
-      ],
+        'https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=1000&q=85',
+      ] : [],
     },
   };
 };
@@ -221,21 +235,23 @@ export default function Templates({ templates, demos, categories = [] }) {
               const showQr = qrTemplate === template.name;
               const details = previewDetails(template.category);
               const family = templateFamily(template);
-              const coverImage = templatePreviewCovers[family];
+              const eventKey = details.eventType.toLowerCase();
+              const coverImage = couplePreviewCategories.has(eventKey) ? couplePreviewCover : 'none';
+              const coverArt = previewArtByEvent[eventKey] || '✧';
 
               return (
-                <article id={`template-${slug}`} key={template.name} className={`template-card template-showcase-card invitation-template template-${template.palette}`}>
+                <article id={`template-${slug}`} key={template.name} className={`template-card template-showcase-card invitation-template template-${template.palette} template-event-${slugify(details.eventType)}`}>
                   <div className="template-thumb template-mockup-stage invitation-thumb">
                     <div
                       className="template-phone-mockup template-phone-frame"
                       style={{
                         '--template-primary': template.colors?.[0] || '#b88e44',
                         '--template-background': template.colors?.[1] || '#fffdf8',
-                        '--template-cover-image': `url("${coverImage}")`,
+                        '--template-cover-image': coverImage,
                       }}
                       aria-hidden="true"
                     >
-                      <div className="template-phone-art"><span>✦</span></div>
+                      <div className="template-phone-art"><span>{coverArt}</span></div>
                       <div className="template-phone-copy">
                         <span className="template-phone-kicker">{details.eventType}</span>
                         <span className="template-phone-ornament">✧ &nbsp; ✦ &nbsp; ✧</span>

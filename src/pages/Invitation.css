@@ -1207,7 +1207,417 @@
   color: #fff;
 }
 
+.invitation-shell .invitation-topbar {
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-primary), transparent 86%);
+  box-shadow: 0 8px 28px rgba(26, 43, 61, 0.06);
+}
+
+.invitation-nav-wrap {
+  min-height: 76px;
+  align-items: center;
+}
+
+.invitation-nav-wrap .site-logo-image {
+  width: 104px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.invitation-page-hero {
+  padding: clamp(52px, 7vw, 88px) 0 clamp(42px, 5vw, 66px);
+  background:
+    radial-gradient(ellipse at 86% 12%, color-mix(in srgb, var(--theme-accent), transparent 76%), transparent 36%),
+    radial-gradient(ellipse at 8% 90%, color-mix(in srgb, var(--theme-primary), transparent 91%), transparent 38%),
+    linear-gradient(150deg, var(--theme-secondary), #fff 72%);
+}
+
+.invitation-page-hero h1 {
+  max-width: 860px;
+  font-size: clamp(2.5rem, 5.2vw, 4.4rem);
+  letter-spacing: -0.035em;
+}
+
+.invitation-shell #categories.section-wrap {
+  padding: clamp(30px, 4vw, 50px) 0;
+  border-bottom-color: color-mix(in srgb, var(--theme-primary), transparent 88%);
+  background:
+    radial-gradient(ellipse at 94% 4%, color-mix(in srgb, var(--theme-accent), transparent 81%), transparent 38%),
+    linear-gradient(135deg, #fff, var(--theme-secondary));
+}
+
+.invitation-shell #categories .section-head {
+  margin-bottom: 18px;
+}
+
+.invitation-shell #categories .section-head h2,
+.invitation-shell #templates .section-head h2 {
+  font-size: clamp(1.9rem, 3.2vw, 2.8rem);
+  letter-spacing: -0.025em;
+}
+
+.invitation-shell .category-grid {
+  gap: 10px;
+}
+
+.invitation-shell .category-pill {
+  min-height: 44px;
+  padding: 10px 17px;
+  border: 1px solid color-mix(in srgb, var(--theme-primary), transparent 82%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--theme-text);
+  font-size: 0.78rem;
+  font-weight: 750;
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.invitation-shell .category-pill:hover,
+.invitation-shell .category-pill:focus-visible {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--theme-primary), transparent 50%);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-primary), transparent 88%);
+}
+
+.invitation-shell .category-pill.selected {
+  border-color: transparent;
+  background: linear-gradient(115deg, var(--theme-primary), var(--theme-accent));
+  box-shadow: 0 10px 22px color-mix(in srgb, var(--theme-primary), transparent 78%);
+  color: #fff;
+}
+
+.invitation-shell #templates.section-wrap {
+  padding: clamp(42px, 6vw, 76px) 0 clamp(58px, 7vw, 92px);
+  background:
+    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--theme-accent), transparent 88%), transparent 34%),
+    #f8fafc;
+}
+
+.invitation-shell #templates .section-head {
+  max-width: 760px;
+  margin-bottom: 26px;
+  text-align: left;
+}
+
+.invitation-shell #templates .section-head > p:last-child {
+  color: #64748b;
+}
+
+.invitation-shell #templates .template-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 0;
+}
+
+.invitation-shell #templates .template-showcase-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border-color: rgba(148, 163, 184, 0.26);
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.07);
+  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+}
+
+.invitation-shell #templates .template-showcase-card:hover,
+.invitation-shell #templates .template-showcase-card:focus-within {
+  transform: translateY(-5px);
+  border-color: color-mix(in srgb, var(--theme-primary), transparent 50%);
+  box-shadow: 0 22px 44px rgba(15, 23, 42, 0.12);
+}
+
+.invitation-shell #templates .template-mockup-stage.invitation-thumb {
+  display: grid;
+  height: 270px;
+  min-height: 270px;
+  place-items: center;
+  padding: 18px;
+  border-radius: 25px 25px 0 0;
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.96), transparent 52%),
+    linear-gradient(145deg, #eef2ff 0%, #f8fafc 54%, #e0f2fe 100%);
+}
+
+.invitation-shell #templates .template-gold .template-mockup-stage,
+.invitation-shell #templates .template-champagne .template-mockup-stage {
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.98), transparent 52%),
+    linear-gradient(145deg, #f8efdc, #fffdf8 56%, #eadab7);
+}
+
+.invitation-shell #templates .template-emerald .template-mockup-stage {
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.98), transparent 52%),
+    linear-gradient(145deg, #dcefe5, #f7fbf8 56%, #c9e2d5);
+}
+
+.invitation-shell #templates .template-navy .template-mockup-stage {
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.98), transparent 52%),
+    linear-gradient(145deg, #dce7f3, #f7faff 56%, #c7d8ed);
+}
+
+.invitation-shell #templates .template-pink .template-mockup-stage,
+.invitation-shell #templates .template-lilac .template-mockup-stage {
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(255, 255, 255, 0.98), transparent 52%),
+    linear-gradient(145deg, #f6e5ec, #fff9fb 56%, #e9e4f7);
+}
+
+.invitation-shell #templates .template-phone-frame {
+  width: min(182px, 78%);
+  height: 234px;
+  align-self: center;
+  border: 5px solid #fff;
+  border-radius: 25px;
+  background: #fff;
+  box-shadow: 0 18px 34px rgba(20, 33, 50, 0.18), 0 0 0 1px rgba(71, 85, 105, 0.08);
+}
+
+.invitation-shell #templates .template-phone-art {
+  min-height: 86px;
+  flex-basis: 86px;
+  background-image:
+    linear-gradient(180deg, rgba(15, 23, 42, 0.02), rgba(15, 23, 42, 0.2)),
+    var(--template-cover-image, none),
+    linear-gradient(135deg, var(--template-primary), var(--template-background));
+}
+
+.invitation-shell #templates .template-phone-art span {
+  width: 46px;
+  border-color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 1.35rem;
+}
+
+.invitation-shell #templates .template-event-aqiqah .template-phone-art {
+  background: radial-gradient(circle at 22% 30%, #bbf7d0 0 9%, transparent 10%), radial-gradient(circle at 78% 72%, #86efac 0 12%, transparent 13%), linear-gradient(135deg, #14532d, #15803d 55%, #a3c95d);
+}
+
+.invitation-shell #templates .template-event-khitanan .template-phone-art {
+  background: radial-gradient(circle at 76% 24%, rgba(255, 255, 255, 0.25) 0 12%, transparent 13%), linear-gradient(135deg, #14345a, #2563a6 58%, #8ec5e8);
+}
+
+.invitation-shell #templates .template-event-ulang-tahun .template-phone-art {
+  background: radial-gradient(circle at 24% 26%, #fde68a 0 8%, transparent 9%), radial-gradient(circle at 76% 68%, #fda4af 0 11%, transparent 12%), linear-gradient(135deg, #9f1239, #e11d48 58%, #fb923c);
+}
+
+.invitation-shell #templates .template-event-tasyakuran .template-phone-art {
+  background: radial-gradient(circle at 75% 28%, rgba(255, 255, 255, 0.3) 0 10%, transparent 11%), linear-gradient(135deg, #7c3f56, #b76872 55%, #e8c5a2);
+}
+
+.invitation-shell #templates .template-event-wisuda .template-phone-art {
+  background: radial-gradient(circle at 78% 20%, #fde68a 0 8%, transparent 9%), linear-gradient(135deg, #312e81, #4f46e5 60%, #a5b4fc);
+}
+
+.invitation-shell #templates .template-event-corporate-event .template-phone-art {
+  background: repeating-linear-gradient(90deg, transparent 0 20px, rgba(255, 255, 255, 0.08) 21px 22px), linear-gradient(135deg, #10243e, #1d4ed8 62%, #38bdf8);
+}
+
+.invitation-shell #templates .template-event-event .template-phone-art {
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.28) 0 18%, transparent 19%), linear-gradient(135deg, #44308b, #7c3aed 58%, #c084fc);
+}
+
+.invitation-shell #templates .template-card-body {
+  min-height: 220px;
+  flex: 1;
+  gap: 10px;
+  padding: 20px;
+}
+
+.invitation-shell #templates .template-card .template-tag {
+  width: fit-content;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.63rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.invitation-shell #templates .template-card-body h3 {
+  font-size: 1.22rem;
+  letter-spacing: -0.015em;
+}
+
+.invitation-shell #templates .template-card-body p {
+  min-height: 3.2em;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+
+.invitation-shell #templates .template-card-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: auto;
+}
+
+.invitation-shell #templates .template-card-actions > :last-child {
+  grid-column: 1 / -1;
+}
+
+.invitation-shell #templates .template-card-actions button,
+.invitation-shell #templates .template-card-actions a {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 10px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.invitation-shell #templates .template-card-actions button:first-child {
+  border-color: color-mix(in srgb, var(--theme-primary), transparent 76%);
+  background: var(--theme-secondary);
+  color: var(--theme-primary);
+}
+
+.invitation-shell #templates .template-card-actions button:first-child:hover,
+.invitation-shell #templates .template-card-actions button:first-child:focus-visible {
+  border-color: var(--theme-primary);
+  background: #fff;
+}
+
+.invitation-shell #templates .template-empty-state {
+  padding: 24px;
+  border: 1px dashed color-mix(in srgb, var(--theme-primary), transparent 62%);
+  border-radius: 20px;
+  background: #fff;
+  color: #64748b;
+  text-align: center;
+}
+
+.invitation-shell .demo-card {
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.invitation-shell .demo-card:hover,
+.invitation-shell .demo-card:focus-within {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 36px rgba(15, 23, 42, 0.1);
+}
+
+.invitation-shell .demo-thumb {
+  min-height: 140px;
+  background:
+    radial-gradient(circle at 70% 24%, rgba(255, 255, 255, 0.76) 0 8%, transparent 9%),
+    linear-gradient(135deg, var(--theme-secondary), color-mix(in srgb, var(--theme-primary), white 40%), var(--theme-accent));
+}
+
+.public-invitation-page .wedding-section {
+  border: 1px solid var(--inv-border);
+  border-radius: 24px;
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--inv-primary, #b88e44), transparent 91%);
+}
+
+.public-template-emerald-royal .wedding-cover {
+  background-image:
+    radial-gradient(ellipse at 18% 16%, color-mix(in srgb, var(--inv-cover-accent, var(--inv-primary-accent)), transparent 70%), transparent 32%),
+    linear-gradient(145deg, color-mix(in srgb, var(--inv-cover-primary, var(--inv-primary)), black 24%), color-mix(in srgb, var(--inv-cover-primary, var(--inv-primary)), white 5%) 56%, color-mix(in srgb, var(--inv-cover-primary, var(--inv-primary)), black 34%)),
+    var(--inv-cover-photo, none),
+    var(--public-cover, linear-gradient(135deg, #0b3429, #17634a 55%, #0a2d24));
+}
+
+.public-template-emerald-royal .wedding-cover-inner::before {
+  border-color: color-mix(in srgb, var(--inv-cover-accent, var(--inv-primary-accent)), white 8%);
+  border-radius: 4px 42px;
+}
+
+.public-template-emerald-royal .wedding-cover-inner::after {
+  border-color: color-mix(in srgb, var(--inv-cover-accent, var(--inv-primary-accent)), transparent 42%);
+  border-radius: 42px 4px;
+}
+
+.public-invitation-page .wedding-gallery-grid button {
+  overflow: hidden;
+  background: var(--inv-surface, #fff);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.public-invitation-page .wedding-gallery-grid button:hover,
+.public-invitation-page .wedding-gallery-grid button:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--inv-primary, #b88e44), transparent 82%);
+}
+
+.public-invitation-page .wedding-gallery-grid img {
+  transition: transform 220ms ease;
+}
+
+.public-invitation-page .wedding-calendar-button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--inv-primary, #b88e44), transparent 78%);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.public-invitation-page .wedding-calendar-button:hover,
+.public-invitation-page .wedding-calendar-button:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--inv-primary, #b88e44), transparent 68%);
+}
+
+@media (max-width: 1000px) {
+  .invitation-shell #templates .template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .invitation-shell #templates .template-card-body {
+    min-height: 218px;
+  }
+
+  .invitation-shell .invitation-nav-wrap .site-logo-image {
+    width: 92px;
+    height: 58px;
+  }
+}
+
 @media (max-width: 620px) {
+  .invitation-shell #templates .template-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .invitation-shell #templates .template-showcase-card {
+    max-width: 460px;
+    margin-inline: auto;
+  }
+
+  .invitation-shell #templates .template-mockup-stage.invitation-thumb {
+    height: 254px;
+    min-height: 254px;
+  }
+
+  .invitation-shell #templates .template-phone-frame {
+    height: 220px;
+  }
+
+  .invitation-shell #templates .template-card-body {
+    min-height: 0;
+    padding: 18px;
+  }
+
+  .invitation-shell #templates .template-card-body p {
+    min-height: 0;
+  }
+
+  .invitation-shell #categories .category-grid {
+    gap: 8px;
+  }
+
   .invitation-shell .demo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -1236,5 +1646,235 @@
     min-height: 38px;
     align-items: center;
     font-size: 0.82rem;
+  }
+
+  .invitation-shell .category-pill {
+    min-height: 40px;
+    padding: 8px 13px;
+    font-size: 0.7rem;
+  }
+
+  .invitation-shell .invitation-nav-wrap .site-logo-image {
+    width: 82px;
+    height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invitation-shell #templates .template-showcase-card,
+  .invitation-shell .category-pill,
+  .invitation-shell .demo-card,
+  .public-invitation-page .wedding-calendar-button {
+    transition: none;
+  }
+}
+
+.public-invitation-page .wedding-cover-inner {
+  container-type: inline-size;
+}
+
+.public-invitation-page .wedding-cover h1 {
+  width: 100%;
+  max-width: 100%;
+  font-size: clamp(1.75rem, 8vw, 5.25rem);
+  font-size: clamp(1.75rem, 14cqi, 5.25rem);
+  line-height: 0.96;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.public-invitation-page .wedding-recipient-name strong {
+  max-width: 100%;
+  font-size: clamp(1.2rem, 10cqi, 2rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.public-invitation-page .wedding-event-label,
+.public-invitation-page .wedding-cover-date,
+.public-invitation-page .wedding-region-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.public-template-gen-z-editorial .wedding-cover h1 {
+  font-size: clamp(1.75rem, 16cqi, 5.75rem);
+}
+
+.public-invitation-page .wedding-content {
+  background:
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--inv-primary), transparent 94%), transparent 44%),
+    var(--inv-bg, var(--public-background, #f8f6f2));
+}
+
+.public-invitation-page .wedding-section:not(.wedding-countdown) {
+  box-sizing: border-box;
+  container-type: inline-size;
+  width: min(900px, calc(100% - 32px));
+  margin: 14px auto;
+  padding: clamp(24px, 4vw, 44px) clamp(18px, 4vw, 36px);
+  border: 1px solid var(--inv-border);
+  border-radius: 24px;
+  background: var(--inv-surface, #fff);
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--inv-primary), transparent 92%);
+}
+
+.public-invitation-page .wedding-countdown {
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 32px));
+  margin: 14px auto;
+  padding: clamp(24px, 4vw, 40px) clamp(18px, 4vw, 36px);
+  border-radius: 24px;
+}
+
+.public-invitation-page .wedding-section h2 {
+  max-width: 100%;
+  margin: 8px 0 20px;
+  font-size: clamp(1.65rem, 6.8cqi, 3rem);
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.public-invitation-page .wedding-event-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.public-invitation-page .wedding-event-card {
+  box-sizing: border-box;
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(20px, 7cqi, 28px);
+  border-radius: 20px;
+}
+
+.public-invitation-page .wedding-event-card h3 {
+  font-size: clamp(1.2rem, 7cqi, 1.6rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.public-invitation-page .wedding-event-card p {
+  overflow-wrap: anywhere;
+}
+
+.public-invitation-page .wedding-map-embed {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 190px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 14px;
+}
+
+.public-invitation-page .wedding-quote {
+  background: color-mix(in srgb, var(--inv-primary), white 94%);
+}
+
+.public-invitation-page .wedding-quote p {
+  color: var(--inv-text);
+}
+
+.public-invitation-page .wedding-quote strong,
+.public-invitation-page .gold-divider {
+  color: var(--inv-primary);
+}
+
+.public-invitation-page .wedding-guest-form input,
+.public-invitation-page .wedding-guest-form select,
+.public-invitation-page .wedding-guest-form textarea {
+  border-color: var(--inv-border);
+  border-radius: 14px;
+  background: var(--inv-bg);
+  color: var(--inv-text);
+}
+
+.public-invitation-page .wedding-guest-form input::placeholder,
+.public-invitation-page .wedding-guest-form textarea::placeholder {
+  color: color-mix(in srgb, var(--inv-text), transparent 35%);
+}
+
+.public-invitation-page .wedding-guestbook-list article {
+  border: 1px solid var(--inv-border);
+  border-radius: 16px;
+  background: var(--inv-surface, #fff);
+}
+
+@media (max-width: 620px) {
+  .public-invitation-page .wedding-cover-inner::before {
+    inset: -10px -12px;
+  }
+
+  .public-invitation-page .wedding-cover-inner::after {
+    inset: -4px -6px;
+  }
+
+  .public-invitation-page .schedule-list,
+  .public-invitation-page .schedule-list > div {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .public-invitation-page .schedule-list > div {
+    grid-template-columns: minmax(0, 5.25rem) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .public-invitation-page .schedule-list strong,
+  .public-invitation-page .schedule-list span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .public-invitation-page .love-story-timeline,
+  .public-invitation-page .love-story-timeline article {
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .public-invitation-page .love-story-timeline article {
+    grid-template-columns: minmax(0, 4rem) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .public-invitation-page .love-story-timeline article > span,
+  .public-invitation-page .love-story-timeline article > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .public-invitation-page .wedding-cover {
+    min-height: clamp(600px, 88vh, 760px);
+    min-height: clamp(600px, 88svh, 760px);
+  }
+}
+
+@media (max-width: 420px) {
+  .public-invitation-page .countdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .public-invitation-page .countdown-grid div {
+    min-width: 0;
+    padding: 10px 4px;
+    border: 1px solid var(--inv-border);
+    border-radius: 12px;
+    text-align: center;
+  }
+
+  .public-invitation-page .countdown-grid strong {
+    font-size: clamp(1.7rem, 9vw, 2rem);
+  }
+
+  .public-invitation-page .countdown-grid span {
+    font-size: 0.62rem;
   }
 }
