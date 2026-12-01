@@ -1792,6 +1792,7 @@ def test_invitation_ticket_is_unique_and_scanning_records_idempotent_checkin(mon
         "id": ticket["id"],
         "name": "Alya",
         "phone": "6281234567890",
+        "token": ticket["token"],
         "category": "Umum",
         "whatsapp_consent": False,
         "delivery_status": "pending",

@@ -3072,7 +3072,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                       />
                     </label>
                     {invitationTickets.length ? <div className="invitation-recipient-table-wrap"><table className="invitation-recipient-table">
-                      <thead><tr><th>Aksi</th><th>Nama tamu</th><th>Nomor WhatsApp</th><th>Konfirmasi kehadiran</th><th>Cara check-in</th><th>Waktu check-in</th></tr></thead>
+                      <thead><tr><th>Aksi</th><th>QR tiket</th><th>Nama tamu</th><th>Nomor WhatsApp</th><th>Konfirmasi kehadiran</th><th>Cara check-in</th><th>Waktu check-in</th></tr></thead>
                       <tbody>{visibleInvitationTickets.map((ticket) => <tr key={ticket.id}>
                         <td>
                           {['user', 'dashboard_admin'].includes(user.role) ? (
@@ -3086,13 +3086,16 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
                             </button>
                           ) : null}
                         </td>
+                        <td>{ticket.token
+                          ? <a className="secondary-btn" href={buildTicketUrl(ticket.token)} target="_blank" rel="noopener noreferrer" aria-label={`Lihat QR untuk ${ticket.name}`}>Lihat QR</a>
+                          : <span className="form-hint">Belum tersedia</span>}</td>
                         <td>{ticket.name}</td>
                         <td>{ticket.phone}</td>
                         <td>{ticket.checked_in_at ? 'Hadir' : ''}</td>
                         <td>{ticket.checked_in_at ? (ticket.check_in_method === 'manual' ? 'Manual' : 'QR') : ''}</td>
                         <td>{ticket.checked_in_at ? new Date(ticket.checked_in_at).toLocaleString('id-ID') : ''}</td>
                       </tr>)}</tbody>
-                    </table></div> : <p className="form-hint">Belum ada tiket tamu yang dibuat untuk undangan ini.</p>}
+                    </table></div> : <p className="form-hint">Belum ada tiket QR untuk daftar hadir. Buat tiket melalui Undangan Aktif → Bagikan undangan; QR setiap tamu akan muncul di daftar ini.</p>}
                     {invitationTickets.length > 0 && !visibleInvitationTickets.length ? <p className="form-hint">Tidak ada tamu yang cocok dengan pencarian.</p> : null}
                   </section>
                   <div className="owner-guestbook-list">

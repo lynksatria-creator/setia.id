@@ -3126,12 +3126,13 @@ async def list_invitation_tickets(invitation_id: str, current_user=Depends(get_c
     await get_dashboard_invitation(invitation_id, current_user)
     tickets = await db.invitation_tickets.find(
         {"invitation_id": invitation_id},
-        {"_id": 0, "id": 1, "name": 1, "phone": 1, "category": 1, "whatsapp_consent": 1, "delivery_status": 1, "delivery_error": 1, "sent_at": 1, "checked_in_at": 1, "created_at": 1},
+        {"_id": 0, "id": 1, "name": 1, "phone": 1, "token": 1, "category": 1, "whatsapp_consent": 1, "delivery_status": 1, "delivery_error": 1, "sent_at": 1, "checked_in_at": 1, "created_at": 1},
     ).sort("created_at", -1).to_list(length=5000)
     return {"tickets": [{
         "id": ticket["id"],
         "name": ticket["name"],
         "phone": ticket["phone"],
+        "token": ticket["token"],
         "category": ticket.get("category", "Umum"),
         "whatsapp_consent": ticket.get("whatsapp_consent", False),
         "delivery_status": ticket.get("delivery_status", "pending"),

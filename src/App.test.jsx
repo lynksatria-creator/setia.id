@@ -1341,8 +1341,8 @@ test('guestbook separates RSVP responses from the full ticket recipient list', a
       },
     ],
     invitationTickets: [
-      { id: 'ticket-scanned', name: 'Alya', phone: '6281234567890', checked_in_at: '2026-10-11T16:00:00+00:00' },
-      { id: 'ticket-not-scanned', name: 'Bima', phone: '6289876543210', checked_in_at: null },
+      { id: 'ticket-scanned', name: 'Alya', phone: '6281234567890', token: 'qr-token-alya', checked_in_at: '2026-10-11T16:00:00+00:00' },
+      { id: 'ticket-not-scanned', name: 'Bima', phone: '6289876543210', token: 'qr-token-bima', checked_in_at: null },
     ],
   });
 
@@ -1351,6 +1351,7 @@ test('guestbook separates RSVP responses from the full ticket recipient list', a
 
   expect(await screen.findByRole('table')).toBeDefined();
   expect(screen.getByText('Daftar tamu undangan')).toBeDefined();
+  expect(screen.getByRole('link', { name: 'Lihat QR untuk Alya' }).getAttribute('href')).toBe(`${window.location.origin}/undangan-ticket/qr-token-alya`);
   expect(screen.getByText('QR', { selector: 'td' })).toBeDefined();
   expect(screen.getByText('Bima')).toBeDefined();
   expect(screen.getByText('Hadir')).toBeDefined();
