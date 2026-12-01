@@ -631,7 +631,7 @@ DEFAULT_BILLING_CONFIG = {
         {"id": "premium-3", "name": "3 Premium", "basic": 0, "premium": 3},
         {"id": "basic-8", "name": "8 Basic", "basic": 8, "premium": 0},
     ],
-    "schema_version": 5,
+    "schema_version": 6,
 }
 
 def get_jwt_secret():
@@ -903,17 +903,14 @@ async def get_billing_config():
                 method.pop("gateway", None)
         saved.setdefault("dashboard_admin_limit", DEFAULT_BILLING_CONFIG["dashboard_admin_limit"])
         saved.setdefault("affiliate_combinations", DEFAULT_BILLING_CONFIG["affiliate_combinations"])
-        if previous_schema_version < 5:
+        if previous_schema_version < 6:
             for plan in saved.get("plans", []):
-                if plan.get("id") == "basic":
-                    plan["enabled"] = True
-                elif plan.get("id") in {"premium", "business"}:
-                    plan["enabled"] = False
+                plan["enabled"] = plan.get("id") == "basic"
             await db.platform_settings.update_one(
                 {"key": "billing"},
-                {"$set": {"plans": saved.get("plans", []), "schema_version": 5}},
+                {"$set": {"plans": saved.get("plans", []), "schema_version": 6}},
             )
-        saved["schema_version"] = 5
+        saved["schema_version"] = 6
         return saved
     await db.platform_settings.update_one(
         {"key": "billing"},
@@ -1684,7 +1681,7 @@ async def get_admin_billing_config(_admin=Depends(require_admin)):
 @api_router.put("/admin/billing/config")
 async def update_admin_billing_config(payload: BillingConfigUpdate, _admin=Depends(require_admin)):
     config = payload.model_dump()
-    config["schema_version"] = 5
+    config["schema_version"] = 6
     previous_config = await get_billing_config()
     previous_plans = {plan["id"]: plan for plan in previous_config["plans"]}
     default_plans = {plan["id"]: plan for plan in DEFAULT_BILLING_CONFIG["plans"]}

@@ -103,6 +103,10 @@ const invitationTemplates = [
   { id: 'custom-premium', name: 'Custom Premium', category: 'Custom', description: 'Bebas dirancang sendiri', colors: ['#7c3aed', '#faf5ff'] },
   { id: 'gen-z-editorial', name: 'Gen Z Editorial', category: 'Gen Z', description: 'Gradient pop, sticker mood, dan tipografi editorial', colors: ['#7c3aed', '#ffb4d9'] },
   { id: 'modern-motion', name: 'Modern Motion', category: 'Pernikahan', description: 'Gaya editorial modern dengan gradasi aurora dan animasi lembut', colors: ['#145b63', '#f2f7f5'] },
+  { id: 'forest-blossom', name: 'Forest Blossom', category: 'Pernikahan', description: 'Nuansa hutan sage, bunga putih-peach, dan kelopak bergerak lembut', colors: ['#707b61', '#f3f1e8'] },
+  { id: 'botanical-line-art', name: 'Botanical Line Art', category: 'Pernikahan', description: 'Undangan putih minimalis dengan ilustrasi botani garis bergerak lembut', colors: ['#c97f64', '#fffdfa'] },
+  { id: 'bali-heritage-motion', name: 'Bali Heritage Motion', category: 'Pernikahan', description: 'Gapura Bali, pura, langit lavender, dan awan bergerak lembut', colors: ['#514783', '#d9def8'] },
+  { id: 'midnight-mandala-motion', name: 'Midnight Mandala Motion', category: 'Pernikahan', description: 'Charcoal elegan dengan mandala emas dan kilau bergerak lembut', colors: ['#c59a52', '#1c1c1c'] },
 ];
 
 const eventGroups = [

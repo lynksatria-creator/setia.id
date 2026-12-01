@@ -3,3 +3,4 @@ User-agent: *
 Disallow:
 
 Sitemap: https://auroramedia.online/sitemap.xml
+Sitemap: https://invite.auroramedia.online/sitemap-nuansa-invite.xml

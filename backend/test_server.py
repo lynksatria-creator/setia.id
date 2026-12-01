@@ -370,7 +370,7 @@ def test_saved_mayar_checkout_config_migrates_to_midtrans(monkeypatch):
 
     assert migrated["payment_methods"][0]["provider"] == "midtrans"
     assert migrated["payment_methods"][0]["name"] == "Midtrans checkout"
-    assert migrated["schema_version"] == 5
+    assert migrated["schema_version"] == 6
 
 
 def test_legacy_billing_config_gets_package_and_reseller_entitlements(monkeypatch):
@@ -387,7 +387,7 @@ def test_legacy_billing_config_gets_package_and_reseller_entitlements(monkeypatc
     migrated = asyncio.run(server.get_billing_config())
 
     plans = {plan["id"]: plan for plan in migrated["plans"]}
-    assert migrated["schema_version"] == 5
+    assert migrated["schema_version"] == 6
     assert plans["basic"]["max_invitations"] == 1
     assert plans["basic"]["bulk_upload_enabled"] is False
     assert plans["basic"]["max_recipients"] == 1
@@ -411,11 +411,30 @@ def test_billing_migration_keeps_basic_active_and_marks_premium_and_business_und
     migrated = asyncio.run(server.get_billing_config())
     plans = {plan["id"]: plan for plan in migrated["plans"]}
 
-    assert migrated["schema_version"] == 5
+    assert migrated["schema_version"] == 6
     assert plans["basic"]["enabled"] is True
     assert plans["premium"]["enabled"] is False
     assert plans["business"]["enabled"] is False
-    assert settings.document["schema_version"] == 5
+    assert settings.document["schema_version"] == 6
+
+
+def test_billing_migration_v5_keeps_only_basic_active(monkeypatch):
+    config = copy.deepcopy(server.DEFAULT_BILLING_CONFIG)
+    config["schema_version"] = 5
+    config["key"] = "billing"
+    for plan in config["plans"]:
+        plan["enabled"] = True
+    settings = FakeCollection(config)
+    monkeypatch.setattr(server, "db", SimpleNamespace(platform_settings=settings))
+
+    migrated = asyncio.run(server.get_billing_config())
+    plans = {plan["id"]: plan for plan in migrated["plans"]}
+
+    assert migrated["schema_version"] == 6
+    assert plans["basic"]["enabled"] is True
+    assert plans["premium"]["enabled"] is False
+    assert plans["business"]["enabled"] is False
+    assert settings.document["schema_version"] == 6
 
 
 def test_public_billing_config_includes_disabled_plans_with_availability(monkeypatch):

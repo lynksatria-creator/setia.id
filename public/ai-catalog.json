@@ -1,0 +1,47 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Nuansa Invite",
+    "identifier": "invite.auroramedia.online",
+    "documentationUrl": "https://invite.auroramedia.online/undangan/faq",
+    "logoUrl": "https://invite.auroramedia.online/undangan-logo.svg"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:invite.auroramedia.online:website:nuansa-invite",
+      "type": "text/html",
+      "displayName": "Nuansa Invite",
+      "description": "Layanan undangan digital pernikahan dan acara yang mudah dibagikan dengan RSVP dan buku tamu.",
+      "tags": ["undangan digital", "pernikahan", "acara", "RSVP"],
+      "url": "https://invite.auroramedia.online/undangan",
+      "publisher": {
+        "identifier": "invite.auroramedia.online",
+        "displayName": "Nuansa Invite"
+      }
+    },
+    {
+      "identifier": "urn:air:invite.auroramedia.online:website:template-catalog",
+      "type": "text/html",
+      "displayName": "Katalog template undangan",
+      "description": "Katalog desain undangan untuk berbagai acara.",
+      "tags": ["template", "desain undangan"],
+      "url": "https://invite.auroramedia.online/undangan/template",
+      "publisher": {
+        "identifier": "invite.auroramedia.online",
+        "displayName": "Nuansa Invite"
+      }
+    },
+    {
+      "identifier": "urn:air:invite.auroramedia.online:website:pricing",
+      "type": "text/html",
+      "displayName": "Paket dan harga",
+      "description": "Informasi paket layanan Nuansa Invite.",
+      "tags": ["paket", "harga"],
+      "url": "https://invite.auroramedia.online/undangan/harga",
+      "publisher": {
+        "identifier": "invite.auroramedia.online",
+        "displayName": "Nuansa Invite"
+      }
+    }
+  ]
+}

@@ -1,24 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import './pages/Gibrig.css';
 import './pages/Invitation.css';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
-import Blog, { articleSlug } from './pages/Blog';
-import BlogDetail from './pages/BlogDetail';
-import Pricing from './pages/Pricing';
-import Auth from './pages/Auth';
 import Templates, { createPreviewInvitation, slugify } from './pages/Templates';
-import Dashboard from './pages/Dashboard';
-import AdminBilling from './pages/AdminBilling';
-import SuperAdminHome from './pages/SuperAdminHome';
-import SuperAdminSeo from './pages/SuperAdminSeo';
-import PublicInvitation from './pages/PublicInvitation';
-import DraftTestPreview from './pages/DraftTestPreview';
-import GuestTicket from './pages/GuestTicket';
-import NunuyWedding from './pages/NunuyWedding';
 import NunuyConsultationAdmin from './components/NunuyConsultationAdmin';
-import ContactTickets from './pages/ContactTickets';
 import { PublicTestimonials, TestimonialModeration } from './components/PublicTestimonials';
 import SuperAdminNav from './components/SuperAdminNav';
 import SeoHead from './components/SeoHead';
@@ -31,6 +18,20 @@ import { normalizePortalAds } from './lib/portalAds';
 import { SEO_DEFAULTS } from './lib/seoSites';
 import { createWhatsAppUrl } from './lib/whatsapp';
 import { getRootRouteForHost, getSiteUrl, resolveBrandHref } from './lib/siteDomains';
+
+const Blog = lazy(() => import('./pages/Blog'));
+const BlogDetail = lazy(() => import('./pages/BlogDetail'));
+const Pricing = lazy(() => import('./pages/Pricing'));
+const Auth = lazy(() => import('./pages/Auth'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const AdminBilling = lazy(() => import('./pages/AdminBilling'));
+const SuperAdminHome = lazy(() => import('./pages/SuperAdminHome'));
+const SuperAdminSeo = lazy(() => import('./pages/SuperAdminSeo'));
+const PublicInvitation = lazy(() => import('./pages/PublicInvitation'));
+const DraftTestPreview = lazy(() => import('./pages/DraftTestPreview'));
+const GuestTicket = lazy(() => import('./pages/GuestTicket'));
+const NunuyWedding = lazy(() => import('./pages/NunuyWedding'));
+const ContactTickets = lazy(() => import('./pages/ContactTickets'));
 
 const storage = {
   portal: 'portal-cms',
@@ -558,6 +559,10 @@ const defaultInvitationData = {
     { name: 'Navy Luxe', category: 'Corporate Event', description: 'Desain formal, premium, dan cocok untuk acara institusi dengan gaya modern.', active: true, palette: 'navy' },
     { name: 'Lilac Romance', category: 'Lamaran', description: 'Nuansa lilac yang lembut dengan kombinasi elegan untuk moment spesial.', active: true, palette: 'lilac' },
     { name: 'Modern Motion', category: 'Pernikahan', description: 'Gaya editorial modern dengan gradasi aurora dan animasi lembut.', active: true, palette: 'modern', colors: ['#145b63', '#f2f7f5'] },
+    { name: 'Forest Blossom', category: 'Pernikahan', description: 'Nuansa hutan sage, bunga putih-peach, dan kelopak bergerak lembut.', active: true, palette: 'forest', colors: ['#707b61', '#f3f1e8'] },
+    { name: 'Botanical Line Art', category: 'Pernikahan', description: 'Undangan putih minimalis dengan ilustrasi botani garis yang bergerak lembut.', active: true, palette: 'line-art', colors: ['#c97f64', '#fffdfa'] },
+    { name: 'Bali Heritage Motion', category: 'Pernikahan', description: 'Nuansa adat Bali dengan gapura, pura, langit lavender, dan awan bergerak.', active: true, palette: 'bali', colors: ['#514783', '#d9def8'] },
+    { name: 'Midnight Mandala Motion', category: 'Pernikahan', description: 'Nuansa charcoal dengan mandala emas dan kilau bergerak lembut.', active: true, palette: 'mandala', colors: ['#c59a52', '#1c1c1c'] },
   ],
   categories: ['Pernikahan', 'Khitanan', 'Ulang Tahun', 'Aqiqah', 'Tasyakuran', 'Anniversary', 'Engagement', 'Graduation', 'Event', 'Custom invitation'],
   demoItems: [
@@ -2817,6 +2822,21 @@ const InvitationFeatureGrid = ({ features }) => (
   </div>
 );
 
+const responsiveUnsplashSrcSet = (image) => {
+  try {
+    const source = new URL(image, window.location.origin);
+    if (source.hostname !== 'images.unsplash.com') return undefined;
+    return [640, 960, 1280].map((width) => {
+      const variant = new URL(source.href);
+      variant.searchParams.set('w', String(width));
+      variant.searchParams.set('q', '80');
+      return `${variant.href} ${width}w`;
+    }).join(', ');
+  } catch {
+    return undefined;
+  }
+};
+
 const InvitationHome = ({ path = '/undangan' }) => {
   const [data, setData] = useState(() => {
     const saved = loadData(storage.invitation, defaultInvitationData);
@@ -2886,7 +2906,15 @@ const InvitationHome = ({ path = '/undangan' }) => {
                 </div>
               </div>
               <div className="hero-visual invitation-visual">
-                <img className="site-hero-image" src={data.hero.image} alt={`${data.siteName} undangan digital`} />
+                <img
+                  className="site-hero-image"
+                  src={data.hero.image}
+                  srcSet={responsiveUnsplashSrcSet(data.hero.image)}
+                  sizes="(max-width: 760px) 100vw, 50vw"
+                  alt={`${data.siteName} undangan digital`}
+                  fetchpriority="high"
+                  decoding="async"
+                />
                 <div className="hero-panel">
                   <span>YOUR STORY, BEAUTIFULLY TOLD</span>
                   <strong>{data.siteName}</strong>
@@ -3071,7 +3099,7 @@ const InvitationHome = ({ path = '/undangan' }) => {
   );
 };
 
-function App() {
+function AppContent() {
   const path = useWindowPath().replace(/\/+$/, '') || '/';
   const adminScope = getAdminScope();
   const superAdminAuthenticated = adminScope === 'all';
@@ -3210,6 +3238,14 @@ function App() {
   if (path === '/faq') return <PortalInfoPage page="faq" />;
 
   return <PortalHome />;
+}
+
+function App() {
+  return (
+    <Suspense fallback={<div className="app-route-loading" role="status">Memuat halaman...</div>}>
+      <AppContent />
+    </Suspense>
+  );
 }
 
 export default App;

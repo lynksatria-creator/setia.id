@@ -1082,7 +1082,15 @@ button {
 
 .price-card button:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.85;
+}
+
+.app-route-loading {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  color: #465468;
+  font-weight: 600;
 }
 
 ul {
@@ -1454,7 +1462,7 @@ blockquote span {
 }
 
 .invitation-hero .eyebrow {
-  color: #af8450;
+  color: #75532d;
 }
 
 .hero-micro {
@@ -6201,6 +6209,785 @@ input {
 .public-template-modern-motion.is-opened .wedding-content > .wedding-section:nth-of-type(2) { animation-delay: 80ms; }
 .public-template-modern-motion.is-opened .wedding-content > .wedding-section:nth-of-type(3) { animation-delay: 140ms; }
 .public-template-modern-motion.is-opened .wedding-content > .wedding-section:nth-of-type(4) { animation-delay: 200ms; }
+
+.public-template-forest-blossom .wedding-cover {
+  color: #fffaff;
+  background-position: center;
+  background-size: cover;
+}
+
+.public-template-forest-blossom .wedding-cover-shimmer {
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(255, 246, 222, 0.2), transparent 46%),
+    linear-gradient(180deg, rgba(35, 46, 37, 0.12), rgba(30, 42, 33, 0.48));
+}
+
+.public-template-forest-blossom .wedding-cover::before,
+.public-template-forest-blossom .wedding-cover::after {
+  border-color: rgba(235, 231, 207, 0.42);
+}
+
+.public-template-forest-blossom .wedding-cover-inner::before {
+  border-color: rgba(237, 232, 210, 0.5);
+  border-radius: 30px 8px;
+  box-shadow: 0 0 34px rgba(35, 47, 37, 0.24);
+}
+
+.public-template-forest-blossom .wedding-cover-inner::after {
+  inset: -20px -30px;
+  border-color: rgba(239, 230, 202, 0.28);
+  border-radius: 22px 4px;
+}
+
+.public-template-forest-blossom.wedding-frame-floral .wedding-cover-inner::before {
+  border: 1px solid rgba(237, 232, 210, 0.5);
+  border-radius: 30px 8px;
+  box-shadow: 0 0 34px rgba(35, 47, 37, 0.24);
+}
+
+.public-template-forest-blossom.wedding-frame-floral .wedding-cover-inner::after {
+  border-color: rgba(239, 230, 202, 0.28);
+  border-radius: 22px 4px;
+}
+
+.public-template-forest-blossom .wedding-cover-inner h1 {
+  color: #fffaff;
+  font-family: var(--public-display-font, 'Cormorant Garamond', Georgia, serif);
+  font-weight: 600;
+  text-shadow: 0 3px 20px rgba(34, 45, 37, 0.62);
+}
+
+.public-template-forest-blossom .wedding-event-label,
+.public-template-forest-blossom .wedding-cover-date,
+.public-template-forest-blossom .wedding-region-label {
+  color: rgba(255, 250, 255, 0.94);
+  text-shadow: 0 2px 12px rgba(34, 45, 37, 0.56);
+}
+
+.public-template-forest-blossom .wedding-open-button {
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 999px;
+  background: rgba(255, 250, 255, 0.94);
+  box-shadow: 0 10px 28px rgba(30, 43, 34, 0.28);
+  color: #65745c;
+  letter-spacing: 0.08em;
+}
+
+.public-template-forest-blossom .wedding-open-button:hover {
+  background: #fff;
+  color: #4f6148;
+}
+
+.public-template-forest-blossom .wedding-ornament {
+  display: none;
+}
+
+.wedding-blossom-effects {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wedding-blossom-garland {
+  position: absolute;
+  left: -5%;
+  display: flex;
+  width: 110%;
+  height: clamp(88px, 17vh, 150px);
+  align-items: flex-start;
+  justify-content: space-around;
+  color: #e7e5d0;
+  opacity: 0.88;
+  text-shadow: 0 3px 14px rgba(35, 47, 37, 0.36);
+}
+
+.wedding-blossom-garland-top {
+  top: -12px;
+  padding-top: 6px;
+  background: linear-gradient(180deg, rgba(31, 43, 34, 0.24), transparent);
+}
+
+.wedding-blossom-garland-bottom {
+  bottom: -16px;
+  align-items: flex-end;
+  padding-bottom: 8px;
+  background: linear-gradient(0deg, rgba(31, 43, 34, 0.28), transparent);
+  transform: rotate(180deg);
+}
+
+.wedding-blossom-garland span {
+  color: #e7e5d0;
+  font-size: clamp(2.2rem, 9vw, 5.8rem);
+  line-height: 1;
+}
+
+.wedding-blossom-garland span:nth-child(2),
+.wedding-blossom-garland span:nth-child(4) {
+  margin-top: 18px;
+  color: #e6c6a9;
+  font-size: clamp(2.7rem, 10vw, 6.5rem);
+}
+
+.wedding-blossom-garland span:nth-child(3) {
+  margin-top: 34px;
+  color: #fff9eb;
+  font-size: clamp(1.8rem, 7vw, 4.4rem);
+}
+
+.wedding-falling-petals {
+  position: absolute;
+  inset: 0;
+}
+
+.wedding-falling-petals span {
+  position: absolute;
+  top: -24px;
+  width: 13px;
+  height: 20px;
+  border-radius: 88% 0 88% 0;
+  background: linear-gradient(145deg, #fffdf4 4%, #f1d8bd 54%, #d89e91);
+  box-shadow: 0 2px 8px rgba(56, 49, 37, 0.18);
+  opacity: 0;
+  animation: forest-blossom-petal-fall var(--petal-duration, 13s) linear infinite;
+  animation-delay: var(--petal-delay, 0s);
+}
+
+.wedding-falling-petals span:nth-child(1) { left: 5%; --petal-duration: 12s; --petal-delay: -7s; --petal-drift: 54px; }
+.wedding-falling-petals span:nth-child(2) { left: 14%; --petal-duration: 16s; --petal-delay: -2s; --petal-drift: -35px; }
+.wedding-falling-petals span:nth-child(3) { left: 23%; --petal-duration: 14s; --petal-delay: -11s; --petal-drift: 48px; }
+.wedding-falling-petals span:nth-child(4) { left: 34%; --petal-duration: 18s; --petal-delay: -5s; --petal-drift: -42px; }
+.wedding-falling-petals span:nth-child(5) { left: 44%; --petal-duration: 13s; --petal-delay: -9s; --petal-drift: 34px; }
+.wedding-falling-petals span:nth-child(6) { left: 55%; --petal-duration: 17s; --petal-delay: -3s; --petal-drift: -51px; }
+.wedding-falling-petals span:nth-child(7) { left: 64%; --petal-duration: 15s; --petal-delay: -12s; --petal-drift: 40px; }
+.wedding-falling-petals span:nth-child(8) { left: 73%; --petal-duration: 19s; --petal-delay: -6s; --petal-drift: -32px; }
+.wedding-falling-petals span:nth-child(9) { left: 82%; --petal-duration: 14s; --petal-delay: -4s; --petal-drift: 58px; }
+.wedding-falling-petals span:nth-child(10) { left: 92%; --petal-duration: 16s; --petal-delay: -10s; --petal-drift: -45px; }
+.wedding-falling-petals span:nth-child(11) { left: 38%; --petal-duration: 20s; --petal-delay: -14s; --petal-drift: 28px; }
+.wedding-falling-petals span:nth-child(12) { left: 68%; --petal-duration: 12s; --petal-delay: -1s; --petal-drift: -56px; }
+
+.wedding-motion-none .wedding-falling-petals span {
+  display: none;
+}
+
+@keyframes forest-blossom-petal-fall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0) scale(0.7); opacity: 0; }
+  12% { opacity: 0.78; }
+  86% { opacity: 0.7; }
+  100% { transform: translate3d(var(--petal-drift, 40px), 112vh, 0) rotate(560deg) scale(1); opacity: 0; }
+}
+
+.public-template-forest-blossom:not(.wedding-motion-none) .wedding-cover:not(.has-cover-image):not(.has-cover-video) {
+  background-size: 100% 100%, 112% 112%, 100% 100%;
+  animation: forest-blossom-pan 32s ease-in-out infinite alternate;
+}
+
+.public-template-forest-blossom:not(.wedding-motion-none) .wedding-cover-shimmer {
+  animation: forest-blossom-light 9s ease-in-out infinite alternate;
+}
+
+.public-template-botanical-line-art .wedding-cover {
+  color: #454a50;
+  background-color: #fffdfa;
+  background-image: linear-gradient(180deg, #fffdfa, #ffffff);
+}
+
+.public-template-botanical-line-art .wedding-cover::before {
+  inset: 0;
+  border: 5px solid #7040a0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.public-template-botanical-line-art .wedding-cover::after,
+.public-template-botanical-line-art.wedding-frame-minimal .wedding-cover-inner::before,
+.public-template-botanical-line-art.wedding-frame-minimal .wedding-cover-inner::after {
+  border: 0;
+  box-shadow: none;
+}
+
+.public-template-botanical-line-art .wedding-cover-shimmer {
+  background: radial-gradient(ellipse at 50% 50%, rgba(244, 229, 210, 0.16), transparent 68%);
+}
+
+.public-template-botanical-line-art .wedding-kicker,
+.public-template-botanical-line-art .wedding-region-label {
+  display: none;
+}
+
+.public-template-botanical-line-art .wedding-cover-inner {
+  width: min(520px, calc(100% - 48px));
+  gap: clamp(12px, 3vh, 23px);
+}
+
+.public-template-botanical-line-art .wedding-template-portrait {
+  width: clamp(118px, 38vw, 178px);
+  aspect-ratio: 1;
+  border: 1px solid #bd9878;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 8px 26px rgba(58, 52, 45, 0.18);
+}
+
+.public-template-botanical-line-art .wedding-event-label {
+  color: #4b5055;
+  font-size: clamp(0.95rem, 3vw, 1.18rem);
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  text-transform: none;
+}
+
+.public-template-botanical-line-art .wedding-cover-inner h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.16em;
+  color: #3e444a;
+  font-size: clamp(1.8rem, 9vw, 3.5rem);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.05;
+  text-shadow: none;
+}
+
+.public-template-botanical-line-art .wedding-cover-inner h1 span {
+  color: #c97f64;
+  font-size: 0.58em;
+  line-height: 1;
+}
+
+.public-template-botanical-line-art .wedding-cover-date {
+  color: #c97f64;
+  font-size: clamp(1rem, 4vw, 1.28rem);
+  font-weight: 650;
+  text-shadow: none;
+}
+
+.public-template-botanical-line-art .wedding-open-button {
+  min-width: min(252px, 100%);
+  min-height: 58px;
+  border: 2px dashed #d99a66;
+  border-radius: 20px;
+  background: #f0e2d0;
+  box-shadow: 0 5px 10px rgba(89, 66, 45, 0.2);
+  color: #c98658;
+  font-size: 0.95rem;
+  letter-spacing: 0.015em;
+}
+
+.public-template-botanical-line-art .wedding-open-button:hover {
+  background: #f7eadb;
+  color: #aa6948;
+}
+
+.public-template-botanical-line-art .wedding-ornament {
+  display: none;
+}
+
+.wedding-line-art {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wedding-line-art-corner {
+  position: absolute;
+  width: clamp(86px, 32vw, 170px);
+  color: #b48b6a;
+  opacity: 0.86;
+}
+
+.wedding-line-art-corner path,
+.wedding-line-art-corner circle {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: botanical-line-draw 9s ease-in-out infinite alternate;
+}
+
+.wedding-line-art-top-left { top: 0; left: 0; }
+.wedding-line-art-top-right { top: 0; right: 0; transform: scaleX(-1); }
+.wedding-line-art-bottom-left { bottom: 0; left: 0; transform: scaleY(-1); }
+.wedding-line-art-bottom-right { right: 0; bottom: 0; transform: rotate(180deg); }
+.wedding-line-art-top-right path,
+.wedding-line-art-top-right circle { animation-delay: -2s; }
+.wedding-line-art-bottom-left path,
+.wedding-line-art-bottom-left circle { animation-delay: -4s; }
+.wedding-line-art-bottom-right path,
+.wedding-line-art-bottom-right circle { animation-delay: -6s; }
+
+.wedding-line-art-seed {
+  position: absolute;
+  top: 8%;
+  left: 55%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c6976d;
+  animation: botanical-seed-drift 5s ease-in-out infinite alternate;
+}
+
+.wedding-motion-none .wedding-line-art-corner path,
+.wedding-motion-none .wedding-line-art-corner circle {
+  stroke-dashoffset: 0;
+}
+
+.wedding-motion-none .wedding-line-art-seed {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-template-botanical-line-art .wedding-line-art-corner path,
+  .public-template-botanical-line-art .wedding-line-art-corner circle {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .public-template-botanical-line-art .wedding-line-art-seed {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .wedding-line-art-corner { width: clamp(78px, 31vw, 132px); }
+  .public-template-botanical-line-art .wedding-cover-inner { width: min(100% - 48px, 520px); }
+}
+
+@keyframes forest-blossom-pan {
+  from { background-position: 50% 50%, 44% 46%, 50% 50%; }
+  to { background-position: 50% 50%, 58% 55%, 50% 50%; }
+}
+
+@keyframes forest-blossom-light {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+@keyframes botanical-line-draw {
+  from { stroke-dashoffset: 420; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes botanical-seed-drift {
+  from { transform: translate3d(0, 0, 0) scale(0.86); opacity: 0.65; }
+  to { transform: translate3d(12px, 9px, 0) scale(1.16); opacity: 1; }
+}
+
+.public-template-bali-heritage-motion .wedding-cover {
+  color: #34334e;
+  background-color: #d9def8;
+  background-image: linear-gradient(180deg, #d9def8, #cdd4f5);
+}
+
+.public-template-bali-heritage-motion .wedding-cover::before {
+  inset: 0;
+  border: 4px solid #7040a0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+
+.public-template-bali-heritage-motion .wedding-cover::after,
+.public-template-bali-heritage-motion.wedding-frame-minimal .wedding-cover-inner::before,
+.public-template-bali-heritage-motion.wedding-frame-minimal .wedding-cover-inner::after {
+  border: 0;
+  box-shadow: none;
+}
+
+.public-template-bali-heritage-motion .wedding-cover-shimmer {
+  background: radial-gradient(ellipse at 50% 25%, rgba(255, 255, 255, 0.28), transparent 55%);
+}
+
+.public-template-bali-heritage-motion .wedding-kicker,
+.public-template-bali-heritage-motion .wedding-region-label {
+  display: none;
+}
+
+.public-template-bali-heritage-motion .wedding-cover-inner {
+  display: flex;
+  width: min(520px, calc(100% - 40px));
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2vh, 17px);
+  margin-bottom: clamp(110px, 19vh, 170px);
+}
+
+.public-template-bali-heritage-motion .wedding-template-portrait {
+  width: clamp(140px, 48vw, 205px);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 8px 24px rgba(63, 54, 105, 0.18);
+  order: 0;
+}
+
+.public-template-bali-heritage-motion .wedding-event-label {
+  color: #39364f;
+  font-size: clamp(1.05rem, 3.8vw, 1.3rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  order: 1;
+  text-transform: none;
+}
+
+.public-template-bali-heritage-motion .wedding-cover-inner h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 0.14em;
+  color: #34334e;
+  font-family: 'Arial Rounded MT Bold', 'Trebuchet MS', Arial, sans-serif;
+  font-size: clamp(1.8rem, 9vw, 3.2rem);
+  font-weight: 800;
+  line-height: 1.05;
+  order: 2;
+  text-shadow: none;
+}
+
+.public-template-bali-heritage-motion .wedding-cover-inner h1 span {
+  color: #514783;
+  font-size: 0.9em;
+  line-height: 1;
+}
+
+.public-template-bali-heritage-motion .wedding-cover-date {
+  color: #514783;
+  font-size: clamp(1rem, 4vw, 1.25rem);
+  font-weight: 650;
+  order: 3;
+  text-shadow: none;
+}
+
+.public-template-bali-heritage-motion .wedding-recipient-name {
+  color: #34334e;
+  font-size: 0.95rem;
+  order: 4;
+}
+
+.public-template-bali-heritage-motion .wedding-recipient-name span {
+  color: #56556b;
+}
+
+.public-template-bali-heritage-motion .wedding-open-button {
+  min-width: 146px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 6px;
+  background: #514783;
+  box-shadow: none;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  order: 5;
+}
+
+.public-template-bali-heritage-motion .wedding-open-button:hover {
+  background: #40376e;
+}
+
+.public-template-bali-heritage-motion .wedding-ornament {
+  display: none;
+}
+
+.bali-heritage-scene {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: clamp(170px, 26vh, 245px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bali-heritage-gate {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bali-heritage-clouds {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  height: 80%;
+  overflow: hidden;
+}
+
+.bali-heritage-cloud {
+  position: absolute;
+  top: 16%;
+  left: -20%;
+  width: 58px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  animation: bali-cloud-drift var(--bali-cloud-duration, 34s) linear infinite;
+  animation-delay: var(--bali-cloud-delay, 0s);
+}
+
+.bali-heritage-cloud::before {
+  position: absolute;
+  top: -11px;
+  left: 12px;
+  width: 26px;
+  height: 25px;
+  border-radius: 50%;
+  background: inherit;
+  box-shadow: 18px 5px 0 -4px rgba(255, 255, 255, 0.5);
+  content: '';
+}
+
+.bali-heritage-cloud:nth-child(2) { top: 38%; --bali-cloud-duration: 40s; --bali-cloud-delay: -15s; transform: scale(0.8); }
+.bali-heritage-cloud:nth-child(3) { top: 8%; --bali-cloud-duration: 38s; --bali-cloud-delay: -24s; transform: scale(0.7); }
+.bali-heritage-cloud:nth-child(4) { top: 54%; --bali-cloud-duration: 46s; --bali-cloud-delay: -31s; transform: scale(0.9); }
+
+.public-template-bali-heritage-motion:not(.wedding-motion-none) .bali-split-gate {
+  animation: bali-gate-glow 7s ease-in-out infinite alternate;
+}
+
+.wedding-motion-none .bali-heritage-cloud,
+.wedding-motion-none .bali-split-gate {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-template-bali-heritage-motion .bali-heritage-cloud,
+  .public-template-bali-heritage-motion .bali-split-gate {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .public-template-bali-heritage-motion .wedding-cover-inner {
+    width: calc(100% - 36px);
+    gap: clamp(9px, 1.7vh, 14px);
+    margin-bottom: clamp(112px, 18vh, 145px);
+  }
+
+  .bali-heritage-scene { height: clamp(160px, 23vh, 205px); }
+}
+
+@keyframes bali-cloud-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(145vw); }
+}
+
+@keyframes bali-gate-glow {
+  from { opacity: 0.88; }
+  to { opacity: 1; }
+}
+
+.public-template-midnight-mandala-motion .wedding-cover {
+  color: #f5f0e8;
+  background-color: #1c1c1c;
+  background-image:
+    radial-gradient(ellipse at 50% 50%, rgba(74, 67, 55, 0.24), transparent 68%),
+    linear-gradient(180deg, #191919, #242321 52%, #191919);
+}
+
+.public-template-midnight-mandala-motion .wedding-cover::before,
+.public-template-midnight-mandala-motion .wedding-cover::after {
+  inset: 12px 0;
+  border-color: rgba(197, 154, 82, 0.6);
+  border-right: 0;
+  border-left: 0;
+}
+
+.public-template-midnight-mandala-motion.wedding-frame-minimal .wedding-cover-inner::before,
+.public-template-midnight-mandala-motion.wedding-frame-minimal .wedding-cover-inner::after {
+  border: 0;
+  box-shadow: none;
+}
+
+.public-template-midnight-mandala-motion .wedding-cover-shimmer {
+  background: radial-gradient(ellipse at 50% 48%, rgba(202, 166, 103, 0.08), transparent 65%);
+}
+
+.public-template-midnight-mandala-motion .wedding-kicker,
+.public-template-midnight-mandala-motion .wedding-region-label {
+  display: none;
+}
+
+.public-template-midnight-mandala-motion .wedding-cover-inner {
+  display: flex;
+  width: min(520px, calc(100% - 38px));
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(13px, 2.4vh, 20px);
+}
+
+.public-template-midnight-mandala-motion .wedding-event-label {
+  color: #fff;
+  font-size: clamp(1.05rem, 3.8vw, 1.28rem);
+  font-weight: 750;
+  letter-spacing: 0;
+  order: 1;
+  text-transform: none;
+}
+
+.public-template-midnight-mandala-motion .wedding-cover-inner h1 {
+  color: #fff;
+  font-family: 'Segoe Script', 'Brush Script MT', cursive;
+  font-size: clamp(2.5rem, 13vw, 4.5rem);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.04;
+  order: 2;
+  text-shadow: 0 2px 9px rgba(0, 0, 0, 0.3);
+}
+
+.public-template-midnight-mandala-motion .wedding-cover-inner h1 span {
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.74em;
+}
+
+.public-template-midnight-mandala-motion .wedding-cover-date {
+  color: #fff;
+  font-size: clamp(1rem, 3.8vw, 1.22rem);
+  font-weight: 700;
+  order: 3;
+  text-shadow: none;
+}
+
+.public-template-midnight-mandala-motion .wedding-recipient-name {
+  color: #f4f0e9;
+  font-size: 0.98rem;
+  order: 4;
+}
+
+.public-template-midnight-mandala-motion .wedding-recipient-name span {
+  color: #d6d3db;
+}
+
+.public-template-midnight-mandala-motion .wedding-open-button {
+  min-width: 154px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid #d6b36f;
+  border-radius: 0;
+  background: #bb9557;
+  box-shadow: none;
+  color: #f7f3ed;
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  order: 5;
+}
+
+.public-template-midnight-mandala-motion .wedding-open-button:hover {
+  background: #c9a56a;
+}
+
+.public-template-midnight-mandala-motion .wedding-ornament {
+  display: none;
+}
+
+.midnight-mandala-art {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  color: #c59a52;
+  pointer-events: none;
+}
+
+.midnight-mandala-top,
+.midnight-mandala-bottom {
+  position: absolute;
+  left: 50%;
+  width: min(100%, 480px);
+  height: auto;
+  filter: drop-shadow(0 2px 5px rgba(197, 154, 82, 0.22));
+}
+
+.midnight-mandala-top {
+  top: -50px;
+  transform: translateX(-50%);
+}
+
+.midnight-mandala-bottom {
+  bottom: -50px;
+  transform: translateX(-50%) rotate(180deg);
+}
+
+.midnight-mandala-dots {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 66px;
+  background-image: radial-gradient(circle, rgba(207, 183, 142, 0.55) 2px, transparent 3px);
+  background-size: 16px 16px;
+  opacity: 0.48;
+}
+
+.midnight-mandala-dots-top { top: 0; }
+.midnight-mandala-dots-bottom { bottom: 0; }
+
+.midnight-mandala-dust {
+  position: absolute;
+  inset: 0;
+}
+
+.midnight-mandala-dust span {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #e0bd79;
+  box-shadow: 0 0 9px rgba(224, 189, 121, 0.75);
+  animation: midnight-gold-dust 4.5s ease-in-out infinite alternate;
+}
+
+.midnight-mandala-dust span:nth-child(1) { top: 19%; left: 13%; }
+.midnight-mandala-dust span:nth-child(2) { top: 29%; left: 84%; animation-delay: -1s; }
+.midnight-mandala-dust span:nth-child(3) { top: 44%; left: 8%; animation-delay: -2s; }
+.midnight-mandala-dust span:nth-child(4) { top: 57%; left: 91%; animation-delay: -3s; }
+.midnight-mandala-dust span:nth-child(5) { bottom: 20%; left: 18%; animation-delay: -1.5s; }
+.midnight-mandala-dust span:nth-child(6) { right: 17%; bottom: 24%; animation-delay: -2.5s; }
+.midnight-mandala-dust span:nth-child(7) { top: 38%; left: 48%; animation-delay: -3.5s; }
+.midnight-mandala-dust span:nth-child(8) { right: 47%; bottom: 38%; animation-delay: -0.5s; }
+
+.public-template-midnight-mandala-motion:not(.wedding-motion-none) .midnight-mandala-art svg {
+  animation: midnight-mandala-glow 9s ease-in-out infinite alternate;
+}
+
+.public-template-midnight-mandala-motion:not(.wedding-motion-none) .midnight-mandala-bottom {
+  animation-delay: -4.5s;
+}
+
+.wedding-motion-none .midnight-mandala-art svg,
+.wedding-motion-none .midnight-mandala-dust span {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-template-midnight-mandala-motion .midnight-mandala-art svg,
+  .public-template-midnight-mandala-motion .midnight-mandala-dust span {
+    animation: none;
+  }
+}
+
+@keyframes midnight-gold-dust {
+  from { opacity: 0.24; transform: scale(0.7); }
+  to { opacity: 0.95; transform: scale(1.35); }
+}
+
+@keyframes midnight-mandala-glow {
+  from { opacity: 0.78; }
+  to { opacity: 1; }
+}
 
 @keyframes modern-motion-gradient {
   from { background-position: 0% 40%; }
@@ -12163,6 +12950,33 @@ input {
   color: #fff;
   font-size: 1.25rem;
   text-shadow: 0 2px 8px rgba(27, 66, 88, 0.35);
+}
+
+.template-bali .template-phone-art span {
+  display: none;
+}
+
+.template-bali .template-phone-art::before {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 58%;
+  height: 58%;
+  background:
+    linear-gradient(90deg, #514783 0 39%, transparent 39% 61%, #514783 61%),
+    linear-gradient(180deg, transparent 0 24%, #9b5538 24% 100%);
+  clip-path: polygon(0 100%, 0 47%, 12% 38%, 12% 21%, 27% 12%, 42% 21%, 42% 38%, 50% 30%, 58% 38%, 58% 21%, 73% 12%, 88% 21%, 88% 38%, 100% 47%, 100% 100%);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.template-bali .template-phone-art::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 22% 26%, rgba(255, 255, 255, 0.62) 0 8px, transparent 9px),
+    radial-gradient(ellipse at 76% 18%, rgba(255, 255, 255, 0.58) 0 7px, transparent 8px);
+  content: '';
 }
 
 .template-phone-copy {

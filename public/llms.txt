@@ -1,0 +1,17 @@
+# Nuansa Invite
+
+> Platform undangan digital untuk pernikahan dan acara, dengan template, RSVP, dan buku tamu.
+
+## Halaman utama
+
+- [Beranda Nuansa Invite](https://invite.auroramedia.online/undangan)
+- [Katalog template undangan](https://invite.auroramedia.online/undangan/template)
+- [Paket dan harga](https://invite.auroramedia.online/undangan/harga)
+- [Keunggulan platform](https://invite.auroramedia.online/undangan/keunggulan)
+- [Pertanyaan umum](https://invite.auroramedia.online/undangan/faq)
+- [Testimoni](https://invite.auroramedia.online/undangan/testimoni)
+
+## Peta situs
+
+- [Sitemap Nuansa Invite](https://invite.auroramedia.online/sitemap-nuansa-invite.xml)
+- [Katalog resource AI](https://invite.auroramedia.online/.well-known/ai-catalog.json)

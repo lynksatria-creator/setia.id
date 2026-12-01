@@ -138,6 +138,10 @@ const templateNames = {
   'custom-premium': 'Custom Premium',
   'gen-z-editorial': 'Gen Z Editorial',
   'modern-motion': 'Modern Motion',
+  'forest-blossom': 'Forest Blossom',
+  'botanical-line-art': 'Botanical Line Art',
+  'bali-heritage-motion': 'Bali Heritage Motion',
+  'midnight-mandala-motion': 'Midnight Mandala Motion',
 };
 
 const templateThemes = {
@@ -173,6 +177,10 @@ const templateThemes = {
   'custom-premium': { primary: '#6d28d9', accent: '#c09a55', background: '#faf5ff', font: 'Georgia, serif', cover: 'linear-gradient(135deg, #2e1065, #7c3aed 55%, #d8b36a)', ornament: '✦' },
   'gen-z-editorial': { primary: '#32156b', accent: '#ff4fa3', background: '#fff3fa', font: 'Arial, sans-serif', cover: 'linear-gradient(135deg, #4c1d95, #e879f9 48%, #fb7185)', ornament: '✷' },
   'modern-motion': { primary: '#16434b', accent: '#d3b17b', background: '#f2f7f5', font: 'Avenir Next, Segoe UI, sans-serif', cover: 'linear-gradient(135deg, #10293d, #17615f 52%, #ad8069)', ornament: '◌' },
+  'forest-blossom': { primary: '#707b61', accent: '#e5c398', background: '#f3f1e8', font: 'Cormorant Garamond, Georgia, serif', cover: 'linear-gradient(145deg, #4e594d, #7d8878 52%, #d2cdbd)', ornament: '❀' },
+  'botanical-line-art': { primary: '#454a50', accent: '#c97f64', background: '#fffdfa', font: 'Cormorant Garamond, Georgia, serif', cover: 'linear-gradient(180deg, #fffdfa, #ffffff)', ornament: '❧' },
+  'bali-heritage-motion': { primary: '#514783', accent: '#514783', background: '#d9def8', font: 'Arial, sans-serif', cover: 'linear-gradient(180deg, #d9def8, #cdd4f5)', ornament: '✦' },
+  'midnight-mandala-motion': { primary: '#f1eadc', accent: '#c59a52', background: '#1c1c1c', font: 'Georgia, serif', cover: 'linear-gradient(180deg, #181818, #262523 55%, #181818)', ornament: '✦' },
 };
 
 const templateFrames = {
@@ -186,6 +194,10 @@ const templateFrames = {
   'corporate-event': 'geometric', 'custom-premium': 'custom',
   'gen-z-editorial': 'genz',
   'modern-motion': 'modern',
+  'forest-blossom': 'floral',
+  'botanical-line-art': 'minimal',
+  'bali-heritage-motion': 'minimal',
+  'midnight-mandala-motion': 'minimal',
 };
 const allowedFrameStyles = new Set([
   'ornate-gold', 'black-corner', 'maroon', 'classic', 'ivory', 'rose', 'emerald', 'navy',
@@ -235,6 +247,10 @@ const templateCopy = {
   'custom-premium': { kicker: 'Your Story, Your Signature', greeting: 'Setiap cerita memiliki warna sendiri. Mari mulai merancang momen yang sepenuhnya milik Anda.', quote: 'The most beautiful design is the one that feels like you.', source: 'Custom Premium', storyTitle: 'Made Especially for You', storyText: 'Tidak ada batas untuk membuat undangan yang mencerminkan cerita, rasa, dan karakter Anda.', closing: 'Your moment deserves a signature.' },
   'gen-z-editorial': { kicker: 'Main Character Energy', greeting: 'Save the date! Hari spesial kami bakal makin seru kalau kamu ikut hadir. See you there!', quote: 'Make memories, take pictures, stay a little longer.', source: 'The Moodboard', storyTitle: 'Our Plot Twist', storyText: 'Dari satu momen random, sekarang jadi cerita favorit yang mau kami rayakan bareng kamu.', closing: 'Outfit ready, camera ready, let’s celebrate!' },
   'modern-motion': { kicker: 'A Moment in Motion', greeting: 'Dengan penuh kebahagiaan, kami mengundang Anda untuk merayakan awal cerita baru bersama kami.', quote: 'A beautiful beginning, made brighter when shared.', source: 'Our Celebration', storyTitle: 'The Story Begins Here', storyText: 'Satu hari istimewa, banyak cerita, dan orang-orang terkasih yang membuat semuanya berarti.', closing: 'We cannot wait to celebrate with you.' },
+  'forest-blossom': { kicker: 'A Woodland Promise', greeting: 'Di bawah teduh pepohonan dan doa orang terkasih, kami mengundang Anda merayakan kisah cinta yang sedang mekar.', quote: 'Cinta tumbuh indah, seperti bunga yang mekar di musim terbaiknya.', source: 'Forest Blossom', storyTitle: 'Where Our Story Blooms', storyText: 'Dari pertemuan sederhana, tumbuh kasih yang ingin kami rawat bersama sepanjang usia.', closing: 'Semoga hari bahagia kami dipenuhi doa dan kehangatan.' },
+  'botanical-line-art': { kicker: 'The Wedding Of', greeting: 'Dengan penuh kebahagiaan, kami mengundang Anda untuk merayakan hari istimewa kami.', quote: 'Cinta adalah seni merawat satu sama lain, setiap hari.', source: 'Botanical Line Art', storyTitle: 'Our Story in Bloom', storyText: 'Dua perjalanan bertemu, lalu tumbuh bersama dalam kasih dan doa.', closing: 'Terima kasih telah menjadi bagian dari kisah kami.' },
+  'bali-heritage-motion': { kicker: 'Pernikahan', greeting: 'Dengan penuh rasa syukur, kami mengundang Anda untuk merayakan hari bahagia kami dalam balutan kehangatan adat Bali.', quote: 'Dua hati dipersatukan dalam doa, kasih, dan restu keluarga.', source: 'Bali Heritage', storyTitle: 'A Sacred Beginning', storyText: 'Perjalanan baru kami dimulai dengan cinta, doa, dan nilai luhur yang diwariskan keluarga.', closing: 'Sampai bertemu di hari bahagia kami.' },
+  'midnight-mandala-motion': { kicker: 'Pernikahan', greeting: 'Dengan penuh kebahagiaan, kami mengundang Anda untuk menjadi bagian dari hari istimewa kami.', quote: 'Dalam setiap langkah, cinta dan doa menjadi cahaya yang menuntun perjalanan.', source: 'Midnight Mandala', storyTitle: 'A Promise in Gold', storyText: 'Di antara doa keluarga dan hangatnya kebersamaan, kami memulai kisah baru.', closing: 'Terima kasih atas doa dan kehadiran Anda.' },
 };
 
 const paletteFamilies = {
@@ -243,11 +259,20 @@ const paletteFamilies = {
   traditional: { bg: '#F5EFE6', surface: '#FFFDF9', primary: '#8C5A2B', accent: '#B98745', text: '#2E1F14' },
   botanical: { bg: '#F2F6F3', surface: '#FFFFFF', primary: '#4A6B53', accent: '#91A68F', text: '#1F2E24' },
   rose: { bg: '#FAF3F3', surface: '#FFFFFF', primary: '#B56576', accent: '#C88783', text: '#332226' },
+  forest: { bg: '#F3F1E8', surface: '#FFFFFF', primary: '#707B61', accent: '#D5B98E', text: '#343A31' },
+  lilac: { bg: '#F8F2FA', surface: '#FFFFFF', primary: '#765D88', accent: '#C9A6D0', text: '#342C3B' },
+  lineArt: { bg: '#FFFDFA', surface: '#FFFFFF', primary: '#454A50', accent: '#C97F64', text: '#3E444A' },
+  bali: { bg: '#D9DEF8', surface: '#F8F8FF', primary: '#514783', accent: '#514783', text: '#34334E' },
+  mandala: { bg: '#1C1C1C', surface: '#292827', primary: '#F1EADC', accent: '#C59A52', text: '#F2EDE4' },
 };
 
 const templatePaletteFamily = (templateClass) => {
   if (templateClass.startsWith('traditional-') || templateClass.startsWith('islamic-')) return 'traditional';
   if (['navy-royal', 'royal-black-gold', 'corporate-event', 'khitanan-royal', 'birthday-kids', 'modern-motion'].includes(templateClass)) return 'sapphire';
+  if (templateClass === 'forest-blossom') return 'forest';
+  if (templateClass === 'botanical-line-art') return 'lineArt';
+  if (templateClass === 'bali-heritage-motion') return 'bali';
+  if (templateClass === 'midnight-mandala-motion') return 'mandala';
   if (['garden-luxury', 'emerald-royal', 'islamic-emerald', 'traditional-sunda', 'minimalist-luxury', 'aqiqah-elegant'].includes(templateClass)) return 'botanical';
   if (templateClass.includes('rose') || templateClass.includes('pink') || ['anniversary', 'engagement', 'birthday-luxury', 'baby-shower', 'floral-elegant'].includes(templateClass)) return 'rose';
   return 'ivory';
@@ -523,6 +548,7 @@ export default function PublicInvitation({
     traditional: 'https://images.unsplash.com/photo-1527529482837-4698179dc6ce?auto=format&fit=crop&w=1800&q=88',
     botanical: 'https://images.unsplash.com/photo-1465495976277-4387d4b0e4a6?auto=format&fit=crop&w=1800&q=88',
     rose: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1800&q=88',
+    forest: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1800&q=88',
   };
   const familyCover = `linear-gradient(135deg, color-mix(in srgb, ${primaryColor}, white 18%), ${backgroundColor})`;
   const theme = {
@@ -558,7 +584,9 @@ export default function PublicInvitation({
     '--inv-cover-accent': customColorsEnabled ? accentColor : baseTheme.accent,
     '--inv-text': palette.text,
     '--inv-border': `color-mix(in srgb, ${primaryColor}, white 72%)`,
-    '--inv-cover-photo': isCoupleEvent ? `url("${coverPhotos[templatePaletteFamily(templateClass)]}")` : 'none',
+    '--inv-cover-photo': isCoupleEvent && !['botanical-line-art', 'bali-heritage-motion', 'midnight-mandala-motion'].includes(templateClass)
+      ? `url("${coverPhotos[templatePaletteFamily(templateClass)]}")`
+      : 'none',
     '--public-font': 'DM Sans, Avenir Next, Segoe UI, sans-serif',
     '--public-display-font': theme.font,
     '--public-cover': theme.cover,
@@ -634,9 +662,133 @@ export default function PublicInvitation({
         {content.cover_image && !coverVideo ? <img className="wedding-cover-image" src={content.cover_image} alt="" aria-hidden="true" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
         {coverVideo ? <video className="wedding-cover-video" src={coverVideo} autoPlay={!prefersReducedMotion} muted loop playsInline aria-label="Video latar undangan" style={{ objectPosition: `${coverPositionX}% ${coverPositionY}%`, transform: `scale(${coverZoom / 100})`, transformOrigin: `${coverPositionX}% ${coverPositionY}%` }} /> : null}
         <div className="wedding-cover-shimmer" aria-hidden="true" />
+        {templateClass === 'botanical-line-art' ? (
+          <div className="wedding-line-art" aria-hidden="true">
+            {['top-left', 'top-right', 'bottom-left', 'bottom-right'].map((corner) => (
+              <svg key={corner} className={`wedding-line-art-corner wedding-line-art-${corner}`} viewBox="0 0 160 160">
+                <g fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M8 154 C22 117 44 82 76 53 C101 30 126 15 153 6" />
+                  <path d="M31 112 C16 105 10 92 14 78 C28 84 35 96 31 112Z" />
+                  <path d="M31 110 C28 98 27 89 29 82" />
+                  <path d="M52 78 C39 66 38 51 46 38 C58 50 61 64 52 78Z" />
+                  <path d="M52 76 C50 62 49 51 48 43" />
+                  <path d="M78 54 C70 39 74 25 85 16 C93 31 91 44 78 54Z" />
+                  <path d="M78 52 C80 40 82 29 85 20" />
+                  <path d="M103 35 C103 20 113 10 127 8 C126 22 117 32 103 35Z" />
+                  <path d="M103 34 C111 25 118 18 125 11" />
+                  <circle cx="18" cy="134" r="2" />
+                  <circle cx="141" cy="19" r="2" />
+                </g>
+              </svg>
+            ))}
+            <span className="wedding-line-art-seed" />
+          </div>
+        ) : null}
+        {templateClass === 'bali-heritage-motion' ? (
+          <div className="bali-heritage-scene" aria-hidden="true">
+            <div className="bali-heritage-clouds">
+              <span className="bali-heritage-cloud" />
+              <span className="bali-heritage-cloud" />
+              <span className="bali-heritage-cloud" />
+              <span className="bali-heritage-cloud" />
+            </div>
+            <svg className="bali-heritage-gate" viewBox="0 0 400 190" preserveAspectRatio="xMidYMax slice">
+              <path fill="#c1c7ed" d="M0 112 Q55 75 110 112 T220 105 T330 105 T440 112 V190 H0Z" />
+              <path fill="#9ea5dc" d="M0 140 Q65 108 130 140 T260 136 T400 139 V190 H0Z" />
+              <path fill="#59518f" d="M0 169 H400 V190 H0Z" />
+              <g className="bali-side-shrines" fill="#4a3e78" stroke="#382d62" strokeWidth="2">
+                <path d="M18 168 V132 H31 V116 H43 V132 H57 V168Z" />
+                <path d="M11 132 L37 120 L64 132Z" />
+                <path d="M23 116 L37 105 L51 116Z" />
+                <path d="M29 105 L37 95 L45 105Z" />
+                <rect x="29" y="142" width="16" height="26" fill="#9b5538" />
+                <path d="M7 170 L37 158 L68 170Z" />
+                <path d="M6 169 H68 V175 H6Z" fill="#c89a56" />
+                <path d="M22 138 H50 M22 145 H50 M22 152 H50 M22 159 H50" fill="none" stroke="#d7b56e" strokeWidth="2" />
+                <path d="M126 168 V142 H137 V125 H149 V142 H160 V168Z" />
+                <path d="M119 142 L143 130 L167 142Z" />
+                <path d="M130 125 L143 114 L156 125Z" />
+                <path d="M136 114 L143 104 L150 114Z" />
+                <rect x="136" y="150" width="14" height="18" fill="#a05239" />
+                <path d="M116 170 L143 160 L171 170Z" />
+                <path d="M116 169 H171 V175 H116Z" fill="#c89a56" />
+                <path d="M128 146 H158 M128 153 H158 M128 160 H158" fill="none" stroke="#d7b56e" strokeWidth="2" />
+              </g>
+              <g className="bali-side-shrines" transform="translate(400 0) scale(-1 1)" fill="#4a3e78" stroke="#382d62" strokeWidth="2">
+                <path d="M18 168 V132 H31 V116 H43 V132 H57 V168Z" />
+                <path d="M11 132 L37 120 L64 132Z" />
+                <path d="M23 116 L37 105 L51 116Z" />
+                <path d="M29 105 L37 95 L45 105Z" />
+                <rect x="29" y="142" width="16" height="26" fill="#9b5538" />
+                <path d="M7 170 L37 158 L68 170Z" />
+                <path d="M6 169 H68 V175 H6Z" fill="#c89a56" />
+                <path d="M22 138 H50 M22 145 H50 M22 152 H50 M22 159 H50" fill="none" stroke="#d7b56e" strokeWidth="2" />
+                <path d="M126 168 V142 H137 V125 H149 V142 H160 V168Z" />
+                <path d="M119 142 L143 130 L167 142Z" />
+                <path d="M130 125 L143 114 L156 125Z" />
+                <path d="M136 114 L143 104 L150 114Z" />
+                <rect x="136" y="150" width="14" height="18" fill="#a05239" />
+                <path d="M116 170 L143 160 L171 170Z" />
+                <path d="M116 169 H171 V175 H116Z" fill="#c89a56" />
+                <path d="M128 146 H158 M128 153 H158 M128 160 H158" fill="none" stroke="#d7b56e" strokeWidth="2" />
+              </g>
+              <g className="bali-split-gate" fill="#544783" stroke="#352d62" strokeWidth="2">
+                <path d="M165 177 V82 L173 72 V58 L180 51 L187 58 V72 L195 82 V177Z" />
+                <path d="M205 177 V82 L213 72 V58 L220 51 L227 58 V72 L235 82 V177Z" />
+                <path d="M160 83 L180 69 L200 83Z M200 83 L220 69 L240 83Z" fill="#6c5a9f" />
+                <path d="M169 93 H191 M169 100 H191 M169 107 H191 M169 114 H191 M169 121 H191 M169 128 H191 M169 135 H191 M169 142 H191 M169 149 H191 M169 156 H191 M169 163 H191" fill="none" stroke="#d9b56c" strokeWidth="2" />
+                <path d="M209 93 H231 M209 100 H231 M209 107 H231 M209 114 H231 M209 121 H231 M209 128 H231 M209 135 H231 M209 142 H231 M209 149 H231 M209 156 H231 M209 163 H231" fill="none" stroke="#d9b56c" strokeWidth="2" />
+              </g>
+              <path fill="#387a66" d="M0 178 Q45 158 90 177 Q128 160 161 178 Q200 164 239 178 Q280 157 320 177 Q360 158 400 177 V190 H0Z" />
+            </svg>
+          </div>
+        ) : null}
+        {templateClass === 'midnight-mandala-motion' ? (
+          <div className="midnight-mandala-art" aria-hidden="true">
+            <div className="midnight-mandala-dots midnight-mandala-dots-top" />
+            <div className="midnight-mandala-dots midnight-mandala-dots-bottom" />
+            {['top', 'bottom'].map((edge) => (
+              <svg key={edge} className={`midnight-mandala-${edge}`} viewBox="0 0 420 180">
+                <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M0 103 Q210 -38 420 103" strokeWidth="1.6" />
+                  <path d="M0 125 Q210 12 420 125" strokeWidth="1" opacity="0.7" />
+                  <g transform="translate(210 92)">
+                    <circle r="71" strokeWidth="1.4" />
+                    <circle r="60" strokeWidth="1" opacity="0.8" />
+                    {Array.from({ length: 12 }, (_, index) => (
+                      <g key={index} transform={`rotate(${index * 30})`}>
+                        <path d="M0 -16 C-22 -35 -21 -63 0 -83 C21 -63 22 -35 0 -16Z" strokeWidth="1.7" />
+                        <path d="M0 -20 C-8 -39 -7 -55 0 -72 C7 -55 8 -39 0 -20Z" strokeWidth="1" opacity="0.85" />
+                        <circle cy="-53" r="2" fill="currentColor" stroke="none" />
+                      </g>
+                    ))}
+                    <circle r="31" strokeWidth="1.6" />
+                    <circle r="21" strokeWidth="1" />
+                    <path d="M0 -16 C10 -5 10 5 0 16 C-10 5 -10 -5 0 -16Z" strokeWidth="1.5" />
+                    <circle r="4" fill="currentColor" stroke="none" />
+                    <path d="M-94 15 C-118 -1 -115 -22 -99 -27 C-83 -31 -79 -12 -92 -4 M94 15 C118 -1 115 -22 99 -27 C83 -31 79 -12 92 -4" strokeWidth="1.6" />
+                  </g>
+                </g>
+              </svg>
+            ))}
+            <div className="midnight-mandala-dust">
+              {Array.from({ length: 8 }, (_, index) => <span key={index} />)}
+            </div>
+          </div>
+        ) : null}
+        {templateClass === 'forest-blossom' ? (
+          <div className="wedding-blossom-effects" aria-hidden="true">
+            <div className="wedding-blossom-garland wedding-blossom-garland-top"><span>❧</span><span>❀</span><span>✿</span><span>❁</span><span>✿</span><span>❀</span><span>❧</span></div>
+            <div className="wedding-blossom-garland wedding-blossom-garland-bottom"><span>❧</span><span>❀</span><span>✿</span><span>❁</span><span>✿</span><span>❀</span><span>❧</span></div>
+            <div className="wedding-falling-petals">{Array.from({ length: 12 }, (_, index) => <span key={index} />)}</div>
+          </div>
+        ) : null}
         {coverModel === 'envelope' ? <div className="wedding-cover-envelope" aria-hidden="true" /> : null}
         <div className="wedding-ornament wedding-ornament-top">{theme.ornament}</div>
         <div className="wedding-cover-inner">
+          {['botanical-line-art', 'bali-heritage-motion'].includes(templateClass) && typeof gallery[0] === 'string' ? (
+            <img className="wedding-template-portrait" src={gallery[0]} alt="" aria-hidden="true" />
+          ) : null}
           <p className="wedding-kicker">UNDANGAN RESMI</p>
           {recipientName || inviteeName ? <p className="wedding-recipient-name"><span>Kepada Yth.</span><strong>{recipientName || inviteeName}</strong></p> : null}
           {inviteeError ? <p className="wedding-recipient-error" role="alert">Nama penerima tiket tidak dapat diverifikasi.</p> : null}
@@ -644,7 +796,9 @@ export default function PublicInvitation({
           <h1>{isCoupleEvent ? coupleNames ? <>{groomName || coupleNames}{brideName ? <><span>&amp;</span>{brideName}</> : null}</> : invitation.title : honoreeName}</h1>
           <p className="wedding-cover-date">{content.event_date ? new Date(content.event_date).toLocaleDateString('id-ID', { dateStyle: 'full' }) : 'Save the date'}{content.event_time ? ` · ${content.event_time}` : ''}</p>
           <p className="wedding-region-label">Template · {templateName}</p>
-          <button className="wedding-open-button" disabled={inviteeLoading || Boolean(ticketToken && inviteeError)} onClick={openInvitation}>{inviteeLoading ? 'MEMUAT NAMA TAMU…' : 'BUKA UNDANGAN'}</button>
+          <button className="wedding-open-button" disabled={inviteeLoading || Boolean(ticketToken && inviteeError)} onClick={openInvitation}>
+            {inviteeLoading ? 'MEMUAT NAMA TAMU…' : ['botanical-line-art', 'bali-heritage-motion', 'midnight-mandala-motion'].includes(templateClass) ? 'Buka Undangan' : 'BUKA UNDANGAN'}
+          </button>
         </div>
         {guestTicketUrl ? (
           <section className="wedding-section wedding-invite-qr" aria-label="Tiket undangan personal">

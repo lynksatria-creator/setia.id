@@ -380,7 +380,18 @@ jobs:
           VITE_BASE=/ npm run build
           cp -a dist/. /var/www/auroramedia-sites/current/
           install -d -m 755 /etc/nginx/conf.d
-          printf '%s\n' 'client_max_body_size 16m;' > /etc/nginx/conf.d/setia-id-request-size.conf
+          printf '%s\n' \
+            'client_max_body_size 16m;' \
+            'gzip on;' \
+            'gzip_vary on;' \
+            'gzip_min_length 1024;' \
+            'gzip_comp_level 5;' \
+            'gzip_types text/plain text/css text/javascript application/javascript application/json application/manifest+json application/ai-catalog+json image/svg+xml;' \
+            'map $uri $setia_id_static_expires {' \
+            '    default off;' \
+            '    ~*\.svg$ 1d;' \
+            '}' \
+            'expires $setia_id_static_expires;' > /etc/nginx/conf.d/setia-id-request-size.conf
           chmod 644 /etc/nginx/conf.d/setia-id-request-size.conf
           nginx -t
           systemctl reload nginx

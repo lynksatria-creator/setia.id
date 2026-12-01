@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import PublicInvitation from './PublicInvitation';
+const PublicInvitation = lazy(() => import('./PublicInvitation'));
 
 export const slugify = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const templateId = (template) => {
@@ -48,15 +48,20 @@ const templateId = (template) => {
     'lilac romance': 'custom-premium',
     'gen z editorial': 'gen-z-editorial',
     'modern motion': 'modern-motion',
+    'forest blossom': 'forest-blossom',
+    'botanical line art': 'botanical-line-art',
+    'bali heritage motion': 'bali-heritage-motion',
+    'midnight mandala motion': 'midnight-mandala-motion',
   };
   return nameMap[name] || ({ gold: 'luxury-gold', pink: 'rose-gold-romance', emerald: 'emerald-royal', champagne: 'elegant-white-gold', navy: 'navy-royal', lilac: 'custom-premium' }[template.palette] || slugify(template.name));
 };
 const templateFamily = (template) => {
   const value = `${template.name} ${template.category} ${template.palette || ''}`.toLowerCase();
   if (value.includes('navy') || value.includes('sapphire') || value.includes('royal') && value.includes('navy')) return 'Royal Sapphire';
-  if (value.includes('sunda') || value.includes('jawa') || value.includes('nusantara') || value.includes('adat')) return 'Adat & Budaya';
+  if (value.includes('sunda') || value.includes('jawa') || value.includes('nusantara') || value.includes('adat') || value.includes('bali')) return 'Adat & Budaya';
+  if (value.includes('forest') || value.includes('botanical') || value.includes('garden')) return 'Botanical Garden';
   if (value.includes('minimal') || value.includes('modern') || value.includes('custom')) return 'Modern Minimalis';
-  if (value.includes('rose') || value.includes('pink') || value.includes('floral') || value.includes('romance')) return 'Dusty Rose';
+  if (value.includes('rose') || value.includes('pink') || value.includes('floral') || value.includes('romance') || value.includes('lilac') || value.includes('blossom')) return 'Dusty Rose';
   return 'Klasik Emas';
 };
 const couplePreviewCover = 'url("https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80")';
@@ -145,7 +150,7 @@ export default function Templates({ templates, demos, categories = [] }) {
     ...categories,
     ...templates.map((template) => template.category).filter(Boolean),
   ])].filter((category) => templates.some((template) => template.active !== false && template.category === category));
-  const familyOptions = ['Semua', 'Klasik Emas', 'Adat & Budaya', 'Modern Minimalis', 'Royal Sapphire', 'Dusty Rose'];
+  const familyOptions = ['Semua', 'Klasik Emas', 'Adat & Budaya', 'Modern Minimalis', 'Royal Sapphire', 'Dusty Rose', 'Botanical Garden'];
   const categoryOptions = familyOptions.filter((family) => family === 'Semua' || templates.some((template) => template.active !== false && templateFamily(template) === family));
   const visibleTemplates = templates.filter((template) => (
     template.active !== false && (selectedCategory === 'Semua' || templateFamily(template) === selectedCategory)
@@ -236,7 +241,12 @@ export default function Templates({ templates, demos, categories = [] }) {
               const details = previewDetails(template.category);
               const family = templateFamily(template);
               const eventKey = details.eventType.toLowerCase();
-              const coverImage = couplePreviewCategories.has(eventKey) ? couplePreviewCover : 'none';
+              const coverImage = template.palette === 'forest'
+                ? 'url("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=800&q=80")'
+                : template.palette === 'line-art' ? 'none'
+                  : template.palette === 'bali' ? 'linear-gradient(180deg, #d9def8 0%, #d9def8 64%, #aeb5e5 64%, #655b97 100%)'
+                    : template.palette === 'mandala' ? 'linear-gradient(180deg, #1a1a1a 0%, #292723 75%, #c59a52 75%, #1a1a1a 100%)'
+                      : couplePreviewCategories.has(eventKey) ? couplePreviewCover : 'none';
               const coverArt = previewArtByEvent[eventKey] || '✧';
 
               return (
@@ -298,12 +308,14 @@ export default function Templates({ templates, demos, categories = [] }) {
             </header>
             <div className="template-preview-modal-viewport">
               <div className="template-preview-phone">
-                <PublicInvitation
-                  invitation={createPreviewInvitation(previewTemplate)}
-                  slug={`demo-${slugify(previewTemplate.name)}`}
-                  previewRecipientName=""
-                  previewMode
-                />
+                <Suspense fallback={<div className="app-route-loading" role="status">Memuat pratinjau...</div>}>
+                  <PublicInvitation
+                    invitation={createPreviewInvitation(previewTemplate)}
+                    slug={`demo-${slugify(previewTemplate.name)}`}
+                    previewRecipientName=""
+                    previewMode
+                  />
+                </Suspense>
               </div>
             </div>
             <footer className="template-preview-modal-actions">

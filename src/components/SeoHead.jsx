@@ -102,12 +102,47 @@ export default function SeoHead({
     const previousCanonical = canonical.getAttribute('href');
     canonical.setAttribute('href', canonicalHref);
 
+    let structuredData = document.head.querySelector('script[data-seo-structured-data]');
+    const existedStructuredData = Boolean(structuredData);
+    if (!structuredData) {
+      structuredData = document.createElement('script');
+      structuredData.type = 'application/ld+json';
+      structuredData.dataset.seoStructuredData = 'true';
+      document.head.appendChild(structuredData);
+    }
+    const previousStructuredData = structuredData.textContent;
+    const sitePath = siteBasePath === '/' ? '' : siteBasePath.replace(/\/+$/, '');
+    const websiteUrl = `${window.location.origin}${sitePath || '/'}`;
+    structuredData.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'WebSite',
+          '@id': `${websiteUrl.replace(/\/+$/, '')}/#website`,
+          name: siteName || seo.title,
+          url: websiteUrl,
+          description: seo.description,
+          inLanguage: 'id-ID',
+        },
+        {
+          '@type': 'WebPage',
+          '@id': canonicalHref,
+          name: seo.title,
+          url: canonicalHref,
+          description: seo.description,
+          inLanguage: 'id-ID',
+          isPartOf: { '@id': `${websiteUrl.replace(/\/+$/, '')}/#website` },
+        },
+      ],
+    });
+
     const restoreMeta = [
       setMetaContent('meta[name="description"]', 'name', 'description', seo.description),
       setMetaContent('meta[name="keywords"]', 'name', 'keywords', seo.keywords),
       setMetaContent('meta[name="robots"]', 'name', 'robots', seo.noIndex ? 'noindex,nofollow' : 'index,follow'),
       setMetaContent('meta[property="og:title"]', 'property', 'og:title', seo.title),
       setMetaContent('meta[property="og:description"]', 'property', 'og:description', seo.description),
+      setMetaContent('meta[property="og:url"]', 'property', 'og:url', canonicalHref),
       setMetaContent('meta[property="og:type"]', 'property', 'og:type', type),
       setMetaContent('meta[property="og:site_name"]', 'property', 'og:site_name', siteName),
       setMetaContent('meta[property="og:image"]', 'property', 'og:image', seo.ogImage || seo.image),
@@ -122,6 +157,8 @@ export default function SeoHead({
       restoreMeta.reverse().forEach((restore) => restore());
       if (existedCanonical) canonical.setAttribute('href', previousCanonical || '');
       else canonical.remove();
+      if (existedStructuredData) structuredData.textContent = previousStructuredData || '';
+      else structuredData.remove();
       if (existedFavicon) {
         favicon.setAttribute('href', previousFaviconHref || '');
         if (previousFaviconType === null) favicon.removeAttribute('type');

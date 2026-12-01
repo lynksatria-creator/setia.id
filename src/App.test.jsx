@@ -278,11 +278,11 @@ test.each([
   ['/undangan/testimoni', /momen istimewa, cerita yang selalu dikenang/i, 'Testimoni'],
   ['/undangan/faq', /pertanyaan seputar undangan digital/i, 'FAQ'],
   ['/undangan/hubungi-kami', /hubungi kami/i, 'Hubungi Kami'],
-])('opens the Nuansa Invite %s page from its matching menu', (path, heading, menuLabel) => {
+])('opens the Nuansa Invite %s page from its matching menu', async (path, heading, menuLabel) => {
   window.history.pushState({}, '', path);
   renderApp();
 
-  expect(screen.getByRole('heading', { level: 1, name: heading })).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeDefined();
   const navigation = screen.getByRole('navigation', { name: 'Navigasi Nuansa Invite' });
   const activeLink = navigation.querySelector('[aria-current="page"]');
   expect(activeLink.textContent).toBe(menuLabel);
@@ -474,7 +474,7 @@ test('shows a scannable QR code for an invitation template', () => {
   expect(screen.getByTitle(/qr untuk template/i)).toBeDefined();
 });
 
-test('opens a guest-facing preview beside a template card', () => {
+test('opens a guest-facing preview beside a template card', async () => {
   window.history.pushState({}, '', '/undangan/template');
   renderApp();
 
@@ -483,7 +483,7 @@ test('opens a guest-facing preview beside a template card', () => {
 
   window.history.pushState({}, '', '/undangan-preview/lilac-romance/tambahan%20tamu%20undangan');
   const { container } = renderApp();
-  expect(screen.getByRole('button', { name: /buka undangan/i })).toBeDefined();
+  expect(await screen.findByRole('button', { name: /buka undangan/i })).toBeDefined();
   expect(container.querySelector('.wedding-invite-qr svg')).toBeNull();
 });
 
