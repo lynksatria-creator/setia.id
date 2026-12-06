@@ -2290,6 +2290,9 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(container.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('/nunuy/hero-bride.png');
   expect(container.querySelector('.nunuy-about-image img').getAttribute('src')).toBe('/nunuy/about-bride.png');
   expect(container.querySelector('.nunuy-about-image figcaption')).toBeNull();
+  expect(container.querySelector('.nunuy-hero .nunuy-hero-stats')).toBeNull();
+  expect(container.querySelector('.nunuy-trust-strip')).toHaveAttribute('aria-label', 'Keunggulan layanan');
+  expect(container.querySelectorAll('.nunuy-trust-item')).toHaveLength(4);
   expect(container.querySelector('.nunuy-home-testimonial-grid')).toBeNull();
   expect(container.querySelector('.nunuy-testimonials-empty')).not.toBeNull();
   expect(container.querySelectorAll('.nunuy-package-card strong')).toHaveLength(3);

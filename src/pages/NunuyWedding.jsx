@@ -335,12 +335,18 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
               <a className="nunuy-button nunuy-button-glass" href={menuHref('#gallery')}>{data.hero?.secondaryCta} <span aria-hidden="true">↓</span></a>
             </div>
             <div className="nunuy-hero-note"><span aria-hidden="true">✿</span> {data.hero?.note}</div>
-            <div className="nunuy-hero-stats" aria-label="Komitmen layanan">
-              {(data.hero?.stats || []).map((stat, index) => <div key={`${stat.label}-${index}`}><strong>{stat.value}</strong><span>{stat.label}</span></div>)}
-            </div>
           </div>
           <a className="nunuy-scroll-cue" href={menuHref('#about')} aria-label={data.uiLabels?.scrollLabel}><span /> {data.uiLabels?.scrollCue}</a>
           <div className="nunuy-hero-index">01 <span /> 04</div>
+        </section> : null}
+
+        {showMenuPage('home') && data.hero?.stats?.length ? <section className="nunuy-trust-strip" aria-label="Keunggulan layanan">
+          {(data.hero?.stats || []).map((stat, index) => (
+            <div className="nunuy-trust-item" key={`${stat.label}-${index}`}>
+              <span className="nunuy-trust-icon" aria-hidden="true">{stat.value}</span>
+              <span className="nunuy-trust-label">{stat.label}</span>
+            </div>
+          ))}
         </section> : null}
 
         {showMenuPage('about') ? <section className="nunuy-intro nunuy-section" id="about">
