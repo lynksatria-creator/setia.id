@@ -533,7 +533,6 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
         {data.contact?.instagram ? <a href={data.contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a> : null}
         {data.contact?.facebook ? <a href={data.contact.facebook} target="_blank" rel="noopener noreferrer">Facebook</a> : null}
         {data.contact?.tiktok ? <a href={data.contact.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a> : null}
-        {whatsappNumber ? <a className="nunuy-footer-whatsapp-link" href={contactLink} target="_blank" rel="noopener noreferrer">{whatsappNumber}</a> : null}
         <a href={getSiteUrl('aurora')}>Aurora Media</a>
         <a href={path === nunuyBasePath ? '#home' : nunuyBasePath}>{data.footer?.backToTop} ↑</a>
         <small>© {new Date().getFullYear()} {data.siteName}</small>

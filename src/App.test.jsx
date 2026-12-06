@@ -2310,8 +2310,9 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(container.querySelector('.nunuy-floating-whatsapp').getAttribute('href')).toContain('wa.me/6281277881122');
   expect(container.querySelector('.nunuy-floating-whatsapp svg')).toBeDefined();
   expect(container.querySelector('.nunuy-floating-whatsapp').textContent).toBe('');
-  expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).toHaveTextContent('6281277881122');
-  expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).not.toHaveClass('whatsapp-contact-link');
+  expect(container.querySelectorAll('.nunuy-footer a[href^="tel:"]')).toHaveLength(1);
+  expect(container.querySelector('.nunuy-footer a[href^="tel:"]')).toHaveTextContent('+62 812-7788-1122');
+  expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).toBeNull();
 });
 
 test('refreshes only legacy Nunuy default photos from saved CMS data', () => {
