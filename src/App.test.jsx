@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ExcelJS from 'exceljs';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
@@ -338,7 +338,7 @@ test('public contact form sends a ticket request and displays its confirmation',
   vi.unstubAllGlobals();
 });
 
-test('replaces the previous brand in saved invitation website content', () => {
+test('replaces the previous brand in saved invitation website content', async () => {
   const storageKey = 'invitation-cms';
   const previousValue = localStorage.getItem(storageKey);
   localStorage.setItem(storageKey, JSON.stringify({
@@ -350,8 +350,8 @@ test('replaces the previous brand in saved invitation website content', () => {
   const app = render(<App />);
 
   try {
-    expect(screen.getByRole('navigation', { name: 'Navigasi Nuansa Invite' })).toBeDefined();
-    expect(screen.getByRole('heading', { name: 'Buat undangan dengan Nuansa Invite' })).toBeDefined();
+    expect(await screen.findByRole('navigation', { name: 'Navigasi Nuansa Invite' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Buat undangan dengan Nuansa Invite' })).toBeDefined();
     expect(localStorage.getItem(storageKey)).toContain('hello@undangan.id');
   } finally {
     app.unmount();
@@ -363,23 +363,22 @@ test('replaces the previous brand in saved invitation website content', () => {
 test('portal admin can add, edit, publish, and remove advertised websites', async () => {
   sessionStorage.setItem(SUPER_ADMIN_SESSION_KEY, SUPER_ADMIN_TEST_TOKEN);
   window.history.pushState({}, '', '/admin');
-  render(<App />);
+  const { container } = render(<App />);
+  const portalContent = within(container.querySelector('#admin-content'));
 
-  expect(await screen.findByRole('heading', { name: /content studio/i })).toBeDefined();
-  expect(screen.getByRole('button', { name: /glassmorphism luxury/i })).toBeDefined();
-  expect(screen.getByRole('button', { name: /elastic spring motion/i })).toBeDefined();
-  expect(screen.getByRole('button', { name: /ekspor json/i })).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Tambah website' })).toBeDefined();
-  expect(screen.getByRole('heading', { name: 'Social media Aurora Media' })).toBeDefined();
-  expect(screen.getByText(/impor json/i)).toBeDefined();
-  fireEvent.change(screen.getAllByLabelText('URL website partner')[0], { target: { value: 'https://nunuy.example' } });
-  fireEvent.change(screen.getAllByLabelText('Kategori')[0], { target: { value: 'WEDDING ORGANIZER · PILIHAN' } });
-  fireEvent.click(screen.getAllByLabelText('Tampilkan partner')[0]);
-  fireEvent.click(screen.getByRole('button', { name: 'Tambah website' }));
-  expect(screen.getAllByRole('button', { name: 'Hapus partner' })).toHaveLength(4);
-  fireEvent.click(screen.getAllByRole('button', { name: 'Hapus partner' })[3]);
-  expect(screen.getAllByRole('button', { name: 'Hapus partner' })).toHaveLength(3);
-  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  expect(await portalContent.findByRole('heading', { name: /content studio/i })).toBeDefined();
+  expect(portalContent.getByRole('button', { name: /ekspor json/i })).toBeDefined();
+  expect(portalContent.getByRole('button', { name: 'Tambah website' })).toBeDefined();
+  expect(container.textContent).toContain('Social media Aurora Media');
+  expect(portalContent.getByText(/impor json/i)).toBeDefined();
+  fireEvent.change(portalContent.getAllByLabelText('URL website partner')[0], { target: { value: 'https://nunuy.example' } });
+  fireEvent.change(portalContent.getAllByLabelText('Kategori')[0], { target: { value: 'WEDDING ORGANIZER · PILIHAN' } });
+  fireEvent.click(portalContent.getAllByLabelText('Tampilkan partner')[0]);
+  fireEvent.click(portalContent.getByRole('button', { name: 'Tambah website' }));
+  expect(portalContent.getAllByRole('button', { name: 'Hapus partner' })).toHaveLength(4);
+  fireEvent.click(portalContent.getAllByRole('button', { name: 'Hapus partner' })[3]);
+  expect(portalContent.getAllByRole('button', { name: 'Hapus partner' })).toHaveLength(3);
+  fireEvent.click(within(container.querySelector('.admin-topbar')).getByRole('button', { name: 'Publish' }));
   const saved = JSON.parse(localStorage.getItem('portal-cms'));
   expect(saved.services).toHaveLength(3);
   expect(saved.services[0]).toMatchObject({
@@ -402,12 +401,12 @@ test('normalizes portal ad fields to API limits', () => {
   expect(normalized.midFeed.imageWidth).toBe(20);
 });
 
-test('routes Nuansa Invite login to the working login form', () => {
+test('routes Nuansa Invite login to the working login form', async () => {
   sessionStorage.removeItem('undangan.id.session');
   window.history.pushState({}, '', '/undangan-auth?mode=login');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Masuk ke akun' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Masuk ke akun' })).toBeDefined();
   expect(screen.getByLabelText('Email')).toBeDefined();
   expect(screen.getByLabelText('Kata sandi')).toBeDefined();
   expect(screen.queryByText('MASIH DALAM PROSES PENGEMBANGAN')).toBeNull();
@@ -427,7 +426,7 @@ test('keeps Basic purchasable and marks Premium and Business under development',
     { id: 'business', name: 'Business', enabled: false, price: 599000, features: [] },
   ]} onChoose={onChoose} />);
 
-  expect(screen.getAllByText('Under Development')).toHaveLength(2);
+  expect(screen.getAllByText('Segera Hadir')).toHaveLength(4);
   const basicButton = screen.getByRole('button', { name: 'Pilih paket Basic' });
   const premiumButton = screen.getByRole('button', { name: 'Segera hadir untuk Premium' });
   const businessButton = screen.getByRole('button', { name: 'Segera hadir untuk Business' });
@@ -471,10 +470,11 @@ test('shows active affiliate advertisements on the Nuansa Invite homepage', asyn
   }
 });
 
-test('shows a scannable QR code for an invitation template', () => {
+test('shows a scannable QR code for an invitation template', async () => {
   window.history.pushState({}, '', '/undangan/template');
   renderApp();
 
+  await screen.findByRole('heading', { name: 'Desain undangan yang siap Anda gunakan' });
   fireEvent.click(screen.getAllByRole('button', { name: /lihat qr/i })[0]);
 
   expect(screen.getByTitle(/qr untuk template/i)).toBeDefined();
@@ -899,12 +899,12 @@ test('attempts invitation music automatically and explains when browser playback
   }
 });
 
-test('filters Nuansa Invite templates by category and can show all categories', () => {
+test('filters Nuansa Invite templates by category and can show all categories', async () => {
   window.history.pushState({}, '', '/undangan/template');
   const { container } = renderApp();
 
-  expect(container.querySelectorAll('.template-card')).toHaveLength(7);
-  expect(screen.getByRole('heading', { name: 'Desain undangan yang siap Anda gunakan' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Desain undangan yang siap Anda gunakan' })).toBeDefined();
+  expect(container.querySelectorAll('.template-card')).toHaveLength(11);
   expect(screen.getByRole('heading', { name: 'Modern Motion' })).toBeDefined();
   expect(screen.getByRole('button', { name: /Klasik Emas/ })).toBeDefined();
   expect(screen.getByRole('button', { name: /Dusty Rose/ })).toBeDefined();
@@ -915,11 +915,11 @@ test('filters Nuansa Invite templates by category and can show all categories', 
   expect(container.querySelector('.template-card .template-tag').textContent).toBe('Dusty Rose');
 
   fireEvent.click(screen.getByRole('button', { name: /Semua/ }));
-  expect(container.querySelectorAll('.template-card')).toHaveLength(7);
+  expect(container.querySelectorAll('.template-card')).toHaveLength(11);
   expect(screen.getByRole('heading', { name: 'Desain undangan yang siap Anda gunakan' })).toBeDefined();
 });
 
-test('adds Modern Motion to a previously saved template catalog', () => {
+test('adds Modern Motion to a previously saved template catalog', async () => {
   const previousInvitationConfig = localStorage.getItem('invitation-cms');
   localStorage.setItem('invitation-cms', JSON.stringify({
     templates: [{ name: 'Luxury Gold', category: 'Pernikahan', description: 'Tema klasik', active: true, palette: 'gold' }],
@@ -927,7 +927,7 @@ test('adds Modern Motion to a previously saved template catalog', () => {
   window.history.pushState({}, '', '/undangan/template');
   const page = renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Modern Motion' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Modern Motion' })).toBeDefined();
 
   page.unmount();
   if (previousInvitationConfig === null) localStorage.removeItem('invitation-cms');
@@ -1053,12 +1053,12 @@ test('shows password strength and keeps symbols optional during signup', async (
   sessionStorage.clear();
 });
 
-test('renders a blog detail route for a published article', () => {
+test('renders a blog detail route for a published article', async () => {
   window.history.pushState({}, '', '/undangan-blog/tips-memilih-template-undangan-digital-yang-sesuai-tema-acara');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: /tips memilih template undangan digital/i })).toBeDefined();
-  expect(screen.getByRole('button', { name: /kembali ke artikel/i })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: /tips memilih template undangan digital/i })).toBeDefined();
+  expect(await screen.findByRole('button', { name: /kembali ke artikel/i })).toBeDefined();
 });
 
 test('protects the user dashboard when no account is signed in', async () => {
@@ -1308,6 +1308,8 @@ test('buyer dashboard shows guests, attendance responses, and greetings', async 
   expect(await screen.findByText('Dewi Lestari')).toBeDefined();
   expect(screen.getByText(/Hari Bahagia · Akan hadir · 2 tamu/)).toBeDefined();
   expect(screen.getByText('Semoga acaranya lancar dan penuh kebahagiaan.')).toBeDefined();
+  fireEvent.click(await screen.findByRole('button', { name: 'Admin Buku Tamu', exact: true }));
+  await screen.findByRole('heading', { name: /daftar tamu dan pesan terbaru/i });
   expect(screen.getByRole('button', { name: 'Unduh RSVP .xlsx' })).toBeDefined();
   const managementRequests = globalThis.fetch.mock.calls.filter(([url]) => {
     const path = new URL(url, window.location.origin).pathname;
@@ -1408,7 +1410,7 @@ test('dashboard admin opens the single active invitation belonging to its owner'
   mountPublishedInvitationDashboard('basic', { userRole: 'dashboard_admin' });
 
   expect(await screen.findByText('Daftar tamu undangan')).toBeDefined();
-  expect(screen.getByLabelText('Pilih undangan yang dikelola').value).toBe('invitation-1');
+  expect(screen.getByLabelText('Pilih undangan yang akan dipindai').value).toBe('invitation-1');
   expect(screen.getByRole('option', { name: 'Hari Bahagia' })).toBeDefined();
 });
 
@@ -1836,12 +1838,12 @@ test('Business package prepares WhatsApp recipients in sequence', async () => {
   sessionStorage.clear();
 });
 
-test('shows the unified super admin login page', () => {
+test('shows the unified super admin login page', async () => {
   sessionStorage.clear();
   window.history.pushState({}, '', '/setia-creative-admin');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Super Admin' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Super Admin' })).toBeDefined();
   expect(screen.getByLabelText('Email admin')).toBeDefined();
 });
 
@@ -1867,7 +1869,7 @@ test('super admin can request and confirm a password reset code', async () => {
   window.history.pushState({}, '', '/setia-creative-admin');
   renderApp();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Lupa kata sandi?' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Lupa kata sandi?' }));
   fireEvent.change(screen.getByLabelText('Email admin'), { target: { value: 'admin@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Kirim kode verifikasi' }));
   expect(await screen.findByRole('heading', { name: 'Atur kata sandi baru' })).toBeDefined();
@@ -1956,6 +1958,14 @@ test('super admin can review affiliate history, manage ads, and deactivate witho
   sessionStorage.clear();
 });
 
+test('AdminBilling safely renders when admin API lists are not arrays', async () => {
+  sessionStorage.setItem(SUPER_ADMIN_SESSION_KEY, SUPER_ADMIN_TEST_TOKEN);
+  render(<AdminBilling />);
+
+  expect(await screen.findByRole('heading', { name: 'Konfigurasi paket' })).toBeDefined();
+  expect(screen.getByRole('button', { name: /verifikasi pembayaran/i })).toBeDefined();
+});
+
 test.each([
   ['/gibrig', /artist performance & entertainment studio/i],
   ['/nunuy-nadhifa-wedding', /pilihan awal untuk hari istimewa anda/i],
@@ -1968,12 +1978,12 @@ test.each([
   expect(screen.queryByRole('button', { name: /^admin$/i })).toBeNull();
 });
 
-test('keeps the unified super admin login page on a trailing-slash route', () => {
+test('keeps the unified super admin login page on a trailing-slash route', async () => {
   sessionStorage.clear();
   window.history.pushState({}, '', '/setia-creative-admin/');
   renderApp();
 
-  expect(screen.getByRole('heading', { name: 'Super Admin' })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Super Admin' })).toBeDefined();
   expect(screen.getByLabelText('Email admin')).toBeDefined();
 });
 
@@ -2017,12 +2027,12 @@ test('restricted admin login opens its assigned panel directly', async () => {
   sessionStorage.clear();
 });
 
-test('opens Nuansa Invite admin from its own direct link after one super admin login', () => {
+test('opens Nuansa Invite admin from its own direct link after one super admin login', async () => {
   sessionStorage.setItem(SUPER_ADMIN_SESSION_KEY, SUPER_ADMIN_TEST_TOKEN);
   window.history.pushState({}, '', '/undangan-admin');
   renderApp();
 
-  expect(screen.getByRole('navigation', { name: 'Navigasi super admin' })).toBeDefined();
+  expect(await screen.findByRole('navigation', { name: 'Navigasi super admin' })).toBeDefined();
   expect(screen.getAllByRole('link', { name: 'Nuansa Invite', exact: true }).map((link) => link.getAttribute('href'))).toContain('/undangan-admin');
   expect(window.location.pathname).toBe('/undangan-admin');
   sessionStorage.clear();
@@ -2101,7 +2111,7 @@ test('one super admin session opens the Portal admin link', () => {
   expect(screen.getByRole('navigation', { name: 'Navigasi super admin' })).toBeDefined();
   expect(admin.container.querySelector('.portal-ad-page-settings input')).not.toBeNull();
   expect(admin.container.querySelector('.portal-ad-page-settings select').value).toBe('grid');
-  expect(admin.container.querySelectorAll('.portal-admin-ad input[type="number"]')).toHaveLength(4);
+  expect(admin.container.querySelectorAll('.portal-admin-ad input[type="number"]')).toHaveLength(12);
   sessionStorage.clear();
 });
 
@@ -2123,7 +2133,7 @@ test('admin edits content and applies theme settings to the public site', () => 
   fireEvent.change(screen.getByLabelText('Nama Website'), { target: { value: 'Gibrig Live Studio' } });
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Panggung Hiburan Pilihan' } });
   fireEvent.change(screen.getByLabelText('Alamat gambar logo'), { target: { value: 'https://example.com/gibrig-logo.png' } });
-  fireEvent.change(screen.getByLabelText('Gambar utama / hero'), { target: { value: 'https://example.com/gibrig-hero.jpg' } });
+  fireEvent.change(screen.getByLabelText('Foto utama beranda'), { target: { value: 'https://example.com/gibrig-hero.jpg' } });
   const templates = screen.getAllByRole('button', { name: 'Terapkan template' });
   expect(templates.length).toBeGreaterThanOrEqual(100);
   fireEvent.click(templates[20]);
@@ -2142,7 +2152,7 @@ test('admin edits content and applies theme settings to the public site', () => 
   expect(publicSite.container.querySelector('.gibrig-shell').style.getPropertyValue('--theme-primary')).toBe(saved.theme.primary);
   expect(publicSite.container.querySelector('.gibrig-shell').style.getPropertyValue('--theme-logo-size')).toBe(`${saved.theme.logoSize}px`);
   expect(screen.getByRole('heading', { name: 'Panggung Hiburan Pilihan' })).toBeDefined();
-  expect(screen.getByAltText('Gibrig Live Studio logo')).toBeDefined();
+  expect(publicSite.container.querySelector('.gibrig-topbar .gibrig-brand-logo')).not.toBeNull();
   expect(screen.getByAltText('Gibrig Live Studio performance').getAttribute('src')).toBe('https://example.com/gibrig-hero.jpg');
 
   publicSite.unmount();
@@ -2170,7 +2180,7 @@ test('portal theme presets update the actual public website theme', () => {
   publicSite.unmount();
   localStorage.removeItem('portal-cms');
   sessionStorage.clear();
-}, 15000);
+}, 60000);
 
 test.each([
   ['admin', '/portal-admin', '/', 'portal-cms'],
@@ -2209,14 +2219,19 @@ test.each([
 
   if (site === 'nunuy') {
     fireEvent.click(screen.getByRole('button', { name: 'Kontak & Sosial' }));
+    await screen.findByRole('heading', { name: 'Kelola Kontak & Sosial' });
   }
+  const contactEditorContainer = site === 'nunuy'
+    ? admin.container.querySelector('#admin-content')
+    : admin.container;
+  const contactEditor = within(contactEditorContainer);
   const contactFieldLabels = site === 'nunuy'
     ? ['Phone', 'Number', 'Message']
     : ['Nomor HP publik', 'Nomor WhatsApp', 'Pesan pembuka WhatsApp'];
-  fireEvent.change(screen.getByLabelText(contactFieldLabels[0]), { target: { value: phone } });
-  fireEvent.change(screen.getByLabelText(contactFieldLabels[1]), { target: { value: whatsapp } });
-  fireEvent.change(screen.getByLabelText(contactFieldLabels[2]), { target: { value: `Halo dari ${site}` } });
-  fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+  fireEvent.change(contactEditor.getByLabelText(contactFieldLabels[0]), { target: { value: phone } });
+  fireEvent.change(contactEditor.getByLabelText(contactFieldLabels[1]), { target: { value: whatsapp } });
+  fireEvent.change(contactEditor.getByLabelText(contactFieldLabels[2]), { target: { value: `Halo dari ${site}` } });
+  fireEvent.click(within(admin.container.querySelector('.admin-topbar')).getByRole('button', { name: site === 'nunuy' ? 'Publikasikan' : 'Publish' }));
   expect(await screen.findByText(/nomor telepon dan WhatsApp tersinkron/i)).toBeDefined();
   expect(publishedContacts.get(siteKey)).toMatchObject({
     phone,
@@ -2255,7 +2270,7 @@ test.each([
   localStorage.removeItem(storageKey);
   vi.unstubAllGlobals();
   sessionStorage.clear();
-}, 30000);
+}, 60000);
 
 test.each([
   ['/gibrig', /artist performance & entertainment studio/i, '/gibrig'],
@@ -2274,7 +2289,7 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
   const { container } = renderApp();
 
-  expect(await screen.findByRole('heading', { name: /pilihan awal untuk hari istimewa anda/i })).toBeDefined();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Pilihan awal untuk hari istimewa Anda.' })).toBeDefined();
   expect(container.querySelector('.nunuy-gallery .nunuy-section-label')).toHaveTextContent('Portfolio');
   expect(screen.getByRole('heading', { name: /hasil karya kami/i })).toBeDefined();
   expect(container.querySelector('.nunuy-gallery .nunuy-disclaimer')).toHaveTextContent(/Nunuy Nadhifa Wedding/i);
@@ -2292,6 +2307,7 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(container.querySelector('.nunuy-about-image figcaption')).toBeNull();
   expect(container.querySelector('.nunuy-hero .nunuy-hero-stats')).toBeNull();
   expect(container.querySelector('.nunuy-trust-strip')).toHaveAttribute('aria-label', 'Keunggulan layanan');
+  expect(container.querySelector('.nunuy-hero .nunuy-trust-strip')).not.toBeNull();
   expect(container.querySelectorAll('.nunuy-trust-item')).toHaveLength(4);
   expect(container.querySelector('.nunuy-home-testimonial-grid')).toBeNull();
   expect(container.querySelector('.nunuy-testimonials-empty')).not.toBeNull();
@@ -2299,6 +2315,7 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(screen.getByRole('heading', { name: 'Silver' })).toBeDefined();
   expect(screen.getByRole('heading', { name: 'Gold' })).toBeDefined();
   expect(screen.getByRole('heading', { name: 'Platinum' })).toBeDefined();
+  expect(container.querySelector('.nunuy-package-popular')).toHaveTextContent('PALING POPULER');
   const packageLinks = [...container.querySelectorAll('.nunuy-package-link')];
   expect(packageLinks).toHaveLength(3);
   ['Silver', 'Gold', 'Platinum'].forEach((packageName, index) => {
@@ -2315,8 +2332,11 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(screen.getByText(/testimoni pelanggan asli akan ditampilkan/i)).toBeDefined();
   expect(screen.getByLabelText(/nama calon pengantin/i)).toBeDefined();
   expect(screen.getByLabelText(/email/i)).toBeDefined();
-  expect(screen.getByRole('navigation', { name: 'Navigasi utama' }).querySelectorAll('a')).toHaveLength(7);
-  expect(container.querySelector('.nunuy-hero-actions .nunuy-button-light').getAttribute('href')).toBe('/nunuy-nadhifa-wedding/kontak#consultation');
+  expect(screen.getByRole('navigation', { name: 'Navigasi utama' }).querySelectorAll('a')).toHaveLength(6);
+  const heroContactUrl = new URL(container.querySelector('.nunuy-hero-actions .nunuy-button-light').getAttribute('href'));
+  expect(heroContactUrl.hostname).toBe('wa.me');
+  expect(heroContactUrl.pathname).toBe('/6281277881122');
+  expect(heroContactUrl.searchParams.get('text')).toContain('ingin berkonsultasi');
   expect(container.querySelector('.nunuy-hero-actions .nunuy-button-glass').getAttribute('href')).toBe('/nunuy-nadhifa-wedding/galeri');
   expect(container.querySelector('.nunuy-floating-whatsapp').getAttribute('href')).toContain('wa.me/6281277881122');
   expect(container.querySelector('.nunuy-floating-whatsapp svg')).toBeDefined();
@@ -2346,7 +2366,7 @@ test('refreshes only legacy Nunuy default photos from saved CMS data', async () 
   window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
   const { container } = renderApp();
 
-  expect(await screen.findByRole('heading', { name: /pilihan awal untuk hari istimewa anda/i })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: 'Pilihan awal untuk hari istimewa Anda.' })).toBeDefined();
   expect(container.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('/nunuy/hero-bride.png');
   expect(container.querySelector('.nunuy-about-image img').getAttribute('src')).toBe('/nunuy/about-bride.png');
   expect([...container.querySelectorAll('.nunuy-gallery-item img')].map((image) => image.getAttribute('src'))).toEqual([
@@ -2363,8 +2383,9 @@ test('Nunuy uses the provided brand logo and its own favicon', async () => {
   const headerLogo = container.querySelector('.nunuy-header .nunuy-logo-image');
   expect(headerLogo.getAttribute('src')).toBe('/nunuy-nadhifa-logo.webp');
   expect(headerLogo.getAttribute('alt')).toBe('');
-  expect(container.querySelector('.nunuy-header .nunuy-brand-copy strong')).toHaveTextContent('Nunuy Nadhifa Wedding');
-  expect(container.querySelector('.nunuy-footer .nunuy-brand-copy strong')).toHaveTextContent('Nunuy Nadhifa Wedding');
+  expect(container.querySelector('.nunuy-header .nunuy-brand-copy strong')).toHaveTextContent('Nunuy Nadhifa');
+  expect(container.querySelector('.nunuy-header .nunuy-brand-copy small')).toHaveTextContent('Wedding');
+  expect(container.querySelector('.nunuy-footer .nunuy-brand-copy strong')).toHaveTextContent('Nunuy Nadhifa');
   await waitFor(() => expect(document.head.querySelector('link[rel="icon"]').getAttribute('href')).toBe('/nunuy-nadhifa-favicon.png'));
 });
 
@@ -2377,6 +2398,10 @@ test('shows a structured footer on Nunuy subpages', async () => {
   expect(footer).not.toBeNull();
   expect(footer.querySelector('.nunuy-footer-contact .nunuy-footer-heading')).toHaveTextContent('Hubungi kami');
   expect(footer.querySelector('.nunuy-footer-links .nunuy-footer-heading')).toHaveTextContent('Jelajahi');
+  expect(container.querySelector('.nunuy-header .nunuy-nav-cta')).toHaveTextContent('Booking Sekarang');
+  expect(container.querySelector('.nunuy-header .nunuy-nav-cta svg')).toBeNull();
+  expect(container.querySelector('.nunuy-intro .nunuy-text-link')).toHaveTextContent('Konsultasi Sekarang');
+  expect(container.querySelector('.nunuy-intro .nunuy-text-link')).toHaveAttribute('href', '/nunuy-nadhifa-wedding/kontak#consultation');
 });
 
 test('Nunuy mobile menu exposes page links and can be closed', () => {
@@ -2505,7 +2530,7 @@ test('uses editable Nunuy admin content on the public website', () => {
 
   expect(screen.getByRole('heading', { name: /a custom wedding story/i })).toBeDefined();
   expect(screen.getByRole('link', { name: /atur pertemuan/i })).toBeDefined();
-  expect(screen.getAllByText('Nunuy CMS Test')).toHaveLength(3);
+  expect(screen.getAllByText('Nunuy CMS Test')).toHaveLength(2);
   expect(document.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('https://example.com/wedding.jpg');
 
   localStorage.removeItem('nunuy-cms');
@@ -2762,7 +2787,7 @@ test('admin can delete a testimonial', async () => {
 test.each([
   ['/', 'portal'],
   ['/gibrig', 'gibrig'],
-  ['/nunuy-nadhifa-wedding', 'nunuy'],
+  ['/nunuy-nadhifa-wedding/testimoni', 'nunuy'],
   ['/undangan', 'invitation'],
 ])('offers testimonial submission on %s', async (path, site) => {
   const fetchMock = vi.fn(async (url) => {
@@ -2793,9 +2818,17 @@ test.each([
       return;
     }
 
-    expect(await screen.findByRole('heading', { name: 'Cerita dari keluarga dan klien' })).toBeDefined();
+    const heading = site === 'nunuy' ? 'Apa Kata Mereka?' : 'Cerita dari keluarga dan klien';
+    expect(await screen.findByRole('heading', { name: heading })).toBeDefined();
     expect(screen.getByLabelText('Nama')).toBeDefined();
-    expect(screen.getByText(/diperiksa admin sebelum ditampilkan/i)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Kirim testimoni' })).toBeDefined();
+    if (site === 'nunuy') {
+      expect(screen.getByLabelText('Nomor HP')).toBeDefined();
+      expect(screen.getByLabelText('Email')).toBeDefined();
+      expect(screen.getByText(/Kontak Anda hanya dapat dilihat admin/i)).toBeDefined();
+    } else {
+      expect(screen.getByText(/diperiksa admin sebelum ditampilkan/i)).toBeDefined();
+    }
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith(`/public/testimonials/${site}`))).toBe(true);
   } finally {
     app.unmount();

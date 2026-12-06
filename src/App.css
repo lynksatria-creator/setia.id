@@ -11331,6 +11331,18 @@ input {
   gap: 24px;
 }
 
+.portal-home .portal-footer-contact {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+
+.portal-home .portal-footer-phone {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
 .portal-home-footer .portal-brand {
   justify-self: start;
   gap: 12px;

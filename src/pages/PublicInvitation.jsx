@@ -462,7 +462,7 @@ export default function PublicInvitation({
   const isWeddingEvent = ['pernikahan', 'wedding', 'akad nikah', 'resepsi', 'akad & resepsi', 'walimatul ursy'].includes(eventTypeKey);
   const isCoupleEvent = Boolean(content.couple_names)
     || isWeddingEvent
-    || ['engagement', 'lamaran', 'tunangan', 'anniversary'].includes(eventTypeKey);
+    || ['engagement', 'lamaran', 'tunangan'].includes(eventTypeKey);
   const honoreeName = content.honoree_name || invitation.title;
   const eventLabel = content.event_type || 'Acara istimewa';
   const defaultEvents = content.event_type === 'Akad & Resepsi'

@@ -314,7 +314,7 @@ const defaultGibrigData = {
 
 const defaultNunuyData = {
   siteName: 'Nunuy Nadhifa Wedding',
-  logo: 'WEDDING',
+  logo: 'Wedding',
   logoImage: '/nunuy-nadhifa-logo.webp',
   uiLabels: {
     brandHomeLabel: 'Nunuy Nadhifa Wedding, beranda',
@@ -361,16 +361,16 @@ const defaultNunuyData = {
   about: {
     label: 'Tentang Kami',
     title: 'Nunuy Nadhifa Wedding',
-    tagline: 'Cantik alami, penuh percaya diri.',
-    description: 'Kami menghadirkan layanan makeup pengantin dengan perhatian pada karakter, kenyamanan, dan detail agar Anda merasa istimewa di hari bahagia.',
+    tagline: '',
+    description: 'Kami adalah tim makeup artist profesional yang berkomitmen untuk menghadirkan riasan terbaik di hari spesial Anda. Dengan pengalaman bertahun-tahun, kami memahami setiap detail kecantikan untuk hasil yang sempurna.',
     image: '/nunuy/about-bride.png',
     imageAlt: 'Inspirasi suasana rias pengantin Nunuy Nadhifa Wedding',
-    linkText: 'Ceritakan rencana Anda',
+    linkText: 'Selengkapnya',
     highlights: [
-      'Makeup elegan yang disesuaikan dengan karakter',
-      'Konsultasi look dan referensi sebelum hari acara',
-      'Produk pilihan untuk hasil riasan yang nyaman',
-      'Pendampingan personal sesuai kebutuhan',
+      'Makeup Elegan & Natural',
+      'Tahan Lama Seharian',
+      'Tim Berpengalaman',
+      'Hasil Foto Lebih Stunning',
     ],
     visionTitle: 'Perayaan yang terasa seperti cerita Anda sendiri.',
     visionDescription: 'Mendampingi pasangan mewujudkan hari pernikahan yang personal, indah, dan penuh makna.',
@@ -400,7 +400,7 @@ const defaultNunuyData = {
     ],
   },
   packageSection: {
-    label: 'PAKET MAKEUP',
+    label: 'Paket Makeup',
     title: 'Pilihan Paket Makeup',
     emphasis: 'untuk Kebutuhan Anda',
     description: 'Sesuaikan paket makeup dengan acara, kebutuhan, dan karakter terbaik Anda.',
@@ -416,7 +416,7 @@ const defaultNunuyData = {
     label: 'Portfolio',
     title: 'Hasil Karya Kami',
     emphasis: '',
-    description: 'Pilihan riasan pengantin dengan sentuhan lembut dan elegan untuk hari istimewa Anda.',
+    description: 'Berbagai riasan untuk berbagai momen spesial.',
     disclaimer: 'Wujudkan momen pernikahan yang istimewa dengan riasan elegan dan layanan personal dari Nunuy Nadhifa Wedding. Konsultasikan rencana Anda sekarang.',
     categories: ['Bridal Makeup', 'Natural Look', 'Traditional Look'],
     items: [
@@ -439,10 +439,10 @@ const defaultNunuyData = {
     projects: [{ active: false, name: '', theme: '', location: '', description: '', image: '' }],
   },
   testimonials: {
-    label: 'KATA MEREKA',
-    title: 'Cerita dari klien',
+    label: 'Testimoni',
+    title: 'Apa Kata Mereka?',
     emphasis: '',
-    description: 'Testimoni pelanggan asli akan ditampilkan di sini setelah tersedia dan mendapat persetujuan untuk dipublikasikan.',
+    description: 'Kepuasan klien adalah prioritas kami. Testimoni pelanggan asli akan ditampilkan di sini setelah tersedia dan mendapat persetujuan untuk dipublikasikan.',
     items: [{ active: false, name: '', text: '', image: '', video: '' }],
   },
   seo: SEO_DEFAULTS.nunuy,
@@ -2049,6 +2049,7 @@ const PortalHome = () => {
     ['YouTube', portalData.socialLinks.youtube, '▶'],
   ].filter(([, href]) => isValidPortalPartnerHref(href) && /^https?:\/\//i.test(href));
   const whatsappHref = createWhatsAppUrl(portalData.whatsapp.number, portalData.whatsapp.message, portalData.siteName, 'Beranda > Kontak');
+  const phoneHref = `tel:${String(portalData.contact.phone || '').replace(/[^\d+]/g, '')}`;
 
   const renderAd = (key, className) => {
     const slot = portalData.ads[key];
@@ -2153,7 +2154,10 @@ const PortalHome = () => {
             <span className="logo-mark">{portalData.logoImage ? <img src={portalData.logoImage} alt="" /> : portalData.logo}</span>
             <span>{portalData.siteName}<small>CREATIVE COLLECTIVE</small></span>
           </a>
-          <p className="portal-footer-slogan">{portalData.footer}<span aria-hidden="true">♥</span></p>
+          <div className="portal-footer-contact">
+            <p className="portal-footer-slogan">{portalData.footer}<span aria-hidden="true">♥</span></p>
+            {portalData.contact.phone ? <a className="portal-footer-phone" href={phoneHref}>{portalData.contact.phone}</a> : null}
+          </div>
           <div className="portal-social-links" aria-label="Kontak dan media sosial">
             <a href={whatsappHref} target="_blank" rel="noopener noreferrer" aria-label="Hubungi melalui WhatsApp">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

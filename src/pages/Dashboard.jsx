@@ -3009,7 +3009,7 @@ export default function Dashboard({ onSignIn, requestedGuestbookSlug = '' }) {
               </div>
               {['user', 'dashboard_admin'].includes(user.role) ? (
                 <label className="scan-invitation-select">
-                  Pilih undangan yang dikelola
+                  Pilih undangan yang akan dipindai
                   <select
                     value={guestbookInvitation?.id || ''}
                     onChange={(event) => {

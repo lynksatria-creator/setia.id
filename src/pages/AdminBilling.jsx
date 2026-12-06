@@ -53,17 +53,25 @@ export default function AdminBilling({ onLogout }) {
         adminApi.resellerCommissions(authToken),
         adminApi.auditLogs(authToken),
       ]);
-      setConfig(nextConfig);
-      setInvitations(nextInvitations);
-      setPayments(nextPayments);
-      setDemoAccounts(nextDemoAccounts);
-      setAffiliateAccounts(nextAffiliateAccounts);
+      const configData = nextConfig && typeof nextConfig === 'object' && !Array.isArray(nextConfig)
+        ? nextConfig
+        : {};
+      setConfig({
+        ...configData,
+        plans: Array.isArray(configData.plans) ? configData.plans : [],
+        payment_methods: Array.isArray(configData.payment_methods) ? configData.payment_methods : [],
+        affiliate_combinations: Array.isArray(configData.affiliate_combinations) ? configData.affiliate_combinations : [],
+      });
+      setInvitations(Array.isArray(nextInvitations) ? nextInvitations : []);
+      setPayments(Array.isArray(nextPayments) ? nextPayments : []);
+      setDemoAccounts(Array.isArray(nextDemoAccounts) ? nextDemoAccounts : []);
+      setAffiliateAccounts(Array.isArray(nextAffiliateAccounts) ? nextAffiliateAccounts : []);
       setResellerOrders(Array.isArray(nextResellerOrders) ? nextResellerOrders : []);
       setResellerCommissions(Array.isArray(nextResellerCommissions) ? nextResellerCommissions : []);
       setAuditLogs(Array.isArray(nextAuditLogs) ? nextAuditLogs : []);
       setDemoForm((current) => ({
         ...current,
-        combination_id: current.combination_id || nextConfig.affiliate_combinations?.[0]?.id || '',
+        combination_id: current.combination_id || configData.affiliate_combinations?.[0]?.id || '',
       }));
     } catch (requestError) {
       setError(requestError.message);
