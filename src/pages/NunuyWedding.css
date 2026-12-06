@@ -8965,3 +8965,116 @@
     font-size: 14px;
   }
 }
+
+.nunuy-site.is-home .nunuy-intro-grid > div > p:not(.nunuy-lead) {
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.nunuy-site.is-home .nunuy-about-highlights li {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.nunuy-site.is-home .nunuy-intro-grid .nunuy-text-link {
+  font-size: 13px;
+}
+
+.nunuy-site.is-home .nunuy-gallery .nunuy-section-heading > p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .nunuy-site.is-home .nunuy-intro {
+    padding-top: 24px;
+    padding-bottom: 28px;
+  }
+
+  .nunuy-site.is-home .nunuy-about-image {
+    height: 200px;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid > div > p {
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid .nunuy-text-link {
+    min-height: 40px;
+    margin-top: 12px;
+    font-size: 13px;
+  }
+
+  .nunuy-site.is-home .nunuy-about-highlights li {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery {
+    padding-top: 18px;
+    padding-bottom: 20px;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-section-heading {
+    margin-bottom: 10px;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-section-heading > p {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 700px) {
+  .nunuy-site.is-home .nunuy-intro-grid > div > p:not(.nunuy-lead) {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .nunuy-site.is-home .nunuy-about-highlights li,
+  .nunuy-site.is-home .nunuy-intro-grid .nunuy-text-link {
+    font-size: 14px;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-section-heading > p {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 700px) {
+  .nunuy-site.is-home .nunuy-hero {
+    min-height: max(920px, 106svh);
+  }
+
+  .nunuy-site.is-home .nunuy-hero-image {
+    inset: auto 5% calc(210px + env(safe-area-inset-bottom));
+    height: clamp(190px, 56vw, 260px);
+  }
+
+  .nunuy-site.is-home .nunuy-hero-image img {
+    object-position: center 22%;
+  }
+
+  .nunuy-site.is-home .nunuy-hero-overlay {
+    inset: 0 0 48% 0;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 700px) {
+  .nunuy-site.is-home .nunuy-hero {
+    min-height: max(960px, 112svh);
+    align-items: start;
+  }
+
+  .nunuy-site.is-home .nunuy-hero-content {
+    margin-top: 100px;
+  }
+
+  .nunuy-site.is-home .nunuy-hero-image {
+    inset: auto auto calc(210px + env(safe-area-inset-bottom));
+    left: 50%;
+    width: min(90%, 420px);
+    height: clamp(240px, 42vw, 280px);
+    transform: translateX(-50%);
+  }
+}
