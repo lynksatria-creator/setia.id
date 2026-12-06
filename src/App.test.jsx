@@ -1953,13 +1953,13 @@ test('super admin can review affiliate history, manage ads, and deactivate witho
 
 test.each([
   ['/gibrig', /artist performance & entertainment studio/i],
-  ['/nunuy-nadhifa-wedding', /make your wedding unforgettable/i],
+  ['/nunuy-nadhifa-wedding', /pilihan awal untuk hari istimewa anda/i],
   ['/undangan', /ciptakan momen istimewa berkelas & elegan/i],
-])('keeps the public website at %s free of admin buttons', (path, heading) => {
+])('keeps the public website at %s free of admin buttons', async (path, heading) => {
   window.history.pushState({}, '', path);
   renderApp();
 
-  expect(screen.getByRole('heading', { name: heading })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: heading })).toBeDefined();
   expect(screen.queryByRole('button', { name: /^admin$/i })).toBeNull();
 });
 
@@ -2028,16 +2028,20 @@ test('Nunuy admin separates its website editors into individual menu sections', 
   window.history.pushState({}, '', '/nunuy-admin');
   renderApp();
 
+  expect(screen.getByRole('heading', { name: 'Kelola tampilan dan konten website' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Foto & Logo' })).toBeDefined();
+  expect(screen.getAllByRole('button', { name: 'Paket Makeup' })).toHaveLength(2);
+
   const menuDetails = screen.getByText('Bagian website').closest('details');
   const adminMenu = menuDetails.querySelector('summary');
   fireEvent.click(adminMenu);
   expect(menuDetails.open).toBe(true);
   expect(screen.getByText('Konten Website')).toBeDefined();
   expect(screen.getByText('Tampilan & Media')).toBeDefined();
-  fireEvent.click(screen.getByRole('button', { name: 'Layanan' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Layanan Makeup' }));
 
-  expect(screen.getByRole('heading', { name: 'Kelola Layanan' })).toBeDefined();
-  expect(screen.getByDisplayValue('LAYANAN KAMI')).toBeDefined();
+  expect(screen.getByRole('heading', { name: 'Kelola Layanan Makeup' })).toBeDefined();
+  expect(screen.getByDisplayValue('LAYANAN MAKEUP')).toBeDefined();
   expect(screen.queryByDisplayValue('A LITTLE ABOUT US')).toBeNull();
   expect(screen.queryByText('Kelola website Wedding dengan lebih terarah')).toBeNull();
 
@@ -2198,9 +2202,15 @@ test.each([
   window.history.pushState({}, '', adminPath);
   const admin = render(<App />);
 
-  fireEvent.change(screen.getByLabelText('Nomor HP publik'), { target: { value: phone } });
-  fireEvent.change(screen.getByLabelText('Nomor WhatsApp'), { target: { value: whatsapp } });
-  fireEvent.change(screen.getByLabelText('Pesan pembuka WhatsApp'), { target: { value: `Halo dari ${site}` } });
+  if (site === 'nunuy') {
+    fireEvent.click(screen.getByRole('button', { name: 'Kontak & Sosial' }));
+  }
+  const contactFieldLabels = site === 'nunuy'
+    ? ['Phone', 'Number', 'Message']
+    : ['Nomor HP publik', 'Nomor WhatsApp', 'Pesan pembuka WhatsApp'];
+  fireEvent.change(screen.getByLabelText(contactFieldLabels[0]), { target: { value: phone } });
+  fireEvent.change(screen.getByLabelText(contactFieldLabels[1]), { target: { value: whatsapp } });
+  fireEvent.change(screen.getByLabelText(contactFieldLabels[2]), { target: { value: `Halo dari ${site}` } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
   expect(await screen.findByText(/nomor telepon dan WhatsApp tersinkron/i)).toBeDefined();
   expect(publishedContacts.get(siteKey)).toMatchObject({
@@ -2244,22 +2254,36 @@ test.each([
 
 test.each([
   ['/gibrig', /artist performance & entertainment studio/i, '/gibrig'],
-  ['/nunuy-nadhifa-wedding', /make your wedding unforgettable/i, '/nunuy-nadhifa-wedding'],
+  ['/nunuy-nadhifa-wedding', /pilihan awal untuk hari istimewa anda/i, '/nunuy-nadhifa-wedding'],
   ['/undangan', /ciptakan momen istimewa berkelas & elegan/i, '/undangan'],
-])('provides a Beranda link on %s', (path, heading, href) => {
+])('provides a Beranda link on %s', async (path, heading, href) => {
   window.history.pushState({}, '', path);
   renderApp();
 
-  expect(screen.getByRole('heading', { name: heading })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: heading })).toBeDefined();
   expect(screen.getAllByRole('link', { name: 'Beranda' }).every((link) => link.getAttribute('href') === href)).toBe(true);
   expect(screen.getAllByRole('link', { name: 'Aurora Media' }).every((link) => link.getAttribute('href') === 'https://auroramedia.online/')).toBe(true);
 });
 
-test('renders the Nunuy wedding experience with real-data disclaimers and consultation', async () => {
+test('renders the Nunuy makeup experience with real-data disclaimers and booking links', async () => {
   window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
   const { container } = renderApp();
 
-  expect(await screen.findByRole('heading', { name: /make your wedding unforgettable/i })).toBeDefined();
+  expect(await screen.findByRole('heading', { name: /pilihan awal untuk hari istimewa anda/i })).toBeDefined();
+  expect(container.querySelector('.nunuy-gallery .nunuy-section-label')).toHaveTextContent('Portfolio');
+  expect(screen.getByRole('heading', { name: /hasil karya kami/i })).toBeDefined();
+  expect(container.querySelectorAll('.nunuy-gallery-item')).toHaveLength(5);
+  expect([...container.querySelectorAll('.nunuy-gallery-item img')].map((image) => image.getAttribute('src'))).toEqual([
+    '/nunuy/portfolio-bridal-1.png',
+    '/nunuy/portfolio-bridal-2.png',
+    '/nunuy/portfolio-makeup-3.png',
+    '/nunuy/portfolio-bridal-4.png',
+    '/nunuy/portfolio-makeup-5.png',
+  ]);
+  expect(container.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('/nunuy/hero-bride.png');
+  expect(container.querySelector('.nunuy-about-image img').getAttribute('src')).toBe('/nunuy/about-bride.png');
+  expect(container.querySelector('.nunuy-home-testimonial-grid')).toBeNull();
+  expect(container.querySelector('.nunuy-testimonials-empty')).not.toBeNull();
   expect(screen.getAllByText('Hubungi kami')).toHaveLength(3);
   expect(screen.getByRole('heading', { name: 'Silver' })).toBeDefined();
   expect(screen.getByRole('heading', { name: 'Gold' })).toBeDefined();
@@ -2271,23 +2295,50 @@ test('renders the Nunuy wedding experience with real-data disclaimers and consul
     expect(packageUrl.hostname).toBe('wa.me');
     expect(packageUrl.pathname).toBe('/6281277881122');
     const packageMessage = packageUrl.searchParams.get('text');
-    expect(packageMessage).toContain(`paket ${packageName}`);
+    expect(packageMessage).toContain(`paket makeup ${packageName}`);
     expect(packageMessage).toContain('menanyakan harga');
     expect(packageMessage).toContain('Website: Nunuy Nadhifa Wedding');
-    expect(packageMessage).toContain(`Menu: Paket Wedding > ${packageName}`);
+    expect(packageMessage).toContain(`Menu: Paket Makeup > ${packageName}`);
     expect(packageLinks[index].getAttribute('target')).toBe('_blank');
   });
   expect(screen.getByText(/testimoni pelanggan asli akan ditampilkan/i)).toBeDefined();
   expect(screen.getByLabelText(/nama calon pengantin/i)).toBeDefined();
   expect(screen.getByLabelText(/email/i)).toBeDefined();
-  expect(screen.getByRole('navigation', { name: 'Navigasi utama' }).querySelectorAll('a')).toHaveLength(10);
-  expect(screen.getByRole('link', { name: 'Konsultasi Sekarang' }).getAttribute('href')).toBe('/nunuy-nadhifa-wedding/kontak#consultation');
-  expect(screen.getByRole('link', { name: 'Lihat Portofolio' }).getAttribute('href')).toBe('/nunuy-nadhifa-wedding/galeri');
+  expect(screen.getByRole('navigation', { name: 'Navigasi utama' }).querySelectorAll('a')).toHaveLength(7);
+  expect(container.querySelector('.nunuy-hero-actions .nunuy-button-light').getAttribute('href')).toBe('/nunuy-nadhifa-wedding/kontak#consultation');
+  expect(container.querySelector('.nunuy-hero-actions .nunuy-button-glass').getAttribute('href')).toBe('/nunuy-nadhifa-wedding/galeri');
   expect(container.querySelector('.nunuy-floating-whatsapp').getAttribute('href')).toContain('wa.me/6281277881122');
   expect(container.querySelector('.nunuy-floating-whatsapp svg')).toBeDefined();
   expect(container.querySelector('.nunuy-floating-whatsapp').textContent).toBe('');
   expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).toHaveTextContent('6281277881122');
   expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).not.toHaveClass('whatsapp-contact-link');
+});
+
+test('refreshes only legacy Nunuy default photos from saved CMS data', () => {
+  localStorage.setItem('nunuy-cms', JSON.stringify({
+    hero: { image: '/nunuy-makeup-hero.jpg' },
+    about: { image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&q=85' },
+    gallery: {
+      items: [
+        {
+          title: 'Soft Glam Pengantin',
+          category: 'Bridal Makeup',
+          image: 'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85',
+          active: true,
+        },
+        { title: 'Foto pilihan admin', category: 'Bridal Makeup', image: '/uploads/custom-bridal.jpg', active: true },
+      ],
+    },
+  }));
+  window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
+  const { container } = renderApp();
+
+  expect(container.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('/nunuy/hero-bride.png');
+  expect(container.querySelector('.nunuy-about-image img').getAttribute('src')).toBe('/nunuy/about-bride.png');
+  expect([...container.querySelectorAll('.nunuy-gallery-item img')].map((image) => image.getAttribute('src'))).toEqual([
+    '/nunuy/portfolio-bridal-1.png',
+    '/uploads/custom-bridal.jpg',
+  ]);
 });
 
 test('Nunuy uses the provided brand logo and its own favicon', async () => {
@@ -2316,9 +2367,9 @@ test('Nunuy mobile menu exposes page links and can be closed', () => {
 
 test.each([
   ['Tentang Kami', '/tentang-kami', '.nunuy-intro'],
-  ['Layanan', '/layanan', '.nunuy-services'],
-  ['Paket Wedding', '/paket-wedding', '.nunuy-packages'],
-  ['Galeri', '/galeri', '.nunuy-gallery'],
+  ['Layanan Makeup', '/layanan', '.nunuy-services'],
+  ['Paket Makeup', '/paket-wedding', '.nunuy-packages'],
+  ['Portfolio', '/galeri', '.nunuy-gallery'],
   ['Inspirasi', '/inspirasi', '.nunuy-journal'],
   ['Testimoni', '/testimoni', '.nunuy-testimonials'],
   ['FAQ', '/faq', '.nunuy-faq'],
@@ -2340,8 +2391,8 @@ test.each([
 });
 
 test.each([
-  ['wedding-organizer', 'Wedding Organizer'],
-  ['entertainment-dan-musik', 'Entertainment dan Musik'],
+  ['makeup-pengantin', 'Makeup Pengantin'],
+  ['makeup-acara-wisuda', 'Makeup Acara & Wisuda'],
 ])('Nunuy service page %s opens a contextual WhatsApp consultation', async (slug, serviceTitle) => {
   window.history.pushState({}, '', `/nunuy-nadhifa-wedding/layanan/${slug}`);
   renderApp();
@@ -2354,10 +2405,10 @@ test.each([
     expect(url.pathname).toBe('/6281277881122');
     const serviceMessage = url.searchParams.get('text');
     expect(serviceMessage).toContain(`layanan ${serviceTitle}`);
-    expect(serviceMessage).toContain(`menu: Layanan > ${serviceTitle}`);
+    expect(serviceMessage).toContain(`menu: Layanan Makeup > ${serviceTitle}`);
     expect(serviceMessage).toContain('pilihan paket');
     expect(serviceMessage).toContain('Website: Nunuy Nadhifa Wedding');
-    expect(serviceMessage).toContain(`Menu: Layanan > ${serviceTitle}`);
+    expect(serviceMessage).toContain(`Menu: Layanan Makeup > ${serviceTitle}`);
     expect(link.getAttribute('target')).toBe('_blank');
   });
   await waitFor(() => expect(document.title).toBe(`${serviceTitle} | Nunuy Nadhifa Wedding`));
@@ -2401,6 +2452,21 @@ test('Nunuy admin manages consultation follow-up status', async () => {
   vi.unstubAllGlobals();
 });
 
+test('falls back to the local Nunuy hero image when a saved hero URL fails', () => {
+  localStorage.setItem('nunuy-cms', JSON.stringify({
+    hero: { image: 'https://example.com/unavailable-hero.jpg' },
+  }));
+  window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
+  const { container } = renderApp();
+
+  const heroImage = container.querySelector('.nunuy-hero-image img');
+  expect(heroImage.getAttribute('src')).toBe('https://example.com/unavailable-hero.jpg');
+  fireEvent.error(heroImage);
+  expect(heroImage.getAttribute('src')).toBe('/nunuy/hero-bride.png');
+
+  localStorage.removeItem('nunuy-cms');
+});
+
 test('uses editable Nunuy admin content on the public website', () => {
   localStorage.removeItem('nunuy-cms');
   localStorage.setItem('nunuy-cms', JSON.stringify({
@@ -2414,7 +2480,7 @@ test('uses editable Nunuy admin content on the public website', () => {
   expect(screen.getByRole('heading', { name: /a custom wedding story/i })).toBeDefined();
   expect(screen.getByRole('link', { name: /atur pertemuan/i })).toBeDefined();
   expect(screen.getAllByText('Nunuy CMS Test')).toHaveLength(3);
-  expect(document.querySelector('.nunuy-hero-image').getAttribute('style')).toContain('example.com/wedding.jpg');
+  expect(document.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('https://example.com/wedding.jpg');
 
   localStorage.removeItem('nunuy-cms');
 });
@@ -2423,10 +2489,10 @@ test('filters and opens the Nunuy inspiration gallery', () => {
   window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
   const { container } = renderApp();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Engagement' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Traditional Look' }));
   expect(container.querySelectorAll('.nunuy-gallery-item')).toHaveLength(1);
-  fireEvent.click(screen.getByRole('button', { name: /perbesar engagement moments/i }));
-  expect(screen.getByRole('dialog', { name: 'Engagement Moments' })).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: /perbesar sentuhan tradisional/i }));
+  expect(screen.getByRole('dialog', { name: 'Sentuhan Tradisional' })).toBeDefined();
   fireEvent.click(screen.getByRole('button', { name: 'Tutup gambar' }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });

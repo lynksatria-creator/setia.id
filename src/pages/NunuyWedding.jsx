@@ -8,7 +8,8 @@ import './NunuyWedding.css';
 
 const whatsappLink = (number, message, menu) => createWhatsAppUrl(number, message, 'Nunuy Nadhifa Wedding', menu);
 
-const defaultWhatsAppMessage = 'Halo Nunuy Nadhifa Wedding, saya ingin berkonsultasi mengenai paket dan layanan pernikahan. Mohon informasi lebih lanjut.';
+const defaultWhatsAppMessage = 'Halo Nunuy Nadhifa Wedding, saya ingin berkonsultasi mengenai paket dan layanan makeup. Mohon informasi lebih lanjut.';
+const defaultNunuyHeroImage = '/nunuy/hero-bride.png';
 const nunuyBasePath = '/nunuy-nadhifa-wedding';
 const nunuyMenuPaths = {
   '#home': nunuyBasePath,
@@ -27,9 +28,9 @@ const nunuyMenuPages = Object.fromEntries(
 const nunuyMenuLabels = {
   home: 'Beranda',
   about: 'Tentang Kami',
-  services: 'Layanan',
-  packages: 'Paket Wedding',
-  gallery: 'Galeri',
+  services: 'Layanan Makeup',
+  packages: 'Paket Makeup',
+  gallery: 'Portfolio',
   journal: 'Inspirasi',
   testimonials: 'Testimoni',
   faq: 'FAQ',
@@ -44,6 +45,7 @@ const createSlug = (value) => String(value || '')
 
 const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNumber = '', path = nunuyBasePath }) => {
   const [activeCategory, setActiveCategory] = useState(data.gallery?.allCategoriesLabel || 'Semua');
+  const [heroImageSrc, setHeroImageSrc] = useState(data.hero?.image || defaultNunuyHeroImage);
   const [lightboxImage, setLightboxImage] = useState(null);
   const [lightboxZoomed, setLightboxZoomed] = useState(false);
   const [formMessage, setFormMessage] = useState('');
@@ -72,7 +74,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
   const selectedArticle = articles.find((item) => createSlug(item.slug || item.title) === articleSlug);
   const selectedMenuPage = nunuyMenuPages[path] || 'home';
   const activeMenuName = selectedService
-    ? `Layanan > ${selectedService.title}`
+    ? `Layanan Makeup > ${selectedService.title}`
     : selectedArticle
       ? `Inspirasi > ${selectedArticle.title}`
       : nunuyMenuLabels[selectedMenuPage] || 'Beranda';
@@ -80,7 +82,14 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
   const menuHref = (section) => nunuyMenuPaths[section] || (section.startsWith('#') ? `${nunuyBasePath}${section}` : section);
   const detailTitle = selectedService?.title || selectedArticle?.title;
   const detailDescription = selectedService?.description || selectedArticle?.summary || data.seo?.description || data.about?.description;
+  const heroTitleWords = (data.hero?.title || '').trim().split(/\s+/);
   const menuTitle = (data.navigation || []).find((item) => item.href === `#${selectedMenuPage}`)?.label;
+  const navigationItems = path === nunuyBasePath
+    ? data.navigation || []
+    : Object.entries(nunuyMenuPaths).map(([section, href]) => (
+      (data.navigation || []).find((item) => item.href === section)
+      || { href: section, label: nunuyMenuLabels[section.slice(1)] }
+    ));
   const seoTitle = detailTitle
     ? `${detailTitle} | ${data.siteName}`
     : selectedMenuPage !== 'home' && menuTitle
@@ -90,14 +99,14 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
   const contactLink = whatsappLink(whatsappNumber, contactMessage, `${activeMenuName} > Hubungi Kami`);
   const getPackageWhatsAppLink = (packageName) => whatsappLink(
     whatsappNumber,
-    `${contactMessage}\n\nSaya ingin menanyakan harga paket ${packageName}. Mohon informasikan harga dan rincian fasilitas paket tersebut.`,
-    `Paket Wedding > ${packageName}`,
+    `${contactMessage}\n\nSaya ingin menanyakan harga paket makeup ${packageName}. Mohon informasikan harga dan rincian fasilitas paket tersebut.`,
+    `Paket Makeup > ${packageName}`,
   );
   const serviceConsultationLink = selectedService
     ? whatsappLink(
       whatsappNumber,
-      `${contactMessage}\n\nSaya ingin berkonsultasi mengenai layanan ${selectedService.title} (menu: Layanan > ${selectedService.title}). Mohon informasikan pilihan paket, rekomendasi paket yang sesuai, dan harganya.`,
-      `Layanan > ${selectedService.title}`,
+      `${contactMessage}\n\nSaya ingin berkonsultasi mengenai layanan ${selectedService.title} (menu: Layanan Makeup > ${selectedService.title}). Mohon informasikan pilihan paket, rekomendasi paket yang sesuai, dan harganya.`,
+      `Layanan Makeup > ${selectedService.title}`,
     )
     : '';
   const colors = data.brandColors || {};
@@ -109,6 +118,10 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
     '--nunuy-paper': colors.paper || '#FFFCFF',
     '--nunuy-ink': colors.ink || '#392843',
   };
+
+  useEffect(() => {
+    setHeroImageSrc(data.hero?.image || defaultNunuyHeroImage);
+  }, [data.hero?.image]);
 
   useEffect(() => {
     const canonicalHref = new URL(path, window.location.origin).href;
@@ -224,7 +237,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
   const selectedDetail = selectedService || selectedArticle;
 
   return (
-    <div className="nunuy-site" style={siteStyle}>
+    <div className={`nunuy-site${path === nunuyBasePath ? ' is-home' : ''}`} style={siteStyle}>
       <SeoHead
         siteId="nunuy"
         siteBasePath={nunuyBasePath}
@@ -248,9 +261,12 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
           <span /><span />
         </button>
         <nav className={`nunuy-nav${menuOpen ? ' is-open' : ''}`} aria-label={data.uiLabels?.primaryNavigationLabel}>
-          {(data.navigation || []).map((item, index) => {
+          {navigationItems.map((item, index) => {
             const href = menuHref(item.href);
-            return <a href={href} key={`${item.href}-${index}`} aria-current={href === path ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{item.label}</a>;
+            const label = href === path && path !== nunuyBasePath
+              ? nunuyMenuLabels[selectedMenuPage] || item.label
+              : item.label;
+            return <a href={href} key={`${item.href}-${index}`} aria-current={href === path ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>;
           })}
           <a href={getSiteUrl('aurora')} onClick={() => setMenuOpen(false)}>Aurora Media</a>
         </nav>
@@ -270,7 +286,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
             <nav className="nunuy-breadcrumb" aria-label="Breadcrumb"><a href={nunuyBasePath}>Beranda</a><span>/</span><a href={menuHref(selectedArticle ? '#journal' : '#services')}>{selectedArticle ? 'Inspirasi' : 'Layanan'}</a><span>/</span><span>{detailTitle}</span></nav>
             <div className="nunuy-detail-layout">
               <div className="nunuy-detail-copy">
-                <p className="nunuy-section-label">{selectedArticle ? 'WEDDING JOURNAL' : 'LAYANAN WEDDING' } <span /></p>
+                <p className="nunuy-section-label">{selectedArticle ? 'WEDDING JOURNAL' : 'LAYANAN MAKEUP' } <span /></p>
                 <h1>{detailTitle}</h1>
                 <p className="nunuy-detail-lead">{detailDescription}</p>
                 {selectedArticle ? <div className="nunuy-detail-body">{selectedArticle.body?.split('\n').filter(Boolean).map((paragraph, index) => <p key={`${index}-${paragraph}`}>{paragraph}</p>)}</div> : (
@@ -295,7 +311,13 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
         ) : (
         <>
         {showMenuPage('home') ? <section className="nunuy-hero" id="home">
-          <div className="nunuy-hero-image" role="img" aria-label={`${data.siteName} — ${data.hero?.title}`} style={{ backgroundImage: `url("${data.hero?.image}")` }} />
+          <div className="nunuy-hero-image" role="img" aria-label={`${data.siteName} — ${data.hero?.title}`}>
+            {heroImageSrc ? <img
+              src={heroImageSrc}
+              alt=""
+              onError={() => setHeroImageSrc((current) => (current === defaultNunuyHeroImage ? '' : defaultNunuyHeroImage))}
+            /> : null}
+          </div>
           <div className="nunuy-hero-overlay" />
           <span className="nunuy-sparkle nunuy-sparkle-one" aria-hidden="true">✦</span>
           <span className="nunuy-sparkle nunuy-sparkle-two" aria-hidden="true">✧</span>
@@ -305,7 +327,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
           <div className="nunuy-hero-content">
             <p className="nunuy-kicker"><span /> {data.hero?.eyebrow} <span /></p>
             <p className="nunuy-hero-brand">{data.siteName}</p>
-            <h1>{(data.hero?.title || '').split(' ').slice(0, -1).join(' ')} <em>{(data.hero?.title || '').split(' ').slice(-1)[0]}</em></h1>
+            <h1>{heroTitleWords.slice(0, -3).join(' ')} <em>{heroTitleWords.slice(-3).join(' ')}</em></h1>
             <p className="nunuy-hero-description">{data.hero?.subtitle}</p>
             <div className="nunuy-hero-actions">
               <a className="nunuy-button nunuy-button-light" href={`${nunuyBasePath}/kontak#consultation`}>{data.hero?.cta} <span aria-hidden="true">↗</span></a>
@@ -331,6 +353,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
               <a className="nunuy-text-link" href={`${nunuyBasePath}/kontak#consultation`}>{data.about?.linkText} <span aria-hidden="true">↗</span></a>
             </div>
           </div>
+          {(data.about?.highlights || []).length ? <ul className="nunuy-about-highlights">{data.about.highlights.filter(Boolean).slice(0, 4).map((highlight, index) => <li key={`${highlight}-${index}`}><span aria-hidden="true">{['✧', '♡', '✿', '◇'][index]}</span>{highlight}</li>)}</ul> : null}
           {data.about?.image ? <figure className="nunuy-about-image"><img src={data.about.image} alt={data.about.imageAlt || 'Inspirasi suasana pernikahan Nunuy Nadhifa Wedding'} loading="lazy" /><figcaption>Inspirasi visual · foto tim dan dokumentasi aktual dapat dikelola melalui panel admin.</figcaption></figure> : null}
           <div className="nunuy-vision-mission">
             <article><span>{data.uiLabels?.visionLabel}</span><h3>{data.about?.visionTitle}</h3><p>{data.about?.visionDescription}</p></article>
@@ -418,7 +441,28 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
           {projects.length ? <div className="nunuy-project-grid">{projects.map((project, index) => <article className="nunuy-project-card" key={`${project.name}-${index}`}>{project.image ? <img src={project.image} alt={project.name} loading="lazy" /> : null}<h3>{project.name}</h3><p>{[project.theme, project.location].filter(Boolean).join(' · ')}</p><p>{project.description}</p></article>)}</div> : <div className="nunuy-portfolio-image"><img src={data.portfolio?.image} alt={data.portfolio?.imageAlt} loading="lazy" /><span>{data.portfolio?.caption}</span></div>}
         </section> : null}
 
-        {showMenuPage('testimonials') ? <PublicTestimonials
+        {showMenuPage('testimonials') ? path === nunuyBasePath ? (
+          <section className="nunuy-testimonials nunuy-section" id="testimonials">
+            <div className="nunuy-section-heading">
+              <div><div className="nunuy-section-label">{data.testimonials?.label} <span /></div><h2>{data.testimonials?.title || 'Cerita dari klien'}</h2></div>
+              <p>{data.testimonials?.description}</p>
+            </div>
+            {testimonials.length ? (
+              <div className="nunuy-home-testimonial-grid">
+                {testimonials.slice(0, 3).map((item, index) => (
+                  <article className="nunuy-home-testimonial-card" key={`${item.name}-${index}`}>
+                    <span className="nunuy-testimonial-stars" aria-label="5 dari 5 bintang">★★★★★</span>
+                    <blockquote>“{item.text}”</blockquote>
+                    <div className="nunuy-testimonial-author">
+                      {item.image ? <img src={item.image} alt="" loading="lazy" /> : <span aria-hidden="true">{item.name.trim().charAt(0).toUpperCase()}</span>}
+                      <strong>{item.name}</strong>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : <p className="nunuy-testimonials-empty">Testimoni klien akan tampil setelah tersedia dan mendapat persetujuan publikasi.</p>}
+          </section>
+        ) : <PublicTestimonials
           site="nunuy"
           initialItems={testimonials}
           eyebrow={data.testimonials?.label}
@@ -428,6 +472,11 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
           carousel
           sectionId="testimonials"
         /> : null}
+
+        {path === nunuyBasePath ? <section className="nunuy-home-cta">
+          <div><p>HARI ISTIMEWA, RIASAN SEMPURNA</p><h2>Siap tampil lebih cantik di momen spesial Anda?</h2><span>Ceritakan kebutuhan makeup dan tanggal acara Anda kepada kami.</span></div>
+          <a className="nunuy-button nunuy-button-primary" href={`${nunuyBasePath}/kontak#consultation`}>Booking Sekarang <span aria-hidden="true">↗</span></a>
+        </section> : null}
 
         {showMenuPage('journal') ? <section className="nunuy-journal nunuy-section" id="journal">
           <div className="nunuy-section-heading">

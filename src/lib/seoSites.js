@@ -20,9 +20,9 @@ export const SEO_DEFAULTS = {
     noIndex: false,
   },
   nunuy: {
-    title: 'Nunuy Nadhifa Wedding | Wedding Planner & Organizer',
-    description: 'Rencanakan pernikahan personal bersama Nunuy Nadhifa Wedding. Konsultasikan layanan, paket, dan kebutuhan acara Anda.',
-    keywords: 'Nunuy Nadhifa Wedding, wedding organizer Garut, wedding planner Garut, dekorasi pernikahan, paket wedding',
+    title: 'Nunuy Nadhifa Wedding | Makeup Artist',
+    description: 'Makeup artist untuk hari istimewa Anda. Temukan inspirasi riasan dan konsultasikan paket makeup bersama Nunuy Nadhifa Wedding.',
+    keywords: 'Nunuy Nadhifa Wedding, makeup artist, makeup pengantin, paket makeup, riasan pernikahan',
     canonicalUrl: '',
     ogImage: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&h=630&q=85',
     noIndex: false,

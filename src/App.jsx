@@ -314,12 +314,12 @@ const defaultGibrigData = {
 
 const defaultNunuyData = {
   siteName: 'Nunuy Nadhifa Wedding',
-  logo: 'NN',
+  logo: 'WEDDING',
   logoImage: '/nunuy-nadhifa-logo.webp',
   uiLabels: {
     brandHomeLabel: 'Nunuy Nadhifa Wedding, beranda',
     primaryNavigationLabel: 'Navigasi utama',
-    navigationCta: 'Konsultasi Gratis',
+    navigationCta: 'Booking Sekarang',
     scrollCue: 'SCROLL TO DISCOVER',
     scrollLabel: 'Gulir ke bagian tentang kami',
     visionLabel: 'OUR VISION',
@@ -334,40 +334,44 @@ const defaultNunuyData = {
     closeImageLabel: 'Tutup gambar',
   },
   hero: {
-    eyebrow: 'WEDDING PLANNER · GARUT',
-    title: 'Make Your Wedding Unforgettable',
-    subtitle: 'Kami hadir untuk mewujudkan pernikahan impian Anda dengan sentuhan kreativitas, keindahan, dan cinta.',
-    cta: 'Konsultasi Sekarang',
-    secondaryCta: 'Lihat Portofolio',
-    note: 'Perencanaan personal · Detail terarah · Komunikasi hangat',
-    image: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1500&q=85',
+    eyebrow: 'MAKEUP ARTIST',
+    title: 'Pilihan awal untuk hari istimewa Anda.',
+    subtitle: 'Riasan yang elegan, tahan lama, dan disesuaikan dengan karakter terbaikmu.',
+    cta: 'Booking Sekarang',
+    secondaryCta: 'Lihat Inspirasi',
+    note: 'Riasan pengantin · Sentuhan lembut · Konsultasi personal',
+    image: '/nunuy/hero-bride.png',
     stats: [
-      { value: 'Personal', label: 'Perencanaan' },
-      { value: 'Terarah', label: 'Koordinasi' },
-      { value: 'Hangat', label: 'Kolaborasi' },
+      { value: '◇', label: 'Makeup Premium' },
+      { value: '♡', label: 'Tahan Lama' },
+      { value: '♕', label: 'Tim Profesional' },
+      { value: '☆', label: 'Pelayanan Personal' },
     ],
   },
   navigation: [
     { label: 'Beranda', href: '#home' },
     { label: 'Tentang Kami', href: '#about' },
-    { label: 'Layanan', href: '#services' },
-    { label: 'Paket Wedding', href: '#packages' },
-    { label: 'Galeri', href: '#gallery' },
-    { label: 'Inspirasi', href: '#journal' },
+    { label: 'Portfolio', href: '#gallery' },
+    { label: 'Paket', href: '#packages' },
     { label: 'Testimoni', href: '#testimonials' },
     { label: 'FAQ', href: '#faq' },
-    { label: 'Kontak', href: '#contact' },
   ],
   theme: createDefaultTheme('nunuy'),
-  brandColors: { purple: '#8861A2', pink: '#B58ACB', gold: '#D6B779', peach: '#F4ECF8', paper: '#FFFCFF', ink: '#392843' },
+  brandColors: { purple: '#80668F', pink: '#B58ACB', gold: '#D6B779', peach: '#F4ECF8', paper: '#FFFCFF', ink: '#392843' },
   about: {
-    label: 'A LITTLE ABOUT US',
-    title: 'Hari istimewa Anda, cerita indah kami.',
-    tagline: 'Your Dream Wedding, Our Beautiful Creation.',
-    description: 'Nunuy Nadhifa Wedding hadir untuk membantu pasangan merencanakan perayaan yang terasa personal. Kami percaya keindahan tercipta dari ide yang dipahami, detail yang diperhatikan, dan komunikasi yang hangat.',
-    image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&q=85',
-    imageAlt: 'Inspirasi dekorasi pernikahan bernuansa lilac',
+    label: 'Tentang Kami',
+    title: 'Nunuy Nadhifa Wedding',
+    tagline: 'Cantik alami, penuh percaya diri.',
+    description: 'Kami menghadirkan layanan makeup pengantin dengan perhatian pada karakter, kenyamanan, dan detail agar Anda merasa istimewa di hari bahagia.',
+    image: '/nunuy/about-bride.png',
+    imageAlt: 'Inspirasi suasana rias pengantin Nunuy Nadhifa Wedding',
     linkText: 'Ceritakan rencana Anda',
+    highlights: [
+      'Makeup elegan yang disesuaikan dengan karakter',
+      'Konsultasi look dan referensi sebelum hari acara',
+      'Produk pilihan untuk hasil riasan yang nyaman',
+      'Pendampingan personal sesuai kebutuhan',
+    ],
     visionTitle: 'Perayaan yang terasa seperti cerita Anda sendiri.',
     visionDescription: 'Mendampingi pasangan mewujudkan hari pernikahan yang personal, indah, dan penuh makna.',
     missionTitle: 'Rencana yang jelas, perhatian yang tulus.',
@@ -383,51 +387,44 @@ const defaultNunuyData = {
     ],
   },
   serviceSection: {
-    label: 'LAYANAN KAMI',
-    title: 'Perayaan yang dirancang',
-    emphasis: 'dengan penuh perhatian.',
-    description: 'Dari ide pertama hingga hari perayaan, mari bicarakan layanan yang paling sesuai dengan kebutuhan Anda.',
+    label: 'LAYANAN MAKEUP',
+    title: 'Riasan yang terasa',
+    emphasis: 'personal untuk Anda.',
+    description: 'Pilih layanan riasan untuk hari istimewa, lalu konsultasikan look yang paling sesuai dengan kebutuhan dan karakter Anda.',
     cardCta: 'Tanya Paket',
     items: [
-      { title: 'Wedding Organizer', slug: 'wedding-organizer', description: 'Koordinasi rangkaian acara berdasarkan kebutuhan, kesepakatan, dan detail perayaan Anda.', image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=85', features: ['Diskusi kebutuhan acara', 'Penyusunan alur dan prioritas', 'Ruang lingkup dikonfirmasi saat konsultasi'], active: true },
-      { title: 'Wedding Planner', slug: 'wedding-planner', description: 'Rencanakan konsep, prioritas, jadwal, dan kebutuhan vendor bersama tim.', image: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=900&q=85', features: ['Pembahasan konsep', 'Rencana persiapan', 'Koordinasi sesuai kesepakatan'], active: true },
-      { title: 'Dekorasi Pernikahan', slug: 'dekorasi-pernikahan', description: 'Jelajahi referensi dekorasi yang selaras dengan tema, venue, dan cerita Anda.', image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=900&q=85', features: ['Diskusi moodboard', 'Penyesuaian tema dan venue', 'Ketersediaan dibicarakan saat konsultasi'], active: true },
-      { title: 'Dokumentasi Foto dan Video', slug: 'dokumentasi-foto-dan-video', description: 'Bahas kebutuhan dokumentasi untuk menyimpan momen penting hari pernikahan.', image: 'https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=900&q=85', features: ['Pembahasan kebutuhan dokumentasi', 'Pilihan paket dikonfirmasi saat konsultasi'], active: true },
-      { title: 'Entertainment dan Musik', slug: 'entertainment-dan-musik', description: 'Diskusikan pilihan hiburan dan musik yang sesuai dengan suasana acara.', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=900&q=85', features: ['Diskusi suasana dan alur acara', 'Pilihan hiburan sesuai ketersediaan'], active: true },
-      { title: 'Catering', slug: 'catering', description: 'Sampaikan preferensi menu dan kebutuhan jamuan untuk dibahas bersama.', image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=900&q=85', features: ['Diskusi preferensi menu', 'Pilihan vendor dan layanan dikonfirmasi'], active: true },
-      { title: 'Makeup dan Busana Pengantin', slug: 'makeup-dan-busana-pengantin', description: 'Bicarakan referensi tata rias dan busana yang sesuai dengan konsep perayaan.', image: 'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=900&q=85', features: ['Diskusi referensi penampilan', 'Pilihan layanan dikonfirmasi saat konsultasi'], active: true },
-      { title: 'Wedding Coordination', slug: 'wedding-coordination', description: 'Selaraskan susunan acara dan koordinasi kebutuhan pada hari pernikahan.', image: 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=900&q=85', features: ['Pembahasan rundown', 'Koordinasi sesuai ruang lingkup yang disepakati'], active: true },
+      { title: 'Makeup Pengantin', slug: 'makeup-pengantin', description: 'Riasan pengantin yang dikonsultasikan sesuai karakter, busana, dan konsep acara.', image: 'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=900&q=85', features: ['Konsultasi referensi look', 'Penyesuaian riasan dengan karakter', 'Detail layanan dikonfirmasi sebelum pemesanan'], active: true },
+      { title: 'Makeup Prewedding', slug: 'makeup-prewedding', description: 'Tata rias untuk sesi foto prewedding dengan tampilan yang nyaman di kamera.', image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=900&q=85', features: ['Diskusi konsep dan busana', 'Look disesuaikan dengan lokasi pemotretan'], active: true },
+      { title: 'Makeup Engagement', slug: 'makeup-engagement', description: 'Pilihan riasan untuk lamaran, engagement, dan momen keluarga lainnya.', image: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=900&q=85', features: ['Konsultasi gaya riasan', 'Penyesuaian dengan suasana acara'], active: true },
+      { title: 'Makeup Acara & Wisuda', slug: 'makeup-acara-wisuda', description: 'Riasan untuk wisuda, pesta, dan acara spesial dengan hasil yang tetap personal.', image: 'https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=900&q=85', features: ['Pilihan look sesuai acara', 'Jadwal dan ketersediaan dikonfirmasi saat konsultasi'], active: true },
     ],
   },
   packageSection: {
-    label: 'PAKET WEDDING',
-    title: 'Pilihan awal untuk',
-    emphasis: 'hari istimewa Anda.',
-    description: 'Ruang lingkup, kru, durasi, dokumentasi, dan penawaran setiap paket akan dikonfirmasi bersama sebelum pemesanan.',
+    label: 'PAKET MAKEUP',
+    title: 'Pilihan Paket Makeup',
+    emphasis: 'untuk Kebutuhan Anda',
+    description: 'Sesuaikan paket makeup dengan acara, kebutuhan, dan karakter terbaik Anda.',
     priceLabel: 'Harga dibicarakan saat konsultasi',
     cta: 'Tanya Paket',
     items: [
-      { name: 'Silver', mood: 'Awali dengan rencana yang jelas', description: 'Paket awal yang ruang lingkupnya disesuaikan melalui konsultasi.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Diskusi kebutuhan acara', 'Prioritas dan alur dibicarakan bersama'], active: true },
-      { name: 'Gold', mood: 'Detail yang dirancang bersama', description: 'Pilihan untuk membahas kebutuhan perayaan secara lebih menyeluruh.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: true, features: ['Pembahasan konsep dan prioritas', 'Koordinasi sesuai ruang lingkup kesepakatan'], active: true },
-      { name: 'Platinum', mood: 'Rencana personal untuk cerita Anda', description: 'Ruang lingkup layanan dan kebutuhan khusus dibicarakan secara personal.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Konsultasi kebutuhan menyeluruh', 'Ruang lingkup dikonfirmasi sebelum pemesanan'], active: true },
+      { name: 'Silver', mood: 'Tampilan cantik untuk momen pilihan', description: 'Paket makeup untuk acara pilihan.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Makeup sesuai acara', 'Konsultasi look'], active: true },
+      { name: 'Gold', mood: 'Detail riasan yang lebih personal', description: 'Konsep riasan dibahas sesuai kebutuhan.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: true, features: ['Konsep & referensi look', 'Penyesuaian karakter'], active: true },
+      { name: 'Platinum', mood: 'Persiapan istimewa untuk hari Anda', description: 'Pilihan personal untuk hari istimewa.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Konsultasi lengkap', 'Rencana makeup personal'], active: true },
     ],
   },
   gallery: {
-    label: 'A MOODBOARD OF MOMENTS',
-    title: 'Love in every',
-    emphasis: 'little detail.',
-    description: 'Galeri inspirasi visual. Gambar berikut bukan dokumentasi atau portofolio acara klien Nunuy Nadhifa Wedding.',
-    disclaimer: 'Gambar galeri adalah inspirasi visual dan bukan klaim hasil pekerjaan atau portofolio klien.',
-    categories: ['Intimate Wedding', 'Garden Wedding', 'Traditional Wedding', 'Luxury Wedding', 'Engagement', 'Decoration'],
+    label: 'Portfolio',
+    title: 'Hasil Karya Kami',
+    emphasis: '',
+    description: 'Pilihan riasan pengantin dengan sentuhan lembut dan elegan untuk hari istimewa Anda.',
+    disclaimer: 'Foto inspirasi ditampilkan sebagai referensi. Unggah dokumentasi karya dan foto yang telah mendapat izin melalui panel admin.',
+    categories: ['Bridal Makeup', 'Natural Look', 'Traditional Look'],
     items: [
-      { title: 'Intimate Reception', category: 'Intimate Wedding', image: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Garden Ceremony', category: 'Garden Wedding', image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Floral Table Setting', category: 'Decoration', image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Luxury Wedding Mood', category: 'Luxury Wedding', image: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Traditional Details', category: 'Traditional Wedding', image: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Engagement Moments', category: 'Engagement', image: 'https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Bridal Floral Mood', category: 'Luxury Wedding', image: 'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85', active: true },
-      { title: 'Garden Wedding Mood', category: 'Garden Wedding', image: 'https://images.unsplash.com/photo-1537633552985-df8429e8048b?auto=format&fit=crop&w=1000&q=85', active: true },
+      { title: 'Soft Glam Pengantin', category: 'Bridal Makeup', image: '/nunuy/portfolio-bridal-1.png', active: true },
+      { title: 'Natural Bridal Look', category: 'Natural Look', image: '/nunuy/portfolio-bridal-2.png', active: true },
+      { title: 'Detail Riasan Elegan', category: 'Bridal Makeup', image: '/nunuy/portfolio-makeup-3.png', active: true },
+      { title: 'Sentuhan Tradisional', category: 'Traditional Look', image: '/nunuy/portfolio-bridal-4.png', active: true },
+      { title: 'Bridal Glow', category: 'Natural Look', image: '/nunuy/portfolio-makeup-5.png', active: true },
     ],
   },
   portfolio: {
@@ -442,8 +439,8 @@ const defaultNunuyData = {
     projects: [{ active: false, name: '', theme: '', location: '', description: '', image: '' }],
   },
   testimonials: {
-    label: 'KIND WORDS',
-    title: 'Cerita dari keluarga dan klien',
+    label: 'KATA MEREKA',
+    title: 'Cerita dari klien',
     emphasis: '',
     description: 'Testimoni pelanggan asli akan ditampilkan di sini setelah tersedia dan mendapat persetujuan untuk dipublikasikan.',
     items: [{ active: false, name: '', text: '', image: '' }],
@@ -468,13 +465,13 @@ const defaultNunuyData = {
     description: 'Belum menemukan jawaban? Tanyakan langsung kepada kami.',
     consultationCta: 'Tanya melalui konsultasi',
     items: [
-      { question: 'Bagaimana cara memesan layanan?', answer: 'Kirim formulir konsultasi atau hubungi kami melalui WhatsApp. Tim akan membahas kebutuhan, tanggal, dan ruang lingkup layanan bersama Anda.', active: true },
-      { question: 'Berapa biaya wedding organizer?', answer: 'Harga bergantung pada kebutuhan dan ruang lingkup acara. Hubungi kami untuk konsultasi dan penawaran yang sesuai.', active: true },
-      { question: 'Apakah melayani acara di luar kota?', answer: 'Lokasi acara dapat disampaikan saat konsultasi. Jangkauan layanan, kebutuhan perjalanan, dan biaya terkait akan dikonfirmasi sebelum pemesanan.', active: true },
-      { question: 'Apakah bisa request konsep pernikahan?', answer: 'Ya, sampaikan referensi, tema, dan kebutuhan Anda. Konsep serta ruang lingkupnya akan dibahas bersama tim.', active: true },
-      { question: 'Apakah tersedia paket custom?', answer: 'Kebutuhan khusus dapat dibicarakan saat konsultasi. Paket dan fasilitas yang disepakati akan dijelaskan sebelum pemesanan.', active: true },
+      { question: 'Bagaimana cara memesan makeup?', answer: 'Hubungi kami melalui formulir konsultasi atau WhatsApp. Sampaikan tanggal, lokasi, dan referensi look yang diinginkan untuk mengecek ketersediaan.', active: true },
+      { question: 'Berapa harga paket makeup?', answer: 'Harga menyesuaikan kebutuhan riasan dan acara. Hubungi kami untuk membahas rincian paket serta penawaran yang sesuai.', active: true },
+      { question: 'Apakah melayani makeup di luar kota?', answer: 'Lokasi acara dapat disampaikan saat konsultasi. Ketersediaan, kebutuhan perjalanan, dan biaya terkait akan dikonfirmasi sebelum pemesanan.', active: true },
+      { question: 'Apakah bisa request look tertentu?', answer: 'Bisa. Sampaikan referensi riasan, busana, dan suasana acara agar look dapat dibicarakan bersama sebelum hari acara.', active: true },
+      { question: 'Apakah tersedia paket custom?', answer: 'Kebutuhan khusus dapat dibicarakan saat konsultasi. Rincian layanan yang disepakati akan dijelaskan sebelum pemesanan.', active: true },
       { question: 'Bagaimana sistem pembayaran?', answer: 'Skema pembayaran dan ketentuan pemesanan akan dijelaskan saat penawaran dan dicantumkan dalam kesepakatan layanan.', active: true },
-      { question: 'Berapa lama waktu persiapan pernikahan?', answer: 'Waktu persiapan menyesuaikan tanggal, kebutuhan acara, dan ketersediaan layanan. Sampaikan tanggal rencana Anda untuk dibahas bersama.', active: true },
+      { question: 'Kapan sebaiknya booking?', answer: 'Sebaiknya sampaikan tanggal acara sedini mungkin agar ketersediaan dapat diperiksa dan persiapan riasan bisa dibicarakan.', active: true },
     ],
   },
   consultation: {
@@ -514,7 +511,7 @@ const defaultNunuyData = {
     },
   },
   footer: {
-    tagline: 'Your Dream Wedding, Our Beautiful Creation.',
+    tagline: 'Riasan elegan untuk hari yang tak terlupakan.',
     backToTop: 'Kembali ke atas',
   },
   packages: [
@@ -525,8 +522,37 @@ const defaultNunuyData = {
   contact: { phone: '+62 812-7788-1122', email: 'hello@nunuywedding.com', address: '', instagram: '', facebook: '', tiktok: '' },
   whatsapp: {
     number: '+6281277881122',
-    message: 'Halo Nunuy Nadhifa Wedding, saya ingin berkonsultasi mengenai paket dan layanan pernikahan. Mohon informasi lebih lanjut.',
+    message: 'Halo Nunuy Nadhifa Wedding, saya ingin berkonsultasi mengenai paket dan layanan makeup. Mohon informasi lebih lanjut.',
   },
+};
+
+const previousNunuyGalleryImages = {
+  'Soft Glam Pengantin': 'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=1000&q=85',
+  'Natural Bridal Look': 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=1000&q=85',
+  'Detail Riasan Elegan': 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1000&q=85',
+  'Sentuhan Tradisional': 'https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=1000&q=85',
+  'Bridal Glow': 'https://images.unsplash.com/photo-1511285560929-80b456fea0bc?auto=format&fit=crop&w=1000&q=85',
+};
+
+const mergeNunuyDataDefaults = (saved) => {
+  const data = mergeDataDefaults(defaultNunuyData, saved);
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return data;
+
+  if (saved.hero?.image === '/nunuy-makeup-hero.jpg') data.hero.image = defaultNunuyData.hero.image;
+  if (saved.about?.image === 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&q=85') {
+    data.about.image = defaultNunuyData.about.image;
+  }
+  if (Array.isArray(saved.gallery?.items)) {
+    data.gallery.items = saved.gallery.items.map((item) => {
+      const previousImage = item && previousNunuyGalleryImages[item.title];
+      const currentDefault = defaultNunuyData.gallery.items.find((defaultItem) => defaultItem.title === item?.title);
+      return previousImage && item.image === previousImage && currentDefault
+        ? { ...item, image: currentDefault.image }
+        : item;
+    });
+  }
+
+  return data;
 };
 
 const defaultInvitationData = {
@@ -863,7 +889,9 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
     ? normalizeInvitationBrand(normalizePortalData(loadData(dataKey, defaultData)))
     : normalizeInvitationBrand(site === 'invitation'
       ? mergeInvitationDataDefaults(loadData(dataKey, defaultData))
-      : mergeDataDefaults(defaultData, loadData(dataKey, defaultData))));
+      : site === 'nunuy'
+        ? mergeNunuyDataDefaults(loadData(dataKey, defaultData))
+        : mergeDataDefaults(defaultData, loadData(dataKey, defaultData))));
   const [themeName, setThemeName] = useState('Luxury Gold');
   const [configMessage, setConfigMessage] = useState('');
   const [customThemes, setCustomThemes] = useState(() => {
@@ -1070,10 +1098,10 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
       { id: 'home', label: 'Beranda' },
       { id: 'navigation', label: 'Navigasi & Label' },
       { id: 'about', label: 'Tentang Kami' },
-      { id: 'services', label: 'Layanan' },
-      { id: 'packages', label: 'Paket Wedding' },
-      { id: 'gallery', label: 'Galeri' },
-      { id: 'portfolio', label: 'Portofolio' },
+      { id: 'services', label: 'Layanan Makeup' },
+      { id: 'packages', label: 'Paket Makeup' },
+      { id: 'gallery', label: 'Portfolio' },
+      { id: 'portfolio', label: 'Proyek Portofolio' },
       { id: 'testimonials', label: 'Testimoni' },
       { id: 'journal', label: 'Inspirasi' },
       { id: 'faq', label: 'FAQ' },
@@ -1137,7 +1165,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
   }[site] || getSiteUrl('aurora');
 
   return (
-    <div className="admin-shell admin-dashboard">
+    <div className={`admin-shell admin-dashboard${site === 'nunuy' ? ' admin-dashboard-nunuy' : ''}`}>
       <aside className={`admin-sidebar${site === 'nunuy' ? ' admin-sidebar-nunuy' : ''}`}>
         <div className="brand-box">{label}</div>
         <nav aria-label={`Navigasi ${label}`}>
@@ -1216,9 +1244,9 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
 
         {(site !== 'nunuy' || activeAdminSection === 'dashboard') ? <section className="stats-grid" id="admin-dashboard">
           {site === 'nunuy' ? [
-            ['Layanan aktif', formData.serviceSection?.items?.filter((item) => item.active !== false).length || 0],
+            ['Layanan makeup', formData.serviceSection?.items?.filter((item) => item.active !== false).length || 0],
             ['Paket aktif', formData.packageSection?.items?.filter((item) => item.active !== false).length || 0],
-            ['Galeri aktif', formData.gallery?.items?.filter((item) => item.active !== false).length || 0],
+            ['Foto portfolio', formData.gallery?.items?.filter((item) => item.active !== false).length || 0],
             ['Testimoni aktif', formData.testimonials?.items?.filter((item) => item.active === true).length || 0],
           ].map(([title, count]) => <div className="stat-card" key={title}><span>{title}</span><strong>{count}</strong></div>)
             : <>
@@ -1231,8 +1259,32 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
 
         {site === 'nunuy' && activeAdminSection === 'dashboard' ? (
           <section className="admin-panel-block nunuy-admin-welcome">
-            <h2>Kelola website Wedding dengan lebih terarah</h2>
-            <p className="muted">Pilih menu di samping untuk mengatur setiap bagian secara terpisah. Perubahan baru tampil di website setelah Anda menekan Publish.</p>
+            <div className="nunuy-admin-welcome-copy">
+              <span className="nunuy-admin-eyebrow">NUNUY NADHIFA · BEAUTY STUDIO</span>
+              <h2>Kelola tampilan dan konten website</h2>
+              <p className="muted">Atur identitas, foto riasan, paket, dan testimoni. Perubahan baru tampil di website setelah Anda menekan Publish.</p>
+            </div>
+            <div className="nunuy-admin-home-preview">
+              <div className="nunuy-admin-preview-image">
+                {formData.hero?.image ? <img src={formData.hero.image} alt="Pratinjau foto hero website" /> : <span>Tambahkan foto hero</span>}
+              </div>
+              <div className="nunuy-admin-preview-copy">
+                <span>PRATINJAU BERANDA</span>
+                <h3>{formData.hero?.title || 'Judul beranda belum diatur'}</h3>
+                <p>{formData.hero?.subtitle || 'Tambahkan deskripsi singkat untuk beranda.'}</p>
+                <div className="nunuy-admin-shortcuts" aria-label="Pintasan editor">
+                  {[
+                    ['home', 'Beranda'],
+                    ['media', 'Foto & Logo'],
+                    ['gallery', 'Portfolio'],
+                    ['packages', 'Paket Makeup'],
+                    ['testimonials', 'Testimoni'],
+                  ].map(([sectionId, labelText]) => (
+                    <button type="button" key={sectionId} onClick={() => selectNunuyAdminSection(sectionId)}>{labelText} <span aria-hidden="true">↗</span></button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </section>
         ) : null}
 
@@ -1251,7 +1303,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
             </label>
             <label>Upload gambar logo<input type="file" accept="image/*" onChange={(event) => handleImageUpload(['logoImage'], event.target.files?.[0])} /></label>
             <label>
-              Gambar utama / hero
+              Foto utama beranda
               <input value={formData.hero?.image || ''} onChange={(event) => updateField(['hero', 'image'], event.target.value)} placeholder="https://..." />
             </label>
             <label>Upload gambar hero<input type="file" accept="image/*" onChange={(event) => handleImageUpload(['hero', 'image'], event.target.files?.[0])} /></label>
@@ -2849,7 +2901,7 @@ const NunuyHome = ({ path }) => {
   const [data, setData] = useState(() => {
     const saved = loadData(storage.nunuy, defaultNunuyData);
     return {
-      ...mergeDataDefaults(defaultNunuyData, saved),
+      ...mergeNunuyDataDefaults(saved),
       logoImage: saved.logoImage || defaultNunuyData.logoImage,
     };
   });
