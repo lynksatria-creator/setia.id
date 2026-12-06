@@ -9201,7 +9201,16 @@
 }
 
 @media (min-width: 901px) {
+  .nunuy-site.is-home .nunuy-header .nunuy-menu-toggle {
+    display: none;
+  }
+
   .nunuy-site.is-home .nunuy-header .nunuy-nav {
+    position: static;
+    display: flex;
+    width: auto;
+    align-items: center;
+    flex-direction: row;
     gap: clamp(2px, .35vw, 8px);
     padding: 6px;
     border: 1px solid rgba(128, 102, 143, .16);
