@@ -6907,7 +6907,7 @@
   border-radius: 999px;
   background: linear-gradient(110deg, #72518a, #936bad);
   box-shadow: 0 8px 20px rgba(80, 57, 91, .2);
-  color: #fff;
+  color: #fff !important;
   font-size: 14px;
   font-weight: 600;
   transition: transform .2s ease, box-shadow .2s ease;
