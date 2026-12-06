@@ -2048,7 +2048,6 @@ const PortalHome = () => {
     ['TikTok', portalData.socialLinks.tiktok, '♪'],
     ['YouTube', portalData.socialLinks.youtube, '▶'],
   ].filter(([, href]) => isValidPortalPartnerHref(href) && /^https?:\/\//i.test(href));
-  const phoneHref = `tel:${String(portalData.contact.phone || '').replace(/[^\d+]/g, '')}`;
   const whatsappHref = createWhatsAppUrl(portalData.whatsapp.number, portalData.whatsapp.message, portalData.siteName, 'Beranda > Kontak');
 
   const renderAd = (key, className) => {
@@ -2156,9 +2155,13 @@ const PortalHome = () => {
           </a>
           <p className="portal-footer-slogan">{portalData.footer}<span aria-hidden="true">♥</span></p>
           <div className="portal-social-links" aria-label="Kontak dan media sosial">
-            <a href={phoneHref} aria-label={`Hubungi kami langsung di ${portalData.contact.phone}`}>{portalData.contact.phone}</a>
+            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" aria-label="Hubungi melalui WhatsApp">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M20 11.6a8.6 8.6 0 0 1-12.8 7.5L3 20l1-4.4a8.6 8.6 0 1 1 16-4Z" />
+                <path d="M8.5 8.5c.3-.6.7-.5 1-.5h.3c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .4-.1.6l-.6.6c-.2.2-.2.4-.1.6a6.8 6.8 0 0 0 2.8 2.8c.2.1.4.1.6-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.7c.3.1.4.3.4.5 0 .4-.3 1.3-.8 1.7-.5.4-1.1.6-1.8.4-.7-.1-1.6-.5-2.7-1.1-1.1-.7-2.1-1.7-2.9-2.7-.8-1-1.2-2.1-1.2-2.8 0-.8.5-1.4 1-1.9Z" />
+              </svg>
+            </a>
             <a href={`mailto:${portalData.contact.email}`} aria-label={`Email ${portalData.contact.email}`}>✉</a>
-            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" aria-label="Hubungi melalui WhatsApp">◉</a>
             {socialLinks.map(([label, href, icon]) => <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label}>{icon}</a>)}
           </div>
         </div>

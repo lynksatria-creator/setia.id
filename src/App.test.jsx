@@ -36,6 +36,10 @@ test('renders the Aurora Media reference landing page with working partner links
   expect(screen.getByRole('link', { name: 'Iklan' }).getAttribute('href')).toBe('/iklan');
   expect(screen.getByRole('link', { name: 'Kontak' }).getAttribute('href')).toBe('/kontak');
   expect(screen.getByRole('link', { name: 'FAQ' }).getAttribute('href')).toBe('/faq');
+  const whatsappLink = screen.getByRole('link', { name: 'Hubungi melalui WhatsApp' });
+  expect(whatsappLink.getAttribute('href')).toMatch(/^https:\/\/wa\.me\//);
+  expect(whatsappLink.querySelector('svg')).not.toBeNull();
+  expect(screen.queryByRole('link', { name: /Hubungi kami langsung di/ })).toBeNull();
   expect(screen.queryByRole('heading', { name: /menghubungkan kreativitas/i })).toBeNull();
   expect(screen.queryByRole('heading', { name: /brand anda layak dikenal lebih luas/i })).toBeNull();
   const weddingLink = screen.getAllByRole('link', { name: /kunjungi website/i })[0];
