@@ -334,11 +334,11 @@ const defaultNunuyData = {
     closeImageLabel: 'Tutup gambar',
   },
   hero: {
-    eyebrow: 'MAKEUP ARTIST',
-    title: 'Pilihan awal untuk hari istimewa Anda.',
-    subtitle: 'Riasan yang elegan, tahan lama, dan disesuaikan dengan karakter terbaikmu.',
+    eyebrow: 'MAKEUP ARTIST & WEDDING SERVICE',
+    title: 'Nunuy Nadhifa Wedding',
+    subtitle: 'Wujudkan hari istimewa Anda dengan tampilan terbaik melalui riasan yang elegan dan personal.',
     cta: 'Booking Sekarang',
-    secondaryCta: 'Lihat Inspirasi',
+    secondaryCta: 'Lihat Portfolio',
     note: 'Riasan pengantin · Sentuhan lembut · Konsultasi personal',
     image: '/nunuy/hero-bride.png',
     stats: [
@@ -346,6 +346,7 @@ const defaultNunuyData = {
       { value: '♡', label: 'Tahan Lama' },
       { value: '♕', label: 'Tim Profesional' },
       { value: '☆', label: 'Pelayanan Personal' },
+      { value: '✧', label: 'Hasil Memuaskan' },
     ],
   },
   navigation: [
@@ -404,12 +405,12 @@ const defaultNunuyData = {
     title: 'Pilihan Paket Makeup',
     emphasis: 'untuk Kebutuhan Anda',
     description: 'Sesuaikan paket makeup dengan acara, kebutuhan, dan karakter terbaik Anda.',
-    priceLabel: 'Harga dibicarakan saat konsultasi',
+    priceLabel: 'Hubungi kami',
     cta: 'Tanya Paket',
     items: [
-      { name: 'Silver', mood: 'Tampilan cantik untuk momen pilihan', description: 'Paket makeup untuk acara pilihan.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Makeup sesuai acara', 'Konsultasi look'], active: true },
-      { name: 'Gold', mood: 'Detail riasan yang lebih personal', description: 'Konsep riasan dibahas sesuai kebutuhan.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: true, features: ['Konsep & referensi look', 'Penyesuaian karakter'], active: true },
-      { name: 'Platinum', mood: 'Persiapan istimewa untuk hari Anda', description: 'Pilihan personal untuk hari istimewa.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Konsultasi lengkap', 'Rencana makeup personal'], active: true },
+      { name: 'Silver', mood: 'Tampilan cantik untuk momen pilihan', description: 'Paket awal dengan ruang lingkup disesuaikan melalui konsultasi.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Diskusi kebutuhan acara', 'Prioritas dan alur acara dibahas bersama'], active: true },
+      { name: 'Gold', mood: 'Detail riasan yang lebih personal', description: 'Pilihan untuk membahas kebutuhan perayaan secara lebih menyeluruh.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: true, features: ['Pembahasan konsep dan prioritas', 'Koordinasi sesuai ruang lingkup kesepakatan'], active: true },
+      { name: 'Platinum', mood: 'Persiapan istimewa untuk hari Anda', description: 'Ruang lingkup layanan dan kebutuhan khusus dibicarakan secara personal.', price: 'Hubungi kami', crew: 'Dibicarakan saat konsultasi', duration: 'Dibicarakan saat konsultasi', documentation: 'Dibicarakan saat konsultasi', popular: false, features: ['Konsultasi kebutuhan menyeluruh', 'Ruang lingkup dikonfirmasi sebelum pemesanan'], active: true },
     ],
   },
   gallery: {
@@ -537,6 +538,53 @@ const previousNunuyGalleryImages = {
 const mergeNunuyDataDefaults = (saved) => {
   const data = mergeDataDefaults(defaultNunuyData, saved);
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return data;
+
+  const previousHeroCopy = {
+    eyebrow: 'MAKEUP ARTIST',
+    title: 'Pilihan awal untuk hari istimewa Anda.',
+    subtitle: 'Riasan yang elegan, tahan lama, dan disesuaikan dengan karakter terbaikmu.',
+    secondaryCta: 'Lihat Inspirasi',
+  };
+  Object.entries(previousHeroCopy).forEach(([key, value]) => {
+    if (saved.hero?.[key] === value) data.hero[key] = defaultNunuyData.hero[key];
+  });
+
+  const previousHeroStats = [
+    { value: '◇', label: 'Makeup Premium' },
+    { value: '♡', label: 'Tahan Lama' },
+    { value: '♕', label: 'Tim Profesional' },
+    { value: '☆', label: 'Pelayanan Personal' },
+  ];
+  if (
+    Array.isArray(saved.hero?.stats)
+    && saved.hero.stats.length === previousHeroStats.length
+    && saved.hero.stats.every((stat, index) => (
+      stat.value === previousHeroStats[index].value && stat.label === previousHeroStats[index].label
+    ))
+  ) {
+    data.hero.stats = defaultNunuyData.hero.stats;
+  }
+
+  const previousPackageCopy = [
+    { name: 'Silver', description: 'Paket makeup untuk acara pilihan.', features: ['Makeup sesuai acara', 'Konsultasi look'] },
+    { name: 'Gold', description: 'Konsep riasan dibahas sesuai kebutuhan.', features: ['Konsep & referensi look', 'Penyesuaian karakter'] },
+    { name: 'Platinum', description: 'Pilihan personal untuk hari istimewa.', features: ['Konsultasi lengkap', 'Rencana makeup personal'] },
+  ];
+  if (saved.packageSection?.priceLabel === 'Harga dibicarakan saat konsultasi') {
+    data.packageSection.priceLabel = defaultNunuyData.packageSection.priceLabel;
+  }
+  if (Array.isArray(saved.packageSection?.items)) {
+    data.packageSection.items = data.packageSection.items.map((item) => {
+      const previousCopy = previousPackageCopy.find((previous) => previous.name === item.name);
+      const defaultCopy = defaultNunuyData.packageSection.items.find((current) => current.name === item.name);
+      if (!previousCopy || !defaultCopy) return item;
+      return {
+        ...item,
+        ...(item.description === previousCopy.description ? { description: defaultCopy.description } : {}),
+        ...(JSON.stringify(item.features) === JSON.stringify(previousCopy.features) ? { features: defaultCopy.features } : {}),
+      };
+    });
+  }
 
   const defaultTestimonialItem = defaultNunuyData.testimonials.items[0];
   data.testimonials = {

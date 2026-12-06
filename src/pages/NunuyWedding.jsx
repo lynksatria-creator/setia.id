@@ -335,7 +335,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
           <span className="nunuy-petal nunuy-petal-three" aria-hidden="true" />
           <div className="nunuy-hero-content">
             <p className="nunuy-kicker"><span /> {data.hero?.eyebrow} <span /></p>
-            <h1>{heroTitleWords.slice(0, -3).join(' ')} <em>{heroTitleWords.slice(-3).join(' ')}</em></h1>
+            <h1>{heroTitleWords.slice(0, -1).join(' ')} <em>{heroTitleWords.slice(-1).join(' ')}</em></h1>
             <p className="nunuy-hero-description">{data.hero?.subtitle}</p>
             <div className="nunuy-hero-actions">
               <a
@@ -515,14 +515,19 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
 
         {path === nunuyBasePath ? <section className="nunuy-home-cta">
           <div><p>HARI ISTIMEWA, RIASAN SEMPURNA</p><h2>Siap tampil lebih cantik di momen spesial Anda?</h2><span>Ceritakan kebutuhan makeup dan tanggal acara Anda kepada kami.</span></div>
-          <a
-            className="nunuy-button nunuy-button-primary"
-            href={whatsappNumber ? contactLink : `${nunuyBasePath}/kontak#consultation`}
-            target={whatsappNumber ? '_blank' : undefined}
-            rel={whatsappNumber ? 'noopener noreferrer' : undefined}
-          >
-            <WhatsAppIcon /> Booking Sekarang <span aria-hidden="true">→</span>
-          </a>
+          <div className="nunuy-home-cta-actions">
+            <a
+              className="nunuy-button nunuy-button-primary"
+              href={whatsappNumber ? contactLink : `${nunuyBasePath}/kontak#consultation`}
+              target={whatsappNumber ? '_blank' : undefined}
+              rel={whatsappNumber ? 'noopener noreferrer' : undefined}
+            >
+              <WhatsAppIcon /> Booking Sekarang <span aria-hidden="true">→</span>
+            </a>
+            <a className="nunuy-home-cta-secondary" href={menuHref('#packages')}>
+              Konsultasi Paket <span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </section> : null}
 
         {showMenuPage('journal') ? <section className="nunuy-journal nunuy-section" id="journal">
