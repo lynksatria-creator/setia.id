@@ -258,7 +258,7 @@
   align-items: center;
   gap: 12px;
   color: rgba(255, 255, 255, .7) !important;
-  font-size: 8px;
+  font-size: 7px;
   letter-spacing: .22em;
 }
 
@@ -7892,7 +7892,7 @@
 
   .nunuy-site.is-home .nunuy-footer-contact a,
   .nunuy-site.is-home .nunuy-footer-links a {
-    font-size: 9px;
+    font-size: 8px;
   }
 
   .nunuy-site.is-home .nunuy-footer-copyright {
@@ -8267,5 +8267,346 @@
   .nunuy-site.is-home .nunuy-testimonials::after,
   .nunuy-site.is-home .nunuy-footer::after {
     bottom: 4px;
+  }
+}
+
+@media (max-width: 700px) {
+  .nunuy-site .nunuy-header .nunuy-nav-cta {
+    width: auto;
+    max-width: none;
+    min-height: 44px;
+    padding: 0 12px;
+    font-size: 10px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid .nunuy-text-link {
+    font-size: 14px;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid h2 {
+    font-size: clamp(28px, 7.8vw, 34px);
+    line-height: 1.14;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid > div > p {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .nunuy-site .nunuy-intro-grid .nunuy-text-link {
+    min-height: 46px;
+    gap: 9px;
+    margin-top: 16px;
+    padding: 10px 18px;
+    border: 0;
+    background: linear-gradient(135deg, #67477d, #9366a8);
+    box-shadow: 0 8px 18px rgba(80, 57, 91, .2);
+    color: #fff !important;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .nunuy-site.is-home .nunuy-package-grid {
+    gap: 16px;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card {
+    padding: 22px;
+    border-radius: 22px;
+    box-shadow: 0 12px 28px rgba(71, 51, 79, .1);
+  }
+
+  .nunuy-site.is-home .nunuy-package-number {
+    font-size: 9px;
+    letter-spacing: .08em;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card > p:not(.nunuy-package-mood) {
+    margin: 8px 0 12px;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card ul {
+    gap: 9px;
+    padding: 13px 0 15px;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card li {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .nunuy-site.is-home .nunuy-package-popular {
+    font-size: 9px;
+    letter-spacing: .08em;
+  }
+
+  .nunuy-site.is-home .nunuy-package-link {
+    width: 100%;
+    min-height: 52px;
+    margin-top: 14px;
+    padding: 0 16px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    line-height: 1.2;
+    color: #fff !important;
+    box-shadow: 0 7px 16px rgba(80, 57, 91, .22);
+  }
+
+  .nunuy-site .nunuy-intro-grid .nunuy-text-link:focus-visible,
+  .nunuy-site.is-home .nunuy-package-link:focus-visible {
+    outline: 3px solid #d6bd82;
+    outline-offset: 3px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .nunuy-site.is-home .nunuy-hero {
+    min-height: 320px;
+  }
+
+  .nunuy-site.is-home .nunuy-hero-image {
+    inset: 0 0 0 49%;
+  }
+
+  .nunuy-site.is-home .nunuy-hero-content {
+    width: 40%;
+    margin-left: 6.8%;
+  }
+
+  .nunuy-site.is-home .nunuy-intro {
+    grid-template-columns: minmax(190px, .9fr) minmax(0, 1fr) minmax(145px, .65fr);
+    gap: 0 24px;
+    padding-top: 4px;
+    padding-bottom: 6px;
+    padding-left: 9.8%;
+    padding-right: 6.7%;
+  }
+
+  .nunuy-site.is-home .nunuy-about-image {
+    width: 100%;
+    height: 166px;
+    align-self: start;
+  }
+
+  .nunuy-site.is-home .nunuy-intro > .nunuy-section-label {
+    margin-top: 8px;
+    font-size: 18px;
+    line-height: 1.2;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid h2 {
+    font-size: clamp(19px, 2.8vw, 23px);
+    line-height: 1.15;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid > div > p.nunuy-lead,
+  .nunuy-site.is-home .nunuy-intro-grid > div > p:not(.nunuy-lead) {
+    margin-top: 2px;
+    font-size: 8px;
+    line-height: 1.3;
+  }
+
+  .nunuy-site.is-home .nunuy-intro-grid .nunuy-text-link {
+    min-height: 22px;
+    margin-top: 4px;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery {
+    padding: 4px 5.2% 8px;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-section-heading {
+    gap: 2px;
+    margin-bottom: 4px;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-section-heading h2 {
+    margin-top: 2px;
+    font-size: clamp(21px, 2.8vw, 25px);
+    line-height: 1.1;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-section-heading > p {
+    font-size: 8px;
+    line-height: 1.3;
+  }
+
+  .nunuy-site.is-home .nunuy-gallery .nunuy-gallery-grid {
+    grid-auto-rows: clamp(108px, 14.5vw, 122px);
+    gap: 7px;
+  }
+
+  .nunuy-site.is-home .nunuy-packages {
+    grid-template-columns: minmax(145px, .72fr) minmax(0, 2fr);
+    gap: 0 12px;
+    padding: 0 5.2%;
+  }
+
+  .nunuy-site.is-home .nunuy-packages > .nunuy-section-heading {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .nunuy-site.is-home .nunuy-packages > .nunuy-section-heading h2 {
+    font-size: clamp(20px, 2.8vw, 26px);
+    line-height: 1.12;
+  }
+
+  .nunuy-site.is-home .nunuy-packages > .nunuy-section-heading > p {
+    font-size: 9px;
+    line-height: 1.45;
+  }
+
+  .nunuy-site.is-home .nunuy-package-grid {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card {
+    padding: 10px 10px 8px;
+    border-radius: 16px;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card h3 {
+    font-size: 18px;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card > p:not(.nunuy-package-mood) {
+    margin: 5px 0 8px;
+    font-size: 8px;
+    line-height: 1.4;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card ul {
+    gap: 5px;
+    padding: 8px 0 7px;
+  }
+
+  .nunuy-site.is-home .nunuy-package-card li {
+    font-size: 8px;
+    line-height: 1.35;
+  }
+
+  .nunuy-site.is-home .nunuy-package-price {
+    margin-top: 5px;
+    font-size: 11px;
+  }
+
+  .nunuy-site.is-home .nunuy-package-link {
+    min-height: 30px;
+    margin-top: 6px;
+    padding: 0 8px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .nunuy-site.is-home .nunuy-testimonials {
+    min-height: 0;
+    gap: 12px;
+    padding: 6px 5.2%;
+    grid-template-columns: minmax(185px, .75fr) minmax(0, 1.25fr);
+  }
+
+  .nunuy-site.is-home .nunuy-testimonials .nunuy-section-heading h2 {
+    font-size: clamp(20px, 2.8vw, 26px);
+  }
+
+  .nunuy-site.is-home .nunuy-testimonials .nunuy-section-heading > p,
+  .nunuy-site.is-home .nunuy-testimonials-empty {
+    font-size: 7.5px;
+    line-height: 1.25;
+  }
+
+  .nunuy-site.is-home .nunuy-testimonials .nunuy-section-heading > p {
+    margin-top: 2px;
+  }
+
+  .nunuy-site.is-home .nunuy-home-cta {
+    min-height: 64px;
+    padding: 10px 5.2%;
+  }
+
+  .nunuy-site.is-home .nunuy-home-cta h2 {
+    font-size: 18px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer {
+    min-height: 76px;
+    padding: 4px 5.2%;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-inner {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px 10px;
+    align-items: center;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding .nunuy-brand {
+    gap: 5px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding .nunuy-logo-image,
+  .nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-flower {
+    width: 24px;
+    height: 24px;
+    flex-basis: 24px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-copy strong {
+    font-size: 12px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-copy small {
+    font-size: 6px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding > p {
+    display: none;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact,
+  .nunuy-site.is-home .nunuy-footer-links {
+    grid-column: auto;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-heading {
+    font-size: 7px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact,
+  .nunuy-site.is-home .nunuy-footer-links {
+    gap: 2px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact a,
+  .nunuy-site.is-home .nunuy-footer-links a {
+    font-size: 8px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-copyright {
+    grid-column: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 7px;
+    text-align: right;
+  }
+}
+
+@media (min-width: 901px) {
+  .nunuy-site.is-home .nunuy-package-link {
+    min-height: 38px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .01em;
   }
 }
