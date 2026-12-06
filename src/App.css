@@ -520,6 +520,11 @@
   color: var(--muted, #5b6475);
 }
 
+.testimonial-time-ago {
+  color: var(--muted, #5b6475);
+  font-size: 12px;
+}
+
 .public-testimonial-empty {
   margin: 0;
   color: var(--muted, #5b6475);

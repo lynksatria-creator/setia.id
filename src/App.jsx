@@ -417,7 +417,7 @@ const defaultNunuyData = {
     title: 'Hasil Karya Kami',
     emphasis: '',
     description: 'Pilihan riasan pengantin dengan sentuhan lembut dan elegan untuk hari istimewa Anda.',
-    disclaimer: 'Ingin bisnis Anda dikenal calon pengantin? Pasang iklan layanan Anda di sini dan jangkau lebih banyak pelanggan.',
+    disclaimer: 'Wujudkan momen pernikahan yang istimewa dengan riasan elegan dan layanan personal dari Nunuy Nadhifa Wedding. Konsultasikan rencana Anda sekarang.',
     categories: ['Bridal Makeup', 'Natural Look', 'Traditional Look'],
     items: [
       { title: 'Soft Glam Pengantin', category: 'Bridal Makeup', image: '/nunuy/portfolio-bridal-1.png', active: true },
@@ -550,6 +550,9 @@ const mergeNunuyDataDefaults = (saved) => {
     data.about.image = defaultNunuyData.about.image;
   }
   if (saved.gallery?.disclaimer === 'Foto inspirasi ditampilkan sebagai referensi. Unggah dokumentasi karya dan foto yang telah mendapat izin melalui panel admin.') {
+    data.gallery.disclaimer = defaultNunuyData.gallery.disclaimer;
+  }
+  if (saved.gallery?.disclaimer === 'Ingin bisnis Anda dikenal calon pengantin? Pasang iklan layanan Anda di sini dan jangkau lebih banyak pelanggan.') {
     data.gallery.disclaimer = defaultNunuyData.gallery.disclaimer;
   }
   if (Array.isArray(saved.gallery?.items)) {
@@ -3064,6 +3067,7 @@ const NunuyHome = ({ path }) => {
           image: resolveApiAssetUrl(item.image),
           video: resolveApiAssetUrl(item.video),
           rating: item.rating,
+          created_at: item.created_at,
         }));
         setData((current) => ({
           ...current,

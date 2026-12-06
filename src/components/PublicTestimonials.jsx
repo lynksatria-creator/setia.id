@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import TestimonialTimeAgo from './TestimonialTimeAgo';
 import { resolveApiAssetUrl, testimonialsApi } from '../lib/api';
 
 const formatTestimonial = (item) => ({
@@ -10,6 +11,7 @@ const formatTestimonial = (item) => ({
   rating: Number(item.rating) || 5,
   image: resolveApiAssetUrl(item.image),
   video: resolveApiAssetUrl(item.video),
+  createdAt: item.created_at || item.createdAt || '',
 });
 
 export function PublicTestimonials({
@@ -79,7 +81,11 @@ export function PublicTestimonials({
       const submitted = await testimonialsApi.createPublic(testimonial);
       if (submitted.status === 'visible') {
         setPublishedItems((current) => [
-          formatTestimonial({ ...testimonial, id: submitted.id }),
+          formatTestimonial({
+            ...testimonial,
+            id: submitted.id,
+            created_at: submitted.created_at || new Date().toISOString(),
+          }),
           ...current,
         ]);
       }
@@ -156,6 +162,7 @@ export function PublicTestimonials({
                   </div>
                   <blockquote>“{item.message}”</blockquote>
                   <strong>{item.name}</strong>
+                  <TestimonialTimeAgo createdAt={item.createdAt} />
                   {item.event ? <small>{item.event}</small> : null}
                 </article>
               ))}

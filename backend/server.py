@@ -3131,7 +3131,7 @@ async def create_public_testimonial(payload: PublicTestimonialCreate):
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.testimonials.insert_one(entry)
-    return {"id": entry["id"], "status": entry["status"]}
+    return {"id": entry["id"], "status": entry["status"], "created_at": entry["created_at"]}
 
 
 @api_router.get("/admin/testimonials")

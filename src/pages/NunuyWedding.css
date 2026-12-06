@@ -3830,6 +3830,12 @@
   line-height: 1.55;
 }
 
+.nunuy-home-testimonial-card .testimonial-time-ago {
+  margin: 8px 0 0 43px;
+  color: #82748a;
+  font-size: 11px;
+}
+
 .nunuy-testimonial-author {
   display: flex;
   align-items: center;
@@ -5035,178 +5041,175 @@
   }
 }
 
-.nunuy-site.is-home .nunuy-footer {
+.nunuy-site .nunuy-footer {
   display: block;
   padding: clamp(26px, 4vw, 42px) max(6%, calc((100% - 1320px) / 2));
   background: linear-gradient(115deg, #59426b, #72518a);
   color: #fff;
 }
 
-.nunuy-site.is-home .nunuy-footer-inner {
+.nunuy-site .nunuy-footer-inner {
   display: grid;
   width: 100%;
   max-width: 1320px;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px 36px;
-  align-items: center;
+  align-items: start;
   margin: 0 auto;
 }
 
-.nunuy-site.is-home .nunuy-footer-branding {
+.nunuy-site .nunuy-footer-branding {
   display: grid;
   justify-items: start;
   gap: 12px;
 }
 
-.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand {
+.nunuy-site .nunuy-footer-branding .nunuy-brand {
   gap: 10px;
 }
 
-.nunuy-site.is-home .nunuy-footer-branding .nunuy-logo-image,
-.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-flower {
+.nunuy-site .nunuy-footer-branding .nunuy-logo-image,
+.nunuy-site .nunuy-footer-branding .nunuy-brand-flower {
   width: 40px;
   height: 40px;
   flex: 0 0 40px;
 }
 
-.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-copy strong {
+.nunuy-site .nunuy-footer-branding .nunuy-brand-copy strong {
   color: #fff;
   font-size: 15px;
 }
 
-.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-copy small {
+.nunuy-site .nunuy-footer-branding .nunuy-brand-copy small {
   color: rgba(255, 255, 255, .72);
 }
 
-.nunuy-site.is-home .nunuy-footer-branding > p {
+.nunuy-site .nunuy-footer-branding > p {
   margin: 0;
   color: rgba(255, 255, 255, .82);
   font-size: 13px;
   line-height: 1.6;
 }
 
-.nunuy-site.is-home .nunuy-footer-contact,
-.nunuy-site.is-home .nunuy-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  align-items: center;
+.nunuy-site .nunuy-footer-contact,
+.nunuy-site .nunuy-footer-links {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 11px;
 }
 
-.nunuy-site.is-home .nunuy-footer-contact {
-  justify-content: center;
+.nunuy-site .nunuy-footer-heading {
+  margin: 0 0 3px;
+  color: rgba(255, 255, 255, .62);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  line-height: 1.4;
+  text-transform: uppercase;
 }
 
-.nunuy-site.is-home .nunuy-footer-contact address {
+.nunuy-site .nunuy-footer-contact address {
   width: 100%;
   color: rgba(255, 255, 255, .72);
   font-size: 12px;
   font-style: normal;
   line-height: 1.55;
-  text-align: center;
 }
 
-.nunuy-site.is-home .nunuy-footer-links {
-  justify-content: flex-end;
+.nunuy-site .nunuy-footer-links {
+  justify-self: end;
+  min-width: 130px;
 }
 
-.nunuy-site.is-home .nunuy-footer-inner a:not(.nunuy-brand) {
+.nunuy-site .nunuy-footer-inner a:not(.nunuy-brand) {
   color: rgba(255, 255, 255, .9);
-  font-size: 12px;
+  font-size: 13px;
   text-decoration: none;
   transition: color 160ms ease, opacity 160ms ease;
 }
 
-.nunuy-site.is-home .nunuy-footer-inner a:not(.nunuy-brand):hover {
+.nunuy-site .nunuy-footer-inner a:not(.nunuy-brand):hover {
   color: #fff;
   opacity: .78;
 }
 
-.nunuy-site.is-home .nunuy-footer-copyright {
+.nunuy-site .nunuy-footer-copyright {
   grid-column: 1 / -1;
   margin: 0;
-  padding-top: 17px;
+  padding-top: 18px;
   border-top: 1px solid rgba(255, 255, 255, .18);
   color: rgba(255, 255, 255, .7);
   font-size: 11px;
-  text-align: center;
+  text-align: left;
 }
 
 @media (max-width: 900px) {
-  .nunuy-site.is-home .nunuy-footer-inner {
+  .nunuy-site .nunuy-footer-inner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px 24px;
   }
 
-  .nunuy-site.is-home .nunuy-footer-contact {
-    justify-content: flex-end;
-  }
-
-  .nunuy-site.is-home .nunuy-footer-contact address {
-    text-align: right;
-  }
-
-  .nunuy-site.is-home .nunuy-footer-links {
+  .nunuy-site .nunuy-footer-links {
     grid-column: 1 / -1;
-    justify-content: center;
     padding-top: 14px;
     border-top: 1px solid rgba(255, 255, 255, .15);
   }
+
 }
 
 @media (max-width: 640px) {
-  .nunuy-site.is-home .nunuy-footer {
+  .nunuy-site .nunuy-footer {
     padding: 27px 18px calc(28px + env(safe-area-inset-bottom));
   }
 
-  .nunuy-site.is-home .nunuy-footer-inner {
+  .nunuy-site .nunuy-footer-inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 17px;
   }
 
-  .nunuy-site.is-home .nunuy-footer-branding {
+  .nunuy-site .nunuy-footer-branding {
     justify-items: center;
     gap: 9px;
     text-align: center;
   }
 
-  .nunuy-site.is-home .nunuy-footer-branding > p {
+  .nunuy-site .nunuy-footer-branding > p {
     max-width: 340px;
   }
 
-  .nunuy-site.is-home .nunuy-footer-contact {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 12px;
-    justify-items: center;
+  .nunuy-site .nunuy-footer-contact {
+    width: 100%;
+    gap: 10px;
     padding: 15px 0;
     border-top: 1px solid rgba(255, 255, 255, .15);
     border-bottom: 1px solid rgba(255, 255, 255, .15);
-    text-align: center;
   }
 
-  .nunuy-site.is-home .nunuy-footer-contact > a {
-    min-width: 0;
+  .nunuy-site .nunuy-footer-contact > a {
+    width: fit-content;
+    max-width: 100%;
     overflow-wrap: anywhere;
-    text-align: center;
   }
 
-  .nunuy-site.is-home .nunuy-footer-contact address {
-    text-align: center;
+  .nunuy-site .nunuy-footer-contact address {
+    max-width: 100%;
   }
 
-  .nunuy-site.is-home .nunuy-footer-links {
+  .nunuy-site .nunuy-footer-links {
     grid-column: auto;
-    gap: 10px 16px;
+    justify-self: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
     padding: 0;
     border: 0;
   }
 
-  .nunuy-site.is-home .nunuy-footer-inner a:not(.nunuy-brand) {
-    font-size: 12px;
+  .nunuy-site .nunuy-footer-links .nunuy-footer-heading {
+    grid-column: 1 / -1;
   }
 
-  .nunuy-site.is-home .nunuy-footer-copyright {
-    padding-top: 14px;
+  .nunuy-site .nunuy-footer-copyright {
+    padding-top: 15px;
   }
 }

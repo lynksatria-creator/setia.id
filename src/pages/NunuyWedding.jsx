@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PublicTestimonials } from '../components/PublicTestimonials';
+import TestimonialTimeAgo from '../components/TestimonialTimeAgo';
 import SeoHead from '../components/SeoHead';
 import { nunuyConsultationsApi } from '../lib/api';
 import { createWhatsAppUrl } from '../lib/whatsapp';
@@ -467,6 +468,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
                       {item.image ? <img src={item.image} alt="" loading="lazy" /> : <span aria-hidden="true">{item.name.trim().charAt(0).toUpperCase()}</span>}
                       <strong>{item.name}</strong>
                     </div>
+                    <TestimonialTimeAgo createdAt={item.created_at || item.createdAt} />
                   </article>
                 ))}
               </div>
@@ -541,11 +543,13 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
             <p>{data.footer?.tagline}</p>
           </div>
           <div className="nunuy-footer-contact" aria-label="Informasi kontak">
+            <p className="nunuy-footer-heading">Hubungi kami</p>
             {phoneNumber ? <a href={`tel:${String(phoneNumber).replace(/[^\d+]/g, '')}`}>{phoneNumber}</a> : null}
             {data.contact?.email ? <a href={`mailto:${data.contact.email}`}>{data.contact.email}</a> : null}
             {data.contact?.address ? <address>{data.contact.address}</address> : null}
           </div>
           <nav className="nunuy-footer-links" aria-label="Tautan footer">
+            <p className="nunuy-footer-heading">Jelajahi</p>
             {data.contact?.instagram ? <a href={data.contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a> : null}
             {data.contact?.facebook ? <a href={data.contact.facebook} target="_blank" rel="noopener noreferrer">Facebook</a> : null}
             {data.contact?.tiktok ? <a href={data.contact.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a> : null}

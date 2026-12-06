@@ -986,9 +986,11 @@ def test_nunuy_testimonial_is_public_immediately_and_admin_can_hide_or_delete(mo
     submitted = client.post("/api/public/testimonials", json=payload)
     assert submitted.status_code == 200
     assert submitted.json()["status"] == "visible"
+    assert submitted.json()["created_at"]
     public_items = client.get("/api/public/testimonials/nunuy").json()
     assert len(public_items) == 1
     assert public_items[0]["name"] == payload["name"]
+    assert public_items[0]["created_at"] == submitted.json()["created_at"]
     assert public_items[0]["image"] == ""
     assert public_items[0]["video"] == ""
     assert "phone" not in public_items[0]

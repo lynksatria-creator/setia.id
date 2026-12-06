@@ -13,6 +13,7 @@ import AdminBilling from './pages/AdminBilling';
 import PublicInvitation from './pages/PublicInvitation';
 import { createPreviewInvitation } from './pages/Templates';
 import { PublicTestimonials, TestimonialModeration } from './components/PublicTestimonials';
+import TestimonialTimeAgo from './components/TestimonialTimeAgo';
 import NunuyConsultationAdmin from './components/NunuyConsultationAdmin';
 import Pricing from './pages/Pricing';
 
@@ -2272,6 +2273,8 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(await screen.findByRole('heading', { name: /pilihan awal untuk hari istimewa anda/i })).toBeDefined();
   expect(container.querySelector('.nunuy-gallery .nunuy-section-label')).toHaveTextContent('Portfolio');
   expect(screen.getByRole('heading', { name: /hasil karya kami/i })).toBeDefined();
+  expect(container.querySelector('.nunuy-gallery .nunuy-disclaimer')).toHaveTextContent(/Nunuy Nadhifa Wedding/i);
+  expect(container.querySelector('.nunuy-gallery .nunuy-disclaimer')).not.toHaveTextContent(/pasang iklan/i);
   expect(container.querySelectorAll('.nunuy-gallery-item')).toHaveLength(5);
   expect([...container.querySelectorAll('.nunuy-gallery-item img')].map((image) => image.getAttribute('src'))).toEqual([
     '/nunuy/portfolio-bridal-1.png',
@@ -2285,7 +2288,7 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(container.querySelector('.nunuy-about-image figcaption')).toBeNull();
   expect(container.querySelector('.nunuy-home-testimonial-grid')).toBeNull();
   expect(container.querySelector('.nunuy-testimonials-empty')).not.toBeNull();
-  expect(screen.getAllByText('Hubungi kami')).toHaveLength(3);
+  expect(container.querySelectorAll('.nunuy-package-card strong')).toHaveLength(3);
   expect(screen.getByRole('heading', { name: 'Silver' })).toBeDefined();
   expect(screen.getByRole('heading', { name: 'Gold' })).toBeDefined();
   expect(screen.getByRole('heading', { name: 'Platinum' })).toBeDefined();
@@ -2343,7 +2346,7 @@ test('refreshes only legacy Nunuy default photos from saved CMS data', async () 
     '/nunuy/portfolio-bridal-1.png',
     '/uploads/custom-bridal.jpg',
   ]);
-  expect(container.querySelector('.nunuy-gallery .nunuy-disclaimer')).toHaveTextContent(/pasang iklan layanan anda/i);
+  expect(container.querySelector('.nunuy-gallery .nunuy-disclaimer')).toHaveTextContent(/Nunuy Nadhifa Wedding/i);
 });
 
 test('Nunuy uses the provided brand logo and its own favicon', async () => {
@@ -2356,6 +2359,17 @@ test('Nunuy uses the provided brand logo and its own favicon', async () => {
   expect(container.querySelector('.nunuy-header .nunuy-brand-copy strong')).toHaveTextContent('Nunuy Nadhifa Wedding');
   expect(container.querySelector('.nunuy-footer .nunuy-brand-copy strong')).toHaveTextContent('Nunuy Nadhifa Wedding');
   await waitFor(() => expect(document.head.querySelector('link[rel="icon"]').getAttribute('href')).toBe('/nunuy-nadhifa-favicon.png'));
+});
+
+test('shows a structured footer on Nunuy subpages', async () => {
+  window.history.pushState({}, '', '/nunuy-nadhifa-wedding/tentang-kami');
+  const { container } = renderApp();
+
+  expect(await screen.findByRole('navigation', { name: 'Navigasi utama' })).toBeDefined();
+  const footer = container.querySelector('.nunuy-site:not(.is-home) .nunuy-footer');
+  expect(footer).not.toBeNull();
+  expect(footer.querySelector('.nunuy-footer-contact .nunuy-footer-heading')).toHaveTextContent('Hubungi kami');
+  expect(footer.querySelector('.nunuy-footer-links .nunuy-footer-heading')).toHaveTextContent('Jelajahi');
 });
 
 test('Nunuy mobile menu exposes page links and can be closed', () => {
@@ -2544,12 +2558,30 @@ test('stores Nunuy consultation details and provides the WhatsApp follow-up afte
   vi.unstubAllGlobals();
 });
 
+test('testimonial relative time updates as the published testimonial ages', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-06T10:00:00.000Z'));
+  const page = render(<TestimonialTimeAgo createdAt="2026-12-06T09:59:00.000Z" />);
+
+  expect(screen.getByText('1 menit yang lalu')).toBeDefined();
+  await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+  expect(screen.getByText('2 menit yang lalu')).toBeDefined();
+  page.rerender(<TestimonialTimeAgo createdAt="bukan-tanggal-valid" />);
+  expect(page.container.querySelector('time')).toBeNull();
+
+  page.unmount();
+  vi.useRealTimers();
+});
+
 test('publishes Nunuy testimonials immediately without exposing contact details', async () => {
+  const createdAt = new Date().toISOString();
   const fetchMock = vi.fn(async (_url, options = {}) => ({
     ok: true,
     status: 200,
     headers: { get: () => 'application/json' },
-    json: async () => options.method === 'POST' ? { id: 'testimonial-1', status: 'visible' } : [],
+    json: async () => options.method === 'POST'
+      ? { id: 'testimonial-1', status: 'visible', created_at: createdAt }
+      : [],
   }));
   vi.stubGlobal('fetch', fetchMock);
   render(<PublicTestimonials site="nunuy" />);
@@ -2563,6 +2595,7 @@ test('publishes Nunuy testimonials immediately without exposing contact details'
 
   expect(await screen.findByRole('status')).toHaveTextContent(/langsung ditampilkan/i);
   expect(screen.getByText('Alya dan Bima')).toBeDefined();
+  expect(screen.getByText('baru saja')).toBeDefined();
   expect(screen.queryByText('081234567890')).toBeNull();
   expect(screen.queryByText('alya@example.com')).toBeNull();
   const submission = fetchMock.mock.calls.find(([, options]) => options.method === 'POST');
