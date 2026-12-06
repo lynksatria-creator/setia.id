@@ -11,7 +11,7 @@ import SuperAdminNav from './components/SuperAdminNav';
 import SeoHead from './components/SeoHead';
 import StructuredEditor from './components/StructuredEditor';
 import { getAdminScope, SUPER_ADMIN_SESSION_KEY } from './lib/adminSession';
-import { advertisementsApi, nunuyConsultationsApi, portalAdsApi, siteContactApi, testimonialsApi } from './lib/api';
+import { advertisementsApi, nunuyConsultationsApi, nunuyTestimonialsApi, portalAdsApi, resolveApiAssetUrl, siteContactApi, testimonialsApi } from './lib/api';
 import { createOwnerGuestbookUrl } from './lib/ownerGuestbookUrl';
 import { createDefaultTheme, getThemeCatalog, themeStyle } from './lib/themeCatalog';
 import { normalizePortalAds } from './lib/portalAds';
@@ -417,7 +417,7 @@ const defaultNunuyData = {
     title: 'Hasil Karya Kami',
     emphasis: '',
     description: 'Pilihan riasan pengantin dengan sentuhan lembut dan elegan untuk hari istimewa Anda.',
-    disclaimer: 'Foto inspirasi ditampilkan sebagai referensi. Unggah dokumentasi karya dan foto yang telah mendapat izin melalui panel admin.',
+    disclaimer: 'Ingin bisnis Anda dikenal calon pengantin? Pasang iklan layanan Anda di sini dan jangkau lebih banyak pelanggan.',
     categories: ['Bridal Makeup', 'Natural Look', 'Traditional Look'],
     items: [
       { title: 'Soft Glam Pengantin', category: 'Bridal Makeup', image: '/nunuy/portfolio-bridal-1.png', active: true },
@@ -443,7 +443,7 @@ const defaultNunuyData = {
     title: 'Cerita dari klien',
     emphasis: '',
     description: 'Testimoni pelanggan asli akan ditampilkan di sini setelah tersedia dan mendapat persetujuan untuk dipublikasikan.',
-    items: [{ active: false, name: '', text: '', image: '' }],
+    items: [{ active: false, name: '', text: '', image: '', video: '' }],
   },
   seo: SEO_DEFAULTS.nunuy,
   journal: {
@@ -538,9 +538,19 @@ const mergeNunuyDataDefaults = (saved) => {
   const data = mergeDataDefaults(defaultNunuyData, saved);
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return data;
 
+  const defaultTestimonialItem = defaultNunuyData.testimonials.items[0];
+  data.testimonials = {
+    ...defaultNunuyData.testimonials,
+    ...data.testimonials,
+    items: (Array.isArray(data.testimonials?.items) ? data.testimonials.items : defaultNunuyData.testimonials.items)
+      .map((item) => ({ ...defaultTestimonialItem, ...item })),
+  };
   if (saved.hero?.image === '/nunuy-makeup-hero.jpg') data.hero.image = defaultNunuyData.hero.image;
   if (saved.about?.image === 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&q=85') {
     data.about.image = defaultNunuyData.about.image;
+  }
+  if (saved.gallery?.disclaimer === 'Foto inspirasi ditampilkan sebagai referensi. Unggah dokumentasi karya dan foto yang telah mendapat izin melalui panel admin.') {
+    data.gallery.disclaimer = defaultNunuyData.gallery.disclaimer;
   }
   if (Array.isArray(saved.gallery?.items)) {
     data.gallery.items = saved.gallery.items.map((item) => {
@@ -885,6 +895,7 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
   const [loggedIn, setLoggedIn] = useState(hasScopedAccess);
   const [activeAdminSection, setActiveAdminSection] = useState('dashboard');
   const nunuyMenuRef = useRef(null);
+  const nunuyPreviewRef = useRef(null);
   const [formData, setFormData] = useState(() => site === 'admin'
     ? normalizeInvitationBrand(normalizePortalData(loadData(dataKey, defaultData)))
     : normalizeInvitationBrand(site === 'invitation'
@@ -943,6 +954,36 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
     return () => { active = false; };
   }, [site]);
 
+  useEffect(() => {
+    if (site !== 'nunuy') return undefined;
+    let active = true;
+    nunuyTestimonialsApi.getPublic()
+      .then(({ testimonials }) => {
+        if (!active || !testimonials || localStorage.getItem(dataKey)) return;
+        setFormData((current) => ({
+          ...current,
+          testimonials: {
+            ...current.testimonials,
+            ...testimonials,
+            items: (testimonials.items || []).map((item) => ({
+              ...defaultNunuyData.testimonials.items[0],
+              ...item,
+            })),
+          },
+        }));
+      })
+      .catch((error) => { console.error('Testimoni Nunuy gagal dimuat dari server:', error); });
+    return () => { active = false; };
+  }, [dataKey, site]);
+
+  useEffect(() => {
+    if (site !== 'nunuy') return;
+    nunuyPreviewRef.current?.contentWindow?.postMessage(
+      { type: 'nunuy-admin-preview', data: formData },
+      window.location.origin,
+    );
+  }, [formData, site]);
+
   const updateField = (path, value) => {
     const pathSegments = Array.isArray(path) ? path : path.split('.');
     if (pathSegments[0] === 'contact' || pathSegments[0] === 'whatsapp') {
@@ -981,6 +1022,12 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
         whatsappNumber: nextData.whatsapp?.number ?? '',
         whatsappMessage: nextData.whatsapp?.message ?? '',
       });
+      if (site === 'nunuy') {
+        await nunuyTestimonialsApi.update(
+          sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY),
+          nextData.testimonials,
+        );
+      }
       if (site === 'admin') {
         await portalAdsApi.updateConfig(sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY), nextData.ads);
       }
@@ -1078,6 +1125,27 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
     }
   };
 
+  const handleTestimonialMediaUpload = async (path, file, mediaType) => {
+    if (!file) return;
+    setEditorError('');
+    try {
+      const token = sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY);
+      if (!token) throw new Error('Sesi admin tidak ditemukan. Silakan login kembali.');
+      const result = await testimonialsApi.uploadMedia(token, site, mediaType, file);
+      updateField(path, result.url);
+      setEditorMessage(`${mediaType === 'image' ? 'Foto' : 'Video'} tersimpan di server. Tekan Publish untuk menampilkan perubahan.`);
+    } catch (error) {
+      setEditorError(`Media gagal diunggah: ${error.message}`);
+    }
+  };
+
+  const syncNunuyPreview = () => {
+    nunuyPreviewRef.current?.contentWindow?.postMessage(
+      { type: 'nunuy-admin-preview', data: formData },
+      window.location.origin,
+    );
+  };
+
   const logout = () => {
     if (scope && onSuperAdminLogout) {
       onSuperAdminLogout();
@@ -1153,6 +1221,20 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
       }),
   );
   const activeNunuyMenu = adminNavigationItems.find((item) => item.id === activeAdminSection);
+  const previewAnchor = {
+    about: 'about',
+    services: 'services',
+    packages: 'packages',
+    gallery: 'gallery',
+    portfolio: 'gallery',
+    testimonials: 'testimonials',
+    journal: 'journal',
+    faq: 'faq',
+    consultation: 'consultation',
+    contact: 'contact',
+    footer: 'contact',
+  }[activeAdminSection];
+  const nunuyPreviewHref = `/nunuy-nadhifa-wedding?admin-preview=1${previewAnchor ? `#${previewAnchor}` : ''}`;
   const selectNunuyAdminSection = (sectionId) => {
     setActiveAdminSection(sectionId);
     if (nunuyMenuRef.current) nunuyMenuRef.current.open = false;
@@ -1163,6 +1245,26 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
     nunuy: getSiteUrl('nunuy', '/nunuy-nadhifa-wedding'),
     invitation: getSiteUrl('invitation', '/undangan'),
   }[site] || getSiteUrl('aurora');
+  const editorPanel = (site !== 'nunuy' || activeNunuyFields.length > 0) ? (
+    <section className="admin-panel-block" id={site === 'admin' ? undefined : 'admin-content'}>
+      <h3>{site === 'nunuy' ? `Kelola ${activeNunuyMenu?.label || 'Konten'}` : 'Pengaturan semua konten'}</h3>
+      <p className="muted">{site === 'nunuy'
+        ? `Atur bagian ${activeNunuyMenu?.label || 'website'} sesuai urutan halaman. Perubahan tersimpan setelah menekan Publikasikan.`
+        : 'Edit teks, data kontak, daftar layanan, paket, FAQ, tema, ukuran, dan seluruh data website.'}</p>
+      <StructuredEditor
+        data={site === 'nunuy'
+          ? nunuyEditorData
+          : Object.fromEntries(Object.entries(formData).filter(([key]) => key !== 'seo'))}
+        onChange={updateField}
+        onImageUpload={handleImageUpload}
+        onTestimonialMediaUpload={handleTestimonialMediaUpload}
+      />
+      {(site !== 'nunuy' || activeAdminSection === 'theme') ? <div className="admin-custom-theme">
+        <label>Nama tema kustom<input value={customThemeName} onChange={(event) => setCustomThemeName(event.target.value)} placeholder="Tema baru saya" /></label>
+        <button type="button" className="secondary-btn" onClick={saveCustomTheme}>Simpan warna sebagai tema</button>
+      </div> : null}
+    </section>
+  ) : null;
 
   return (
     <div className={`admin-shell admin-dashboard${site === 'nunuy' ? ' admin-dashboard-nunuy' : ''}`}>
@@ -1233,9 +1335,9 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
           </div>
           <div className="admin-actions">
             <a className="ghost admin-live-link" href={publicWebsiteUrl} target="_blank" rel="noopener noreferrer">Website Live <span aria-hidden="true">↗</span></a>
-            <button className="ghost" onClick={saveDraft}>Save Draft</button>
-            <button className="ghost" onClick={preview}>Preview</button>
-            <button onClick={saveChanges}>Publish</button>
+            <button className="ghost" onClick={saveDraft}>{site === 'nunuy' ? 'Simpan Draft' : 'Save Draft'}</button>
+            <button className="ghost" onClick={preview}>{site === 'nunuy' ? 'Pratinjau' : 'Preview'}</button>
+            <button onClick={saveChanges}>{site === 'nunuy' ? 'Publikasikan' : 'Publish'}</button>
           </div>
         </header>
 
@@ -1547,23 +1649,25 @@ const AdminPanel = ({ site, label, dataKey, defaultData, customFields = [], desc
           && (superAdminAuthenticated || scope === 'nunuy') ? (
           <NunuyConsultationAdmin token={sessionStorage.getItem(SUPER_ADMIN_SESSION_KEY)} />
         ) : null}
-        {(site !== 'nunuy' || activeNunuyFields.length > 0) ? <section className="admin-panel-block" id={site === 'admin' ? undefined : 'admin-content'}>
-          <h3>{site === 'nunuy' ? `Kelola ${activeNunuyMenu?.label || 'Konten'}` : 'Pengaturan semua konten'}</h3>
-          <p className="muted">{site === 'nunuy'
-            ? `Atur bagian ${activeNunuyMenu?.label || 'website'} secara terpisah. Perubahan tersimpan setelah menekan Publish.`
-            : 'Edit teks, data kontak, daftar layanan, paket, FAQ, tema, ukuran, dan seluruh data website.'}</p>
-          <StructuredEditor
-            data={site === 'nunuy'
-              ? nunuyEditorData
-              : Object.fromEntries(Object.entries(formData).filter(([key]) => key !== 'seo'))}
-            onChange={updateField}
-            onImageUpload={handleImageUpload}
-          />
-          {(site !== 'nunuy' || activeAdminSection === 'theme') ? <div className="admin-custom-theme">
-            <label>Nama tema kustom<input value={customThemeName} onChange={(event) => setCustomThemeName(event.target.value)} placeholder="Tema baru saya" /></label>
-            <button type="button" className="secondary-btn" onClick={saveCustomTheme}>Simpan warna sebagai tema</button>
-          </div> : null}
-        </section> : null}
+        {site === 'nunuy' && activeNunuyFields.length > 0 ? (
+          <div className="nunuy-admin-edit-layout">
+            {editorPanel}
+            <aside className="nunuy-admin-live-preview" aria-label="Pratinjau langsung website Nunuy">
+              <div className="nunuy-admin-live-preview-heading">
+                <span>PRATINJAU LANGSUNG</span>
+                <strong>{activeNunuyMenu?.label || 'Website'}</strong>
+                <small>Perubahan di editor akan terlihat di sini sebelum dipublikasikan.</small>
+              </div>
+              <iframe
+                key={nunuyPreviewHref}
+                ref={nunuyPreviewRef}
+                title={`Pratinjau Nunuy Wedding — ${activeNunuyMenu?.label || 'Beranda'}`}
+                src={nunuyPreviewHref}
+                onLoad={syncNunuyPreview}
+              />
+            </aside>
+          </div>
+        ) : editorPanel}
 
         {(site !== 'nunuy' || activeAdminSection === 'theme') ? <section className="admin-panel-block" id={site === 'nunuy' ? 'admin-theme' : undefined}>
           <h3>100 template desain untuk {label.replace(' Admin', '')}</h3>
@@ -2898,6 +3002,7 @@ const GibrigHome = ({ path }) => {
 };
 
 const NunuyHome = ({ path }) => {
+  const isAdminPreview = new URLSearchParams(window.location.search).get('admin-preview') === '1';
   const [data, setData] = useState(() => {
     const saved = loadData(storage.nunuy, defaultNunuyData);
     return {
@@ -2907,6 +3012,75 @@ const NunuyHome = ({ path }) => {
   });
 
   useEffect(() => {
+    if (isAdminPreview) {
+      const receivePreviewData = (event) => {
+        if (
+          event.origin !== window.location.origin
+          || event.source !== window.parent
+          || event.data?.type !== 'nunuy-admin-preview'
+          || !event.data.data
+          || typeof event.data.data !== 'object'
+          || Array.isArray(event.data.data)
+        ) return;
+        setData(mergeNunuyDataDefaults(event.data.data));
+      };
+      window.addEventListener('message', receivePreviewData);
+      return () => window.removeEventListener('message', receivePreviewData);
+    }
+
+    let active = true;
+    Promise.allSettled([
+      nunuyTestimonialsApi.getPublic(),
+      testimonialsApi.listPublic('nunuy'),
+    ]).then(([contentResult, submissionsResult]) => {
+      if (!active) return;
+      if (contentResult.status === 'fulfilled' && contentResult.value?.testimonials) {
+        const { testimonials } = contentResult.value;
+        if (!Array.isArray(testimonials.items)) {
+          console.error('Testimoni editorial Nunuy gagal dimuat dari server: daftar tidak valid.');
+        } else {
+          setData((current) => ({
+            ...current,
+            testimonials: {
+              ...current.testimonials,
+              ...testimonials,
+              items: testimonials.items.map((item) => ({
+                ...defaultNunuyData.testimonials.items[0],
+                ...item,
+              })),
+            },
+          }));
+        }
+      } else if (contentResult.status === 'rejected') {
+        console.error('Testimoni editorial Nunuy gagal dimuat dari server:', contentResult.reason);
+      }
+
+      if (submissionsResult.status === 'fulfilled' && Array.isArray(submissionsResult.value)) {
+        const submittedItems = submissionsResult.value.map((item) => ({
+          ...defaultNunuyData.testimonials.items[0],
+          active: true,
+          name: item.name,
+          text: item.message || '',
+          image: resolveApiAssetUrl(item.image),
+          video: resolveApiAssetUrl(item.video),
+          rating: item.rating,
+        }));
+        setData((current) => ({
+          ...current,
+          testimonials: {
+            ...current.testimonials,
+            items: [...submittedItems, ...(current.testimonials.items || [])],
+          },
+        }));
+      } else if (submissionsResult.status === 'rejected') {
+        console.error('Testimoni pengunjung Nunuy gagal dimuat dari server:', submissionsResult.reason);
+      }
+    });
+    return () => { active = false; };
+  }, [isAdminPreview]);
+
+  useEffect(() => {
+    if (isAdminPreview) return undefined;
     let active = true;
     siteContactApi.get('nunuy')
       .then((result) => {
@@ -2916,7 +3090,7 @@ const NunuyHome = ({ path }) => {
       })
       .catch((error) => { console.error('Kontak publik Nunuy gagal dimuat dari API:', error); });
     return () => { active = false; };
-  }, []);
+  }, [isAdminPreview]);
   return (
     <NunuyWedding
       data={data}

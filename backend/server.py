@@ -26,6 +26,7 @@ import jwt
 from dotenv import dotenv_values, load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
@@ -36,6 +37,23 @@ from urllib.parse import quote, urlparse
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
+TESTIMONIAL_MEDIA_DIRECTORY = Path(
+    os.environ.get("TESTIMONIAL_MEDIA_DIR", ROOT_DIR / "media_uploads")
+)
+TESTIMONIAL_MEDIA_TYPES = {
+    "image": {
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/gif": ".gif",
+    },
+    "video": {
+        "video/mp4": ".mp4",
+        "video/webm": ".webm",
+        "video/ogg": ".ogv",
+    },
+}
+TESTIMONIAL_MEDIA_MAX_BYTES = {"image": 8 * 1024 * 1024, "video": 15 * 1024 * 1024}
 
 
 def load_midtrans_env_fallback(env_file: Path):
@@ -485,8 +503,12 @@ class PublicTestimonialCreate(BaseModel):
     site: Literal["portal", "gibrig", "nunuy", "invitation"]
     name: str = Field(min_length=2, max_length=80)
     event: str = Field(min_length=2, max_length=120)
+    phone: str | None = Field(default=None, min_length=8, max_length=24, pattern=r"^[0-9+()\-\s]+$")
+    email: EmailStr | None = None
     message: str | None = Field(default=None, max_length=1000)
     rating: int = Field(ge=1, le=5)
+    image: str | None = Field(default=None, pattern=r"^/media/testimonials/[a-f0-9]{32}\.(?:jpg|png|webp|gif)$")
+    video: str | None = Field(default=None, pattern=r"^/media/testimonials/[a-f0-9]{32}\.(?:mp4|webm|ogv)$")
 
     @model_validator(mode="before")
     @classmethod
@@ -513,16 +535,54 @@ class PublicTestimonialCreate(BaseModel):
     def normalize_testimonial_message(cls, value: str | None):
         return value.strip() if value is not None else None
 
+    @field_validator("phone")
+    @classmethod
+    def normalize_testimonial_phone(cls, value: str | None):
+        return value.strip() if value is not None else None
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_testimonial_email(cls, value):
+        return value.strip() or None if isinstance(value, str) else value
+
     @model_validator(mode="after")
     def validate_testimonial_message(self):
         if self.kind == "testimonial" and (self.message is None or len(self.message) < 10):
             raise ValueError("Testimoni harus berisi minimal 10 karakter.")
+        if self.site == "nunuy" and self.kind == "testimonial" and not self.phone:
+            raise ValueError("Nomor HP wajib diisi untuk testimoni Nunuy.")
         if self.kind == "rating" and self.message == "":
             self.message = None
         return self
 
 class TestimonialModeration(BaseModel):
     status: Literal["visible", "hidden"]
+
+
+class NunuyTestimonialItem(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    active: bool = True
+    name: str = Field(default="", max_length=80)
+    text: str = Field(default="", max_length=1000)
+    event: str = Field(default="", max_length=120)
+    rating: int = Field(default=5, ge=1, le=5)
+    image: str = Field(default="", max_length=2048)
+    video: str = Field(default="", max_length=2048)
+
+
+class NunuyTestimonialsContent(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    label: str = Field(default="", max_length=80)
+    title: str = Field(default="", max_length=160)
+    emphasis: str = Field(default="", max_length=160)
+    description: str = Field(default="", max_length=1000)
+    items: list[NunuyTestimonialItem] = Field(default_factory=list, max_length=100)
+
+
+class NunuyTestimonialsUpdate(BaseModel):
+    testimonials: NunuyTestimonialsContent
 
 
 class PublicNunuyConsultationCreate(BaseModel):
@@ -2900,8 +2960,157 @@ def public_testimonial_entry(entry):
         "event": entry["event"],
         "message": entry["message"],
         "rating": entry["rating"],
+        "image": entry.get("image") or "",
+        "video": entry.get("video") or "",
         "created_at": entry["created_at"],
     }
+
+
+def valid_testimonial_media_signature(media_type: str, content_type: str, header: bytes) -> bool:
+    if media_type == "image":
+        return (
+            (content_type == "image/jpeg" and header.startswith(b"\xff\xd8\xff"))
+            or (content_type == "image/png" and header.startswith(b"\x89PNG\r\n\x1a\n"))
+            or (content_type == "image/webp" and header.startswith(b"RIFF") and header[8:12] == b"WEBP")
+            or (content_type == "image/gif" and header[:6] in {b"GIF87a", b"GIF89a"})
+        )
+    return (
+        (content_type == "video/mp4" and len(header) >= 8 and header[4:8] == b"ftyp")
+        or (content_type == "video/webm" and header.startswith(b"\x1a\x45\xdf\xa3"))
+        or (content_type == "video/ogg" and header.startswith(b"OggS"))
+    )
+
+
+@api_router.get("/public/nunuy-testimonials")
+async def get_public_nunuy_testimonials():
+    document = await db.nunuy_testimonial_content.find_one(
+        {"site": "nunuy"},
+        {"_id": 0, "testimonials": 1},
+    )
+    return {"testimonials": document.get("testimonials") if document else None}
+
+
+@api_router.put("/admin/nunuy-testimonials")
+async def update_nunuy_testimonials(
+    payload: NunuyTestimonialsUpdate,
+    _admin=Depends(require_authenticated_admin),
+):
+    if _admin["scope"] not in {"all", "nunuy"}:
+        raise HTTPException(status_code=403, detail="Akun admin tidak memiliki akses ke website Nunuy.")
+
+    testimonials = payload.testimonials
+    for item in testimonials.items:
+        if item.image.startswith("data:") or item.video.startswith("data:"):
+            raise HTTPException(
+                status_code=422,
+                detail="Unggah foto dan video melalui tombol media agar file tersimpan di server.",
+            )
+
+    saved_testimonials = testimonials.model_dump()
+    await db.nunuy_testimonial_content.update_one(
+        {"site": "nunuy"},
+        {
+            "$set": {
+                "site": "nunuy",
+                "testimonials": saved_testimonials,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+        },
+        upsert=True,
+    )
+    return {"testimonials": saved_testimonials}
+
+
+@api_router.post("/admin/testimonial-media/{site}", status_code=201)
+async def upload_testimonial_media(
+    site: Literal["nunuy"],
+    request: Request,
+    media_type: Literal["image", "video"],
+    _admin=Depends(require_authenticated_admin),
+):
+    if _admin["scope"] not in {"all", site}:
+        raise HTTPException(status_code=403, detail="Akun admin tidak memiliki akses ke website Nunuy.")
+
+    return await save_testimonial_media(request, media_type)
+
+
+@api_router.post("/public/testimonial-media", status_code=201)
+async def upload_public_testimonial_media(
+    request: Request,
+    media_type: Literal["image", "video"],
+):
+    return await save_testimonial_media(request, media_type)
+
+
+async def save_testimonial_media(request: Request, media_type: Literal["image", "video"]):
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    extension = TESTIMONIAL_MEDIA_TYPES[media_type].get(content_type)
+    if not extension:
+        raise HTTPException(status_code=415, detail="Format media tidak didukung.")
+
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            declared_size = int(content_length)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Ukuran unggahan tidak valid.") from None
+        if declared_size > TESTIMONIAL_MEDIA_MAX_BYTES[media_type]:
+            raise HTTPException(status_code=413, detail="File media melebihi batas ukuran yang diizinkan.")
+
+    TESTIMONIAL_MEDIA_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    filename = f"{uuid.uuid4().hex}{extension}"
+    media_path = TESTIMONIAL_MEDIA_DIRECTORY / filename
+    temporary_path = TESTIMONIAL_MEDIA_DIRECTORY / f".{filename}.upload"
+    uploaded_size = 0
+    signature = bytearray()
+    try:
+        with temporary_path.open("xb") as destination:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                uploaded_size += len(chunk)
+                if uploaded_size > TESTIMONIAL_MEDIA_MAX_BYTES[media_type]:
+                    raise HTTPException(status_code=413, detail="File media melebihi batas ukuran yang diizinkan.")
+                if len(signature) < 32:
+                    signature.extend(chunk[:32 - len(signature)])
+                destination.write(chunk)
+
+        if not valid_testimonial_media_signature(media_type, content_type, bytes(signature)):
+            raise HTTPException(status_code=415, detail="Isi file tidak sesuai dengan format media yang dipilih.")
+        temporary_path.replace(media_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+    return {
+        "path": f"/media/testimonials/{filename}",
+        "mediaType": media_type,
+        "size": uploaded_size,
+    }
+
+
+@api_router.get("/media/testimonials/{filename}", name="get_testimonial_media")
+async def get_testimonial_media(filename: str):
+    if not re.fullmatch(r"[a-f0-9]{32}\.(?:jpg|png|webp|gif|mp4|webm|ogv)", filename):
+        raise HTTPException(status_code=404, detail="Media tidak ditemukan.")
+    media_path = TESTIMONIAL_MEDIA_DIRECTORY / filename
+    if not media_path.is_file():
+        raise HTTPException(status_code=404, detail="Media tidak ditemukan.")
+    media_type = next(
+        content_type
+        for content_type, extension in {
+            **TESTIMONIAL_MEDIA_TYPES["image"],
+            **TESTIMONIAL_MEDIA_TYPES["video"],
+        }.items()
+        if media_path.suffix == extension
+    )
+    return FileResponse(
+        media_path,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "public, max-age=31536000, immutable",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @api_router.get("/public/testimonials/{site}")
@@ -2918,7 +3127,7 @@ async def create_public_testimonial(payload: PublicTestimonialCreate):
     entry = {
         "id": str(uuid.uuid4()),
         **payload.model_dump(),
-        "status": "pending",
+        "status": "visible" if payload.site == "nunuy" and payload.kind == "testimonial" else "pending",
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.testimonials.insert_one(entry)
@@ -2961,6 +3170,22 @@ async def moderate_testimonial(
         if entry.get("status") != payload.status:
             raise HTTPException(status_code=409, detail="Status testimoni tidak dapat diperbarui.")
     return {"id": testimonial_id, "status": payload.status}
+
+
+@api_router.delete("/admin/testimonials/{testimonial_id}")
+async def delete_testimonial(
+    testimonial_id: str,
+    _admin=Depends(require_authenticated_admin),
+):
+    entry = await db.testimonials.find_one({"id": testimonial_id}, {"_id": 0, "site": 1})
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Testimoni tidak ditemukan.")
+    if _admin["scope"] != "all" and entry.get("site") != _admin["scope"]:
+        raise HTTPException(status_code=403, detail="Akun admin tidak memiliki akses ke testimoni ini.")
+    result = await db.testimonials.delete_one({"id": testimonial_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Testimoni tidak ditemukan.")
+    return {"id": testimonial_id, "deleted": True}
 
 
 @api_router.post("/public/nunuy-consultations")

@@ -3,14 +3,14 @@ const labelFor = (key) => key
   .replace(/[_-]+/g, ' ')
   .replace(/^./, (first) => first.toUpperCase());
 
-function ValueEditor({ name, value, path, onChange, onImageUpload }) {
+function ValueEditor({ name, value, path, onChange, onImageUpload, onTestimonialMediaUpload }) {
   if (Array.isArray(value)) {
     return (
       <fieldset className="data-editor-collection">
         <legend>{labelFor(name)}</legend>
         {value.map((item, index) => (
           <div className="data-editor-array-item" key={`${path.join('.')}-${index}`}>
-            <ValueEditor name={`Item ${index + 1}`} value={item} path={[...path, index]} onChange={onChange} onImageUpload={onImageUpload} />
+            <ValueEditor name={`Item ${index + 1}`} value={item} path={[...path, index]} onChange={onChange} onImageUpload={onImageUpload} onTestimonialMediaUpload={onTestimonialMediaUpload} />
             <button type="button" className="data-editor-remove" onClick={() => onChange(path, value.filter((_, itemIndex) => itemIndex !== index))}>Hapus item</button>
           </div>
         ))}
@@ -35,7 +35,7 @@ function ValueEditor({ name, value, path, onChange, onImageUpload }) {
         <legend>{labelFor(name)}</legend>
         <div className="data-editor-grid">
           {Object.entries(value).map(([key, nestedValue]) => (
-            <ValueEditor key={key} name={key} value={nestedValue} path={[...path, key]} onChange={onChange} onImageUpload={onImageUpload} />
+            <ValueEditor key={key} name={key} value={nestedValue} path={[...path, key]} onChange={onChange} onImageUpload={onImageUpload} onTestimonialMediaUpload={onTestimonialMediaUpload} />
           ))}
         </div>
       </fieldset>
@@ -43,6 +43,11 @@ function ValueEditor({ name, value, path, onChange, onImageUpload }) {
   }
 
   const id = `data-editor-${path.map(String).join('-')}`;
+  const testimonialMediaType = path[0] === 'testimonials' && path[1] === 'items' && name === 'image'
+    ? 'image'
+    : path[0] === 'testimonials' && path[1] === 'items' && name === 'video'
+      ? 'video'
+      : null;
   const longText = typeof value === 'string' && (value.length > 90 || /description|subtitle|message|quote|story|address|instructions|footer|about|^a$|^text$/i.test(name));
   const rangeSettings = {
     fontScale: { min: 0.75, max: 1.4, step: 0.05 },
@@ -69,7 +74,22 @@ function ValueEditor({ name, value, path, onChange, onImageUpload }) {
       ) : (
         <input id={id} value={value ?? ''} onChange={(event) => onChange(path, event.target.value)} />
       )}
-      {onImageUpload && typeof value === 'string' && /^(image|photo|logoImage)$/i.test(name) ? (
+      {testimonialMediaType && onTestimonialMediaUpload ? (
+        <>
+          <input
+            type="file"
+            accept={testimonialMediaType === 'image' ? 'image/jpeg,image/png,image/webp,image/gif' : 'video/mp4,video/webm,video/ogg'}
+            aria-label={`Unggah ${testimonialMediaType === 'image' ? 'foto' : 'video'} testimoni`}
+            onChange={(event) => {
+              onTestimonialMediaUpload(path, event.target.files?.[0], testimonialMediaType);
+              event.target.value = '';
+            }}
+          />
+          <small className="data-editor-media-hint">
+            {testimonialMediaType === 'image' ? 'JPG, PNG, WebP, atau GIF · maks. 8 MB' : 'MP4, WebM, atau OGG · maks. 15 MB'}
+          </small>
+        </>
+      ) : !testimonialMediaType && onImageUpload && typeof value === 'string' && /^(image|photo|logoImage)$/i.test(name) ? (
         <input
           type="file"
           accept="image/*"
@@ -84,11 +104,11 @@ function ValueEditor({ name, value, path, onChange, onImageUpload }) {
   );
 }
 
-export default function StructuredEditor({ data, onChange, onImageUpload }) {
+export default function StructuredEditor({ data, onChange, onImageUpload, onTestimonialMediaUpload }) {
   return (
     <div className="data-editor">
       {Object.entries(data).map(([key, value]) => (
-        <ValueEditor key={key} name={key} value={value} path={[key]} onChange={onChange} onImageUpload={onImageUpload} />
+        <ValueEditor key={key} name={key} value={value} path={[key]} onChange={onChange} onImageUpload={onImageUpload} onTestimonialMediaUpload={onTestimonialMediaUpload} />
       ))}
     </div>
   );

@@ -1,5 +1,12 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
+export function resolveApiAssetUrl(path) {
+  if (!path) return '';
+  if (/^https?:\/\//i.test(path)) return path;
+  const apiBase = new URL(API_BASE_URL, window.location.origin);
+  return new URL(path.replace(/^\//, ''), `${apiBase.href.replace(/\/$/, '')}/`).toString();
+}
+
 export async function apiRequest(path, { token, ...options } = {}) {
   const headers = new Headers(options.headers || {});
   if (options.body && !headers.has('Content-Type')) {
@@ -66,11 +73,47 @@ export const advertisementsApi = {
 export const testimonialsApi = {
   listPublic: (site) => apiRequest(`/public/testimonials/${encodeURIComponent(site)}`),
   createPublic: (data) => apiRequest('/public/testimonials', { method: 'POST', body: JSON.stringify(data) }),
+  uploadPublicMedia: async (mediaType, file) => {
+    const result = await apiRequest(
+      `/public/testimonial-media?media_type=${encodeURIComponent(mediaType)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      },
+    );
+    return { ...result, url: resolveApiAssetUrl(result.path) };
+  },
+  uploadMedia: async (token, site, mediaType, file) => {
+    const result = await apiRequest(
+      `/admin/testimonial-media/${encodeURIComponent(site)}?media_type=${encodeURIComponent(mediaType)}`,
+      {
+        token,
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      },
+    );
+    return { ...result, url: resolveApiAssetUrl(result.path) };
+  },
   listAdmin: (token, site) => apiRequest(`/admin/testimonials${site ? `?site=${encodeURIComponent(site)}` : ''}`, { token }),
   moderate: (token, id, status) => apiRequest(`/admin/testimonials/${encodeURIComponent(id)}`, {
     token,
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  }),
+  remove: (token, id) => apiRequest(`/admin/testimonials/${encodeURIComponent(id)}`, {
+    token,
+    method: 'DELETE',
+  }),
+};
+
+export const nunuyTestimonialsApi = {
+  getPublic: () => apiRequest('/public/nunuy-testimonials'),
+  update: (token, testimonials) => apiRequest('/admin/nunuy-testimonials', {
+    token,
+    method: 'PUT',
+    body: JSON.stringify({ testimonials }),
   }),
 };
 

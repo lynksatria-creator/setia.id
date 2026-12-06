@@ -4928,6 +4928,17 @@
   font-size: 12px;
 }
 
+.nunuy-site .nunuy-home-testimonial-video {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: #2d2432;
+  object-fit: cover;
+}
+
 @media (max-width: 1120px) {
   .nunuy-site .nunuy-header .nunuy-nav {
     top: calc(100% + 8px);
@@ -5021,5 +5032,181 @@
   .nunuy-site.is-home .nunuy-package-card li,
   .nunuy-site.is-home .nunuy-about-highlights li {
     font-size: 14px;
+  }
+}
+
+.nunuy-site.is-home .nunuy-footer {
+  display: block;
+  padding: clamp(26px, 4vw, 42px) max(6%, calc((100% - 1320px) / 2));
+  background: linear-gradient(115deg, #59426b, #72518a);
+  color: #fff;
+}
+
+.nunuy-site.is-home .nunuy-footer-inner {
+  display: grid;
+  width: 100%;
+  max-width: 1320px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 36px;
+  align-items: center;
+  margin: 0 auto;
+}
+
+.nunuy-site.is-home .nunuy-footer-branding {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand {
+  gap: 10px;
+}
+
+.nunuy-site.is-home .nunuy-footer-branding .nunuy-logo-image,
+.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-flower {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+}
+
+.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-copy strong {
+  color: #fff;
+  font-size: 15px;
+}
+
+.nunuy-site.is-home .nunuy-footer-branding .nunuy-brand-copy small {
+  color: rgba(255, 255, 255, .72);
+}
+
+.nunuy-site.is-home .nunuy-footer-branding > p {
+  margin: 0;
+  color: rgba(255, 255, 255, .82);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.nunuy-site.is-home .nunuy-footer-contact,
+.nunuy-site.is-home .nunuy-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+}
+
+.nunuy-site.is-home .nunuy-footer-contact {
+  justify-content: center;
+}
+
+.nunuy-site.is-home .nunuy-footer-contact address {
+  width: 100%;
+  color: rgba(255, 255, 255, .72);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.nunuy-site.is-home .nunuy-footer-links {
+  justify-content: flex-end;
+}
+
+.nunuy-site.is-home .nunuy-footer-inner a:not(.nunuy-brand) {
+  color: rgba(255, 255, 255, .9);
+  font-size: 12px;
+  text-decoration: none;
+  transition: color 160ms ease, opacity 160ms ease;
+}
+
+.nunuy-site.is-home .nunuy-footer-inner a:not(.nunuy-brand):hover {
+  color: #fff;
+  opacity: .78;
+}
+
+.nunuy-site.is-home .nunuy-footer-copyright {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 17px;
+  border-top: 1px solid rgba(255, 255, 255, .18);
+  color: rgba(255, 255, 255, .7);
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 900px) {
+  .nunuy-site.is-home .nunuy-footer-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact {
+    justify-content: flex-end;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact address {
+    text-align: right;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-links {
+    grid-column: 1 / -1;
+    justify-content: center;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, .15);
+  }
+}
+
+@media (max-width: 640px) {
+  .nunuy-site.is-home .nunuy-footer {
+    padding: 27px 18px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .nunuy-site.is-home .nunuy-footer-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding {
+    justify-items: center;
+    gap: 9px;
+    text-align: center;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-branding > p {
+    max-width: 340px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    justify-items: center;
+    padding: 15px 0;
+    border-top: 1px solid rgba(255, 255, 255, .15);
+    border-bottom: 1px solid rgba(255, 255, 255, .15);
+    text-align: center;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact > a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-contact address {
+    text-align: center;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-links {
+    grid-column: auto;
+    gap: 10px 16px;
+    padding: 0;
+    border: 0;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-inner a:not(.nunuy-brand) {
+    font-size: 12px;
+  }
+
+  .nunuy-site.is-home .nunuy-footer-copyright {
+    padding-top: 14px;
   }
 }

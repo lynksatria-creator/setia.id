@@ -501,6 +501,16 @@
   line-height: 1.7;
 }
 
+.public-testimonial-video {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  aspect-ratio: 16 / 9;
+  border-radius: 9px;
+  background: #231b2a;
+  object-fit: cover;
+}
+
 .public-testimonial-rating {
   color: #c38a2b;
   letter-spacing: .12em;
@@ -641,6 +651,8 @@
 .public-testimonial-form h3,
 .public-testimonial-form > p,
 .public-testimonial-form label:nth-of-type(4),
+.public-testimonial-form.is-nunuy-testimonial-form label:nth-of-type(6),
+.public-testimonial-form > small,
 .public-testimonial-form button,
 .public-testimonial-form [role="status"],
 .public-testimonial-form [role="alert"] {
@@ -693,6 +705,15 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+.testimonial-moderation-list .testimonial-delete-button {
+  background: #a63c49;
+}
+
+.testimonial-moderation-list article > small:first-of-type {
+  color: #75697c;
+  overflow-wrap: anywhere;
 }
 
 .public-testimonial-form button:disabled,
@@ -9058,9 +9079,145 @@ input {
   border-radius: 10px;
 }
 
+.nunuy-admin-edit-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(340px, .9fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.nunuy-admin-edit-layout > .admin-panel-block {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.nunuy-admin-live-preview {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow: hidden;
+  padding: 14px;
+  border: 1px solid var(--nunuy-admin-line);
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff, #f8f2fb);
+  box-shadow: 0 16px 38px rgba(70, 43, 82, .09);
+}
+
+.nunuy-admin-live-preview-heading {
+  display: grid;
+  gap: 4px;
+  padding: 3px 4px 8px;
+}
+
+.nunuy-admin-live-preview-heading > span {
+  color: var(--nunuy-admin-purple);
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.nunuy-admin-live-preview-heading > strong {
+  color: var(--nunuy-admin-ink);
+  font-family: var(--nunuy-heading, Georgia, serif);
+  font-size: 1.15rem;
+}
+
+.nunuy-admin-live-preview-heading > small {
+  color: #75697c;
+  font-size: .72rem;
+  line-height: 1.5;
+}
+
+.nunuy-admin-live-preview iframe {
+  display: block;
+  width: 100%;
+  height: min(78vh, 760px);
+  min-height: 520px;
+  border: 1px solid rgba(89, 65, 111, .14);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.admin-dashboard-nunuy .data-editor {
+  gap: 15px;
+}
+
+.admin-dashboard-nunuy .data-editor-object,
+.admin-dashboard-nunuy .data-editor-collection {
+  border-color: var(--nunuy-admin-line);
+  border-radius: 12px;
+  background: #fdfbfe;
+}
+
+.admin-dashboard-nunuy .data-editor-object > legend,
+.admin-dashboard-nunuy .data-editor-collection > legend {
+  color: var(--nunuy-admin-purple);
+}
+
+.admin-dashboard-nunuy .data-editor-array-item {
+  gap: 10px;
+  border-color: rgba(118, 81, 143, .16);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.admin-dashboard-nunuy .data-editor-field {
+  display: grid;
+  gap: 7px;
+  font-size: .78rem;
+  font-weight: 650;
+}
+
+.admin-dashboard-nunuy .data-editor-field > input[type="file"] {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px dashed rgba(118, 81, 143, .35);
+  border-radius: 9px;
+  background: #faf6fc;
+  color: #59416f;
+  font: inherit;
+}
+
+.admin-dashboard-nunuy .data-editor-media-hint {
+  color: #75697c;
+  font-size: .68rem;
+  font-weight: 400;
+}
+
+.admin-dashboard-nunuy .data-editor-add,
+.admin-dashboard-nunuy .data-editor-remove {
+  border-color: var(--nunuy-admin-line);
+  border-radius: 999px;
+}
+
+.admin-dashboard-nunuy .data-editor-add {
+  background: #76518f;
+  color: #fff;
+}
+
+.admin-dashboard-nunuy .data-editor-remove {
+  background: #fff;
+  color: #a33d32;
+}
+
 @media (max-width: 900px) {
   .admin-dashboard-nunuy .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nunuy-admin-edit-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .nunuy-admin-live-preview {
+    position: static;
+  }
+
+  .nunuy-admin-live-preview iframe {
+    height: 620px;
   }
 }
 
@@ -9079,6 +9236,15 @@ input {
 
   .nunuy-admin-home-preview {
     grid-template-columns: 1fr;
+  }
+
+  .nunuy-admin-live-preview {
+    padding: 10px;
+  }
+
+  .nunuy-admin-live-preview iframe {
+    height: 520px;
+    min-height: 420px;
   }
 
   .nunuy-admin-preview-image,

@@ -334,6 +334,13 @@ class FakeTestimonialCollection:
         item.update(update["$set"])
         return SimpleNamespace(modified_count=1)
 
+    async def delete_one(self, query):
+        index = next((index for index, item in enumerate(self.documents) if all(item.get(key) == value for key, value in query.items())), None)
+        if index is None:
+            return SimpleNamespace(deleted_count=0)
+        self.documents.pop(index)
+        return SimpleNamespace(deleted_count=1)
+
 
 def test_saved_midtrans_checkout_config_remains_midtrans(monkeypatch):
     config = copy.deepcopy(server.DEFAULT_BILLING_CONFIG)
@@ -961,7 +968,7 @@ def test_site_contact_config_is_shared_and_scope_protected(monkeypatch):
     ).status_code == 403
 
 
-def test_public_testimonial_requires_admin_approval_and_can_be_hidden(monkeypatch):
+def test_nunuy_testimonial_is_public_immediately_and_admin_can_hide_or_delete(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-secret-that-is-at-least-32-characters-long")
     testimonials = FakeTestimonialCollection()
     monkeypatch.setattr(server, "db", SimpleNamespace(testimonials=testimonials))
@@ -970,32 +977,33 @@ def test_public_testimonial_requires_admin_approval_and_can_be_hidden(monkeypatc
         "site": "nunuy",
         "name": "Alya dan Bima",
         "event": "Pernikahan · Bandung",
+        "phone": "081234567890",
+        "email": "alya@example.com",
         "message": "Tim membantu hari pernikahan kami berjalan lancar.",
         "rating": 5,
     }
 
     submitted = client.post("/api/public/testimonials", json=payload)
     assert submitted.status_code == 200
-    assert submitted.json()["status"] == "pending"
-    assert client.get("/api/public/testimonials/nunuy").json() == []
+    assert submitted.json()["status"] == "visible"
+    public_items = client.get("/api/public/testimonials/nunuy").json()
+    assert len(public_items) == 1
+    assert public_items[0]["name"] == payload["name"]
+    assert public_items[0]["image"] == ""
+    assert public_items[0]["video"] == ""
+    assert "phone" not in public_items[0]
+    assert "email" not in public_items[0]
 
     assert client.get("/api/admin/testimonials?site=nunuy").status_code == 401
+    assert client.delete(f"/api/admin/testimonials/{submitted.json()['id']}").status_code == 401
     admin_token = server.create_access_token("admin@example.com", role="admin")
     headers = {"Authorization": f"Bearer {admin_token}"}
     queued = client.get("/api/admin/testimonials?site=nunuy", headers=headers)
     assert queued.status_code == 200
     assert len(queued.json()) == 1
+    assert queued.json()[0]["phone"] == payload["phone"]
+    assert queued.json()[0]["email"] == payload["email"]
     testimonial_id = queued.json()[0]["id"]
-
-    approved = client.patch(
-        f"/api/admin/testimonials/{testimonial_id}",
-        headers=headers,
-        json={"status": "visible"},
-    )
-    assert approved.status_code == 200
-    public_items = client.get("/api/public/testimonials/nunuy").json()
-    assert len(public_items) == 1
-    assert public_items[0]["name"] == payload["name"]
 
     hidden = client.patch(
         f"/api/admin/testimonials/{testimonial_id}",
@@ -1004,6 +1012,11 @@ def test_public_testimonial_requires_admin_approval_and_can_be_hidden(monkeypatc
     )
     assert hidden.status_code == 200
     assert client.get("/api/public/testimonials/nunuy").json() == []
+
+    deleted = client.delete(f"/api/admin/testimonials/{testimonial_id}", headers=headers)
+    assert deleted.status_code == 200
+    assert deleted.json() == {"id": testimonial_id, "deleted": True}
+    assert client.get("/api/admin/testimonials?site=nunuy", headers=headers).json() == []
 
 
 def test_public_testimonial_validates_site_and_content(monkeypatch):
@@ -1017,6 +1030,188 @@ def test_public_testimonial_validates_site_and_content(monkeypatch):
     })
 
     assert response.status_code == 422
+
+
+def test_nunuy_public_testimonial_requires_phone_but_other_sites_do_not(monkeypatch):
+    testimonials = FakeTestimonialCollection()
+    monkeypatch.setattr(server, "db", SimpleNamespace(testimonials=testimonials))
+    client = TestClient(server.app)
+    payload = {
+        "site": "nunuy",
+        "name": "Alya dan Bima",
+        "event": "Pernikahan · Bandung",
+        "message": "Tim membantu hari pernikahan kami berjalan lancar.",
+        "rating": 5,
+    }
+
+    missing_phone = client.post("/api/public/testimonials", json=payload)
+    assert missing_phone.status_code == 422
+
+    payload["site"] = "gibrig"
+    submitted = client.post("/api/public/testimonials", json=payload)
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "pending"
+
+
+def test_nunuy_testimonials_are_saved_on_server_and_available_publicly(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-secret-that-is-at-least-32-characters-long")
+
+    class FakeNunuyTestimonialContent:
+        def __init__(self):
+            self.document = None
+
+        async def find_one(self, _query, _projection=None):
+            return copy.deepcopy(self.document)
+
+        async def update_one(self, _query, update, upsert=False):
+            assert upsert is True
+            self.document = copy.deepcopy(update["$set"])
+
+    content = FakeNunuyTestimonialContent()
+    monkeypatch.setattr(server, "db", SimpleNamespace(nunuy_testimonial_content=content))
+    client = TestClient(server.app)
+    testimonials = {
+        "label": "KATA MEREKA",
+        "title": "Cerita dari klien",
+        "description": "Pengalaman pelanggan.",
+        "items": [{
+            "active": True,
+            "name": "Alya dan Bima",
+            "text": "Tim membantu hari pernikahan kami berjalan lancar.",
+            "image": "https://api.example/media/testimonials/photo.webp",
+            "video": "https://api.example/media/testimonials/story.mp4",
+        }],
+    }
+
+    assert client.get("/api/public/nunuy-testimonials").json() == {"testimonials": None}
+    assert client.put("/api/admin/nunuy-testimonials", json={"testimonials": testimonials}).status_code == 401
+
+    gibrig_token = server.create_access_token("gibrig@example.com", role="admin", scope="gibrig")
+    assert client.put(
+        "/api/admin/nunuy-testimonials",
+        headers={"Authorization": f"Bearer {gibrig_token}"},
+        json={"testimonials": testimonials},
+    ).status_code == 403
+
+    nunuy_token = server.create_access_token("nunuy@example.com", role="admin", scope="nunuy")
+    saved = client.put(
+        "/api/admin/nunuy-testimonials",
+        headers={"Authorization": f"Bearer {nunuy_token}"},
+        json={"testimonials": testimonials},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["testimonials"]["items"][0]["video"] == testimonials["items"][0]["video"]
+    assert client.get("/api/public/nunuy-testimonials").json()["testimonials"]["items"][0] == {
+        **testimonials["items"][0],
+        "event": "",
+        "rating": 5,
+    }
+
+    rejected_data_url = client.put(
+        "/api/admin/nunuy-testimonials",
+        headers={"Authorization": f"Bearer {nunuy_token}"},
+        json={"testimonials": {**testimonials, "items": [{**testimonials["items"][0], "image": "data:image/png;base64,abc"}]}},
+    )
+    assert rejected_data_url.status_code == 422
+
+
+def test_nunuy_testimonial_media_upload_validates_access_and_serves_saved_files(tmp_path, monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-secret-that-is-at-least-32-characters-long")
+    monkeypatch.setattr(server, "TESTIMONIAL_MEDIA_DIRECTORY", tmp_path)
+    client = TestClient(server.app)
+    image = b"\x89PNG\r\n\x1a\n" + b"test-image"
+    video = b"\x00\x00\x00\x18ftypisom" + b"test-video"
+    nunuy_token = server.create_access_token("nunuy@example.com", role="admin", scope="nunuy")
+    headers = {
+        "Authorization": f"Bearer {nunuy_token}",
+        "Content-Type": "image/png",
+    }
+
+    assert client.post(
+        "/api/admin/testimonial-media/nunuy?media_type=image",
+        content=image,
+        headers={"Content-Type": "image/png"},
+    ).status_code == 401
+
+    gibrig_token = server.create_access_token("gibrig@example.com", role="admin", scope="gibrig")
+    denied = client.post(
+        "/api/admin/testimonial-media/nunuy?media_type=image",
+        content=image,
+        headers={"Authorization": f"Bearer {gibrig_token}", "Content-Type": "image/png"},
+    )
+    assert denied.status_code == 403
+
+    uploaded_image = client.post(
+        "/api/admin/testimonial-media/nunuy?media_type=image",
+        content=image,
+        headers=headers,
+    )
+    assert uploaded_image.status_code == 201
+    image_path = uploaded_image.json()["path"]
+    assert image_path.startswith("/media/testimonials/")
+    served_image = client.get(f"/api{image_path}")
+    assert served_image.status_code == 200
+    assert served_image.content == image
+    assert served_image.headers["content-type"] == "image/png"
+
+    uploaded_video = client.post(
+        "/api/admin/testimonial-media/nunuy?media_type=video",
+        content=video,
+        headers={"Authorization": f"Bearer {nunuy_token}", "Content-Type": "video/mp4"},
+    )
+    assert uploaded_video.status_code == 201
+    assert uploaded_video.json()["mediaType"] == "video"
+    assert client.get(f"/api{uploaded_video.json()['path']}").content == video
+
+    invalid_image = client.post(
+        "/api/admin/testimonial-media/nunuy?media_type=image",
+        content=b"not an image",
+        headers=headers,
+    )
+    assert invalid_image.status_code == 415
+    assert not list(tmp_path.glob(".*.upload"))
+
+
+def test_public_testimonial_can_include_optional_uploaded_media_without_exposing_contacts(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "TESTIMONIAL_MEDIA_DIRECTORY", tmp_path)
+    testimonials = FakeTestimonialCollection()
+    monkeypatch.setattr(server, "db", SimpleNamespace(testimonials=testimonials))
+    client = TestClient(server.app)
+
+    image = b"\x89PNG\r\n\x1a\n" + b"optional-photo"
+    video = b"\x00\x00\x00\x18ftypisom" + b"optional-video"
+    uploaded_image = client.post(
+        "/api/public/testimonial-media?media_type=image",
+        content=image,
+        headers={"Content-Type": "image/png"},
+    )
+    uploaded_video = client.post(
+        "/api/public/testimonial-media?media_type=video",
+        content=video,
+        headers={"Content-Type": "video/mp4"},
+    )
+    assert uploaded_image.status_code == 201
+    assert uploaded_video.status_code == 201
+
+    submitted = client.post("/api/public/testimonials", json={
+        "site": "nunuy",
+        "name": "Alya dan Bima",
+        "event": "Pernikahan · Bandung",
+        "phone": "081234567890",
+        "email": "alya@example.com",
+        "message": "Tim membantu hari pernikahan kami berjalan lancar.",
+        "rating": 5,
+        "image": uploaded_image.json()["path"],
+        "video": uploaded_video.json()["path"],
+    })
+    assert submitted.status_code == 200
+    assert submitted.json()["status"] == "visible"
+
+    public_items = client.get("/api/public/testimonials/nunuy").json()
+    assert public_items[0]["image"] == uploaded_image.json()["path"]
+    assert public_items[0]["video"] == uploaded_video.json()["path"]
+    assert "phone" not in public_items[0]
+    assert "email" not in public_items[0]
 
 
 def test_website_rating_stays_pending_until_published(monkeypatch):

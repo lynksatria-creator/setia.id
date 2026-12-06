@@ -2282,6 +2282,7 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   ]);
   expect(container.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('/nunuy/hero-bride.png');
   expect(container.querySelector('.nunuy-about-image img').getAttribute('src')).toBe('/nunuy/about-bride.png');
+  expect(container.querySelector('.nunuy-about-image figcaption')).toBeNull();
   expect(container.querySelector('.nunuy-home-testimonial-grid')).toBeNull();
   expect(container.querySelector('.nunuy-testimonials-empty')).not.toBeNull();
   expect(screen.getAllByText('Hubungi kami')).toHaveLength(3);
@@ -2315,11 +2316,12 @@ test('renders the Nunuy makeup experience with real-data disclaimers and booking
   expect(container.querySelector('.nunuy-footer .nunuy-footer-whatsapp-link')).toBeNull();
 });
 
-test('refreshes only legacy Nunuy default photos from saved CMS data', () => {
+test('refreshes only legacy Nunuy default photos from saved CMS data', async () => {
   localStorage.setItem('nunuy-cms', JSON.stringify({
     hero: { image: '/nunuy-makeup-hero.jpg' },
     about: { image: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?auto=format&fit=crop&w=1200&q=85' },
     gallery: {
+      disclaimer: 'Foto inspirasi ditampilkan sebagai referensi. Unggah dokumentasi karya dan foto yang telah mendapat izin melalui panel admin.',
       items: [
         {
           title: 'Soft Glam Pengantin',
@@ -2334,12 +2336,14 @@ test('refreshes only legacy Nunuy default photos from saved CMS data', () => {
   window.history.pushState({}, '', '/nunuy-nadhifa-wedding');
   const { container } = renderApp();
 
+  expect(await screen.findByRole('heading', { name: /pilihan awal untuk hari istimewa anda/i })).toBeDefined();
   expect(container.querySelector('.nunuy-hero-image img').getAttribute('src')).toBe('/nunuy/hero-bride.png');
   expect(container.querySelector('.nunuy-about-image img').getAttribute('src')).toBe('/nunuy/about-bride.png');
   expect([...container.querySelectorAll('.nunuy-gallery-item img')].map((image) => image.getAttribute('src'))).toEqual([
     '/nunuy/portfolio-bridal-1.png',
     '/uploads/custom-bridal.jpg',
   ]);
+  expect(container.querySelector('.nunuy-gallery .nunuy-disclaimer')).toHaveTextContent(/pasang iklan layanan anda/i);
 });
 
 test('Nunuy uses the provided brand logo and its own favicon', async () => {
@@ -2540,29 +2544,76 @@ test('stores Nunuy consultation details and provides the WhatsApp follow-up afte
   vi.unstubAllGlobals();
 });
 
-test('accepts public testimonials and explains they require approval', async () => {
+test('publishes Nunuy testimonials immediately without exposing contact details', async () => {
   const fetchMock = vi.fn(async (_url, options = {}) => ({
     ok: true,
     status: 200,
     headers: { get: () => 'application/json' },
-    json: async () => options.method === 'POST' ? { id: 'testimonial-1', status: 'pending' } : [],
+    json: async () => options.method === 'POST' ? { id: 'testimonial-1', status: 'visible' } : [],
   }));
   vi.stubGlobal('fetch', fetchMock);
   render(<PublicTestimonials site="nunuy" />);
 
   fireEvent.change(screen.getByLabelText('Nama'), { target: { value: 'Alya dan Bima' } });
+  fireEvent.change(screen.getByLabelText('Nomor HP'), { target: { value: '081234567890' } });
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alya@example.com' } });
   fireEvent.change(screen.getByLabelText('Acara atau layanan'), { target: { value: 'Pernikahan · Bandung' } });
   fireEvent.change(screen.getByLabelText('Cerita Anda'), { target: { value: 'Tim sangat membantu acara kami berjalan dengan lancar.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Kirim testimoni' }));
 
-  expect(await screen.findByRole('status')).toHaveTextContent(/akan ditampilkan setelah disetujui admin/i);
+  expect(await screen.findByRole('status')).toHaveTextContent(/langsung ditampilkan/i);
+  expect(screen.getByText('Alya dan Bima')).toBeDefined();
+  expect(screen.queryByText('081234567890')).toBeNull();
+  expect(screen.queryByText('alya@example.com')).toBeNull();
   const submission = fetchMock.mock.calls.find(([, options]) => options.method === 'POST');
   expect(JSON.parse(submission[1].body)).toMatchObject({
     site: 'nunuy',
     name: 'Alya dan Bima',
     event: 'Pernikahan · Bandung',
+    phone: '081234567890',
+    email: 'alya@example.com',
     rating: 5,
   });
+  vi.unstubAllGlobals();
+});
+
+test('accepts optional photo and video uploads with a Nunuy testimonial', async () => {
+  const imagePath = `/media/testimonials/${'a'.repeat(32)}.png`;
+  const videoPath = `/media/testimonials/${'b'.repeat(32)}.mp4`;
+  const fetchMock = vi.fn(async (url, options = {}) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => String(url).includes('/public/testimonial-media')
+      ? { path: options.headers.get('Content-Type') === 'image/png' ? imagePath : videoPath }
+      : options.method === 'POST'
+        ? { id: 'testimonial-media-1', status: 'visible' }
+        : [],
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<PublicTestimonials site="nunuy" />);
+
+  fireEvent.change(screen.getByLabelText('Nama'), { target: { value: 'Alya dan Bima' } });
+  fireEvent.change(screen.getByLabelText('Nomor HP'), { target: { value: '081234567890' } });
+  fireEvent.change(screen.getByLabelText('Acara atau layanan'), { target: { value: 'Pernikahan · Bandung' } });
+  fireEvent.change(screen.getByLabelText('Cerita Anda'), { target: { value: 'Tim sangat membantu acara kami berjalan dengan lancar.' } });
+  fireEvent.change(screen.getByLabelText('Foto (opsional)'), {
+    target: { files: [new File(['image'], 'foto.png', { type: 'image/png' })] },
+  });
+  fireEvent.change(screen.getByLabelText('Video (opsional)'), {
+    target: { files: [new File(['video'], 'video.mp4', { type: 'video/mp4' })] },
+  });
+  expect(screen.getByLabelText('Foto (opsional)').files).toHaveLength(1);
+  expect(screen.getByLabelText('Video (opsional)').files).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Kirim testimoni' }));
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/langsung ditampilkan/i);
+  expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/public/testimonial-media'))).toHaveLength(2);
+  expect(screen.getByLabelText('Video testimoni Alya dan Bima')).toBeDefined();
+  const submission = fetchMock.mock.calls.find(([url, options]) => (
+    String(url).endsWith('/public/testimonials') && options.method === 'POST'
+  ));
+  expect(JSON.parse(submission[1].body)).toMatchObject({ image: imagePath, video: videoPath });
   vi.unstubAllGlobals();
 });
 
@@ -2631,6 +2682,40 @@ test('admin can approve a submitted testimonial', async () => {
   expect(fetchMock.mock.calls.some(([url, options]) => (
     String(url).includes('/admin/testimonials/testimonial-1') && options.method === 'PATCH'
   ))).toBe(true);
+  vi.unstubAllGlobals();
+});
+
+test('admin can delete a testimonial', async () => {
+  const item = {
+    id: 'testimonial-delete-1',
+    site: 'nunuy',
+    name: 'Alya dan Bima',
+    event: 'Pernikahan',
+    phone: '081234567890',
+    email: 'alya@example.com',
+    message: 'Tim sangat membantu acara kami berjalan dengan lancar.',
+    rating: 5,
+    status: 'visible',
+  };
+  const fetchMock = vi.fn(async (_url, options = {}) => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => 'application/json' },
+    json: async () => options.method === 'DELETE' ? { id: item.id, deleted: true } : [item],
+  }));
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.stubGlobal('fetch', fetchMock);
+  render(<TestimonialModeration site="nunuy" token="admin-token" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Muat testimoni' }));
+  expect(await screen.findByText('Alya dan Bima')).toBeDefined();
+  expect(screen.getByText(/081234567890/)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Hapus' }));
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/berhasil dihapus/i);
+  expect(screen.queryByText('Alya dan Bima')).toBeNull();
+  expect(fetchMock.mock.calls.some(([, options]) => options.method === 'DELETE')).toBe(true);
+  confirmSpy.mockRestore();
   vi.unstubAllGlobals();
 });
 

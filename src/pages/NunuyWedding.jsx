@@ -354,7 +354,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
             </div>
           </div>
           {(data.about?.highlights || []).length ? <ul className="nunuy-about-highlights">{data.about.highlights.filter(Boolean).slice(0, 4).map((highlight, index) => <li key={`${highlight}-${index}`}><span aria-hidden="true">{['✧', '♡', '✿', '◇'][index]}</span>{highlight}</li>)}</ul> : null}
-          {data.about?.image ? <figure className="nunuy-about-image"><img src={data.about.image} alt={data.about.imageAlt || 'Inspirasi suasana pernikahan Nunuy Nadhifa Wedding'} loading="lazy" /><figcaption>Inspirasi visual · foto tim dan dokumentasi aktual dapat dikelola melalui panel admin.</figcaption></figure> : null}
+          {data.about?.image ? <figure className="nunuy-about-image"><img src={data.about.image} alt={data.about.imageAlt || 'Inspirasi suasana pernikahan Nunuy Nadhifa Wedding'} loading="lazy" /></figure> : null}
           <div className="nunuy-vision-mission">
             <article><span>{data.uiLabels?.visionLabel}</span><h3>{data.about?.visionTitle}</h3><p>{data.about?.visionDescription}</p></article>
             <article><span>{data.uiLabels?.missionLabel}</span><h3>{data.about?.missionTitle}</h3><p>{data.about?.missionDescription}</p></article>
@@ -451,6 +451,16 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
               <div className="nunuy-home-testimonial-grid">
                 {testimonials.slice(0, 3).map((item, index) => (
                   <article className="nunuy-home-testimonial-card" key={`${item.name}-${index}`}>
+                    {item.video ? (
+                      <video
+                        className="nunuy-home-testimonial-video"
+                        src={item.video}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label={`Video testimoni ${item.name}`}
+                      />
+                    ) : null}
                     <span className="nunuy-testimonial-stars" aria-label="5 dari 5 bintang">★★★★★</span>
                     <blockquote>“{item.text}”</blockquote>
                     <div className="nunuy-testimonial-author">
@@ -460,7 +470,7 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
                   </article>
                 ))}
               </div>
-            ) : <p className="nunuy-testimonials-empty">Testimoni klien akan tampil setelah tersedia dan mendapat persetujuan publikasi.</p>}
+            ) : <p className="nunuy-testimonials-empty">Belum ada testimoni. Bagikan pengalaman Anda melalui halaman testimoni.</p>}
           </section>
         ) : <PublicTestimonials
           site="nunuy"
@@ -522,20 +532,28 @@ const NunuyWedding = ({ data, whatsappNumber = '', whatsappMessage = '', phoneNu
       </main>
 
       <footer className="nunuy-footer">
-        <a className="nunuy-brand" href={path === nunuyBasePath ? '#home' : nunuyBasePath} aria-label={data.uiLabels?.brandHomeLabel}>
-          {data.logoImage ? <img className="nunuy-logo-image" src={data.logoImage} alt="" /> : <span className="nunuy-brand-flower" aria-hidden="true">✿</span>}
-          <span className="nunuy-brand-copy"><strong>{data.siteName || 'Nunuy Nadhifa Wedding'}</strong><small>{data.logo || 'WEDDING'}</small></span>
-        </a>
-        <p>{data.footer?.tagline}</p>
-        {phoneNumber ? <a href={`tel:${String(phoneNumber).replace(/[^\d+]/g, '')}`}>{phoneNumber}</a> : null}
-        {data.contact?.email ? <a href={`mailto:${data.contact.email}`}>{data.contact.email}</a> : null}
-        {data.contact?.address ? <address>{data.contact.address}</address> : null}
-        {data.contact?.instagram ? <a href={data.contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a> : null}
-        {data.contact?.facebook ? <a href={data.contact.facebook} target="_blank" rel="noopener noreferrer">Facebook</a> : null}
-        {data.contact?.tiktok ? <a href={data.contact.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a> : null}
-        <a href={getSiteUrl('aurora')}>Aurora Media</a>
-        <a href={path === nunuyBasePath ? '#home' : nunuyBasePath}>{data.footer?.backToTop} ↑</a>
-        <small>© {new Date().getFullYear()} {data.siteName}</small>
+        <div className="nunuy-footer-inner">
+          <div className="nunuy-footer-branding">
+            <a className="nunuy-brand" href={path === nunuyBasePath ? '#home' : nunuyBasePath} aria-label={data.uiLabels?.brandHomeLabel}>
+              {data.logoImage ? <img className="nunuy-logo-image" src={data.logoImage} alt="" /> : <span className="nunuy-brand-flower" aria-hidden="true">✿</span>}
+              <span className="nunuy-brand-copy"><strong>{data.siteName || 'Nunuy Nadhifa Wedding'}</strong><small>{data.logo || 'WEDDING'}</small></span>
+            </a>
+            <p>{data.footer?.tagline}</p>
+          </div>
+          <div className="nunuy-footer-contact" aria-label="Informasi kontak">
+            {phoneNumber ? <a href={`tel:${String(phoneNumber).replace(/[^\d+]/g, '')}`}>{phoneNumber}</a> : null}
+            {data.contact?.email ? <a href={`mailto:${data.contact.email}`}>{data.contact.email}</a> : null}
+            {data.contact?.address ? <address>{data.contact.address}</address> : null}
+          </div>
+          <nav className="nunuy-footer-links" aria-label="Tautan footer">
+            {data.contact?.instagram ? <a href={data.contact.instagram} target="_blank" rel="noopener noreferrer">Instagram</a> : null}
+            {data.contact?.facebook ? <a href={data.contact.facebook} target="_blank" rel="noopener noreferrer">Facebook</a> : null}
+            {data.contact?.tiktok ? <a href={data.contact.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a> : null}
+            <a href={getSiteUrl('aurora')}>Aurora Media</a>
+            <a href={path === nunuyBasePath ? '#home' : nunuyBasePath}>{data.footer?.backToTop} ↑</a>
+          </nav>
+          <small className="nunuy-footer-copyright">© {new Date().getFullYear()} {data.siteName}</small>
+        </div>
       </footer>
 
       {contactLink ? <a className="nunuy-floating-whatsapp" href={contactLink} target="_blank" rel="noopener noreferrer" aria-label={data.uiLabels?.whatsappLabel} title={data.uiLabels?.whatsappTitle}><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.6 4.2 1.7 6L0 24l6.4-1.7a11.8 11.8 0 0 0 5.7 1.5h.1c6.5 0 11.8-5.3 11.8-11.8a11.7 11.7 0 0 0-3.5-8.5ZM12.2 21.8a9.9 9.9 0 0 1-5-1.4l-.4-.2-3.8 1 1-3.7-.3-.4a9.8 9.8 0 0 1-1.5-5.2C2.2 6.5 6.7 2 12.2 2a9.7 9.7 0 0 1 7 2.9 9.8 9.8 0 0 1 2.9 7c0 5.5-4.5 9.9-9.9 9.9Zm5.5-7.4c-.3-.2-1.8-.9-2.1-1-.3-.1-.5-.2-.7.2-.2.3-.8 1-1 1.2-.2.2-.4.2-.7.1-.3-.2-1.3-.5-2.5-1.6-.9-.8-1.6-1.8-1.8-2.1-.2-.3 0-.5.1-.7l.5-.5.3-.5c.1-.2 0-.4 0-.6l-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.8s1.2 3.2 1.4 3.4c.2.2 2.4 3.7 5.9 5.2.8.3 1.4.5 1.9.6.8.2 1.5.2 2.1.1.7-.1 1.8-.7 2.1-1.4.3-.7.3-1.3.2-1.4-.1-.1-.3-.2-.6-.4Z" /></svg></a> : null}
