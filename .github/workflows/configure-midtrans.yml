@@ -1,0 +1,210 @@
+
+name: Configure AuroraMedia Midtrans
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure-midtrans:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Midtrans on VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
+          MIDTRANS_IS_SANDBOX: ${{ secrets.MIDTRANS_IS_SANDBOX }}
+        run: |
+          set -euo pipefail
+
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY MIDTRANS_SERVER_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Secret belum tersedia: $name"
+              exit 1
+            fi
+          done
+
+          MODE="${MIDTRANS_IS_SANDBOX:-true}"
+          if [[ "$MODE" != "true" && "$MODE" != "false" ]]; then
+            echo "::error::MIDTRANS_IS_SANDBOX harus true atau false."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "$VPS_SSH_KEY" > "$HOME/.ssh/auroramedia_key"
+          chmod 600 "$HOME/.ssh/auroramedia_key"
+
+          ssh-keyscan -H "$VPS_HOST" >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          cat > "$RUNNER_TEMP/configure.py" <<'PY'
+          import base64
+          import grp
+          import json
+          import os
+          import pathlib
+          import stat
+          import subprocess
+          import sys
+          import tempfile
+          import time
+          import urllib.error
+          import urllib.request
+          import uuid
+
+          env_path = pathlib.Path("/opt/auroramedia/app/backend/.env")
+          fields = sys.stdin.buffer.read().split(b"\0")
+
+          if len(fields) != 2:
+              raise SystemExit("Input Midtrans tidak lengkap.")
+
+          key, preferred = (x.decode("utf-8").strip() for x in fields)
+
+          if not key or preferred not in {"true", "false"}:
+              raise SystemExit("Server Key atau mode tidak valid.")
+
+          if any(ch.isspace() for ch in key):
+              raise SystemExit("Server Key mengandung spasi.")
+
+          endpoints = {
+              True: "https://api.sandbox.midtrans.com",
+              False: "https://api.midtrans.com",
+          }
+
+          accepted = []
+
+          for sandbox, endpoint in endpoints.items():
+              order_id = "NI-CONFIG-" + uuid.uuid4().hex
+              request = urllib.request.Request(
+                  f"{endpoint}/v2/{order_id}/status"
+              )
+              token = base64.b64encode((key + ":").encode()).decode()
+              request.add_header("Authorization", "Basic " + token)
+              request.add_header("Accept", "application/json")
+
+              try:
+                  with urllib.request.urlopen(request, timeout=15) as response:
+                      status = response.status
+              except urllib.error.HTTPError as error:
+                  status = error.code
+                  error.close()
+              except urllib.error.URLError:
+                  status = None
+
+              label = "Sandbox" if sandbox else "Production"
+              print(
+                  f"{label}: " + (f"HTTP {status}" if status is not None else "tidak dapat dihubungi"),
+                  file=sys.stderr
+              )
+
+              if status == 404 or (status is not None and 200 <= status < 300):
+                  accepted.append(sandbox)
+
+          if not accepted:
+              raise SystemExit(
+                  "Server Key tidak berhasil diverifikasi. "
+                  "Periksa apakah menggunakan Server Key yang benar."
+              )
+
+          preferred_sandbox = preferred == "true"
+          selected = preferred_sandbox if preferred_sandbox in accepted else accepted[0]
+          mode = "true" if selected else "false"
+
+          if not env_path.is_file() or env_path.is_symlink():
+              raise SystemExit("File backend .env tidak ditemukan atau tidak valid.")
+
+          values = {
+              "MIDTRANS_SERVER_KEY": key,
+              "MIDTRANS_IS_SANDBOX": mode,
+          }
+
+          output = []
+          found = set()
+
+          for line in env_path.read_text(encoding="utf-8").splitlines():
+              candidate = line.strip()
+              if candidate.startswith("export "):
+                  candidate = candidate[7:].lstrip()
+
+              name = candidate.split("=", 1)[0].strip() if "=" in candidate else ""
+
+              if name in values:
+                  if name not in found:
+                      output.append(name + "=" + values[name])
+                      found.add(name)
+              else:
+                  output.append(line)
+
+          for name, value in values.items():
+              if name not in found:
+                  output.append(name + "=" + value)
+
+          fd, temp_path = tempfile.mkstemp(
+              prefix=".midtrans-",
+              dir=str(env_path.parent)
+          )
+
+          try:
+              with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                  stream.write("\n".join(output) + "\n")
+                  stream.flush()
+                  os.fsync(stream.fileno())
+
+              os.chown(temp_path, 0, grp.getgrnam("auroramedia").gr_gid)
+              os.chmod(
+                  temp_path,
+                  stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP
+              )
+              os.replace(temp_path, env_path)
+          finally:
+              if os.path.exists(temp_path):
+                  os.unlink(temp_path)
+
+          subprocess.run(
+              ["systemctl", "restart", "auroramedia-api.service"],
+              check=True
+          )
+
+          subprocess.run(
+              ["systemctl", "is-active", "--quiet", "auroramedia-api.service"],
+              check=True
+          )
+
+          for attempt in range(15):
+              try:
+                  with urllib.request.urlopen(
+                      "http://127.0.0.1:8000/api/billing/config",
+                      timeout=5
+                  ) as response:
+                      config = json.load(response)
+
+                  if config.get("gateway_ready") is True:
+                      print(
+                          "Berhasil: Midtrans aktif pada API. Mode: "
+                          + ("Sandbox" if selected else "Production")
+                      )
+                      break
+              except Exception:
+                  pass
+
+              time.sleep(2)
+          else:
+              raise SystemExit("API belum mengonfirmasi gateway_ready.")
+          PY
+
+          SCRIPT_B64="$(base64 -w0 "$RUNNER_TEMP/configure.py")"
+
+          printf '%s\0%s' "$MIDTRANS_SERVER_KEY" "$MODE" | ssh \
+            -i "$HOME/.ssh/auroramedia_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            "$VPS_USER@$VPS_HOST" \
+            "sudo -n python3 -c 'import base64; exec(compile(base64.b64decode(\"$SCRIPT_B64\"), \"configure.py\", \"exec\"))'"
