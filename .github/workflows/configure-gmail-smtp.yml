@@ -1,0 +1,94 @@
+
+name: Configure AuroraMedia Gmail SMTP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure-gmail-smtp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Gmail SMTP on VPS
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          GMAIL_SMTP_APP_PASSWORD: ${{ secrets.GMAIL_SMTP_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY GMAIL_SMTP_APP_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Secret belum tersedia: $name"
+              exit 1
+            fi
+          done
+
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+
+          KEY_FILE="$HOME/.ssh/auroramedia_key"
+          printf '%s\n' "$VPS_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          ssh-keyscan -H "$VPS_HOST" >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          cat > "$RUNNER_TEMP/configure.py" <<'PY'
+          import os, pathlib, sys, tempfile, subprocess, grp
+
+          env_path = pathlib.Path("/opt/auroramedia/app/backend/.env")
+          if not env_path.is_file():
+              raise SystemExit("File backend .env tidak ditemukan.")
+
+          password = "".join(sys.stdin.read().split())
+          if len(password) != 16 or not password.isalnum():
+              raise SystemExit("Gmail App Password harus berupa 16 karakter.")
+
+          lines = env_path.read_text().splitlines()
+          result = []
+          found = False
+
+          for line in lines:
+              if line.startswith("GMAIL_SMTP_APP_PASSWORD="):
+                  if not found:
+                      result.append("GMAIL_SMTP_APP_PASSWORD=" + password)
+                      found = True
+              else:
+                  result.append(line)
+
+          if not found:
+              result.append("GMAIL_SMTP_APP_PASSWORD=" + password)
+
+          fd, temp = tempfile.mkstemp(dir=str(env_path.parent))
+          try:
+              with os.fdopen(fd, "w") as f:
+                  f.write("\n".join(result) + "\n")
+                  f.flush()
+                  os.fsync(f.fileno())
+              os.chown(temp, 0, grp.getgrnam("auroramedia").gr_gid)
+              os.chmod(temp, 0o640)
+              os.replace(temp, env_path)
+          finally:
+              if os.path.exists(temp):
+                  os.unlink(temp)
+
+          subprocess.run(["systemctl", "restart", "auroramedia-api.service"], check=True)
+          subprocess.run(["systemctl", "is-active", "--quiet", "auroramedia-api.service"], check=True)
+          print("Konfigurasi Gmail SMTP tersimpan dan API berhasil direstart.")
+          PY
+
+          SCRIPT_B64="$(base64 -w0 "$RUNNER_TEMP/configure.py")"
+
+          printf '%s' "$GMAIL_SMTP_APP_PASSWORD" | ssh \
+            -i "$KEY_FILE" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            "$VPS_USER@$VPS_HOST" \
+            "sudo -n python3 -c 'import base64; exec(compile(base64.b64decode(\"$SCRIPT_B64\"), \"configure.py\", \"exec\"))'"
