@@ -31,7 +31,7 @@ jobs:
       - name: Deploy to VPS via SSH
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOST: 103.247.11.48
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           MIDTRANS_SERVER_KEY: ${{ secrets.MIDTRANS_SERVER_KEY }}
@@ -47,8 +47,8 @@ jobs:
           META_WHATSAPP_PUBLIC_APP_URL: https://invite.auroramedia.online
         run: |
           set -euo pipefail
-          if [[ -z "$VPS_HOST" || -z "$VPS_USER" || -z "$VPS_SSH_KEY" ]]; then
-            echo "::error::Set VPS_HOST, VPS_USER, and VPS_SSH_KEY in repository Actions secrets."
+          if [[ -z "$VPS_USER" || -z "$VPS_SSH_KEY" ]]; then
+            echo "::error::Set VPS_USER and VPS_SSH_KEY in repository Actions secrets."
             exit 1
           fi
           if [[ -z "$GMAIL_SMTP_APP_PASSWORD" ]]; then
