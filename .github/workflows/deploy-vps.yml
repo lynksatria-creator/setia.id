@@ -70,6 +70,16 @@ jobs:
             exit 1
           fi
           chmod 600 "$known_hosts_file"
+          legacy_api_available="$(
+            ssh \
+              -o BatchMode=yes \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$known_hosts_file" \
+              -i "$key_file" \
+              "$VPS_USER@$VPS_HOST" \
+              'if test -f /opt/auroramedia-api/app/server.py; then printf true; else printf false; fi'
+          )"
 
           {
             printf '%s\n%s\n%s\n' "$GITHUB_TOKEN" "$GITHUB_REF" "$GITHUB_SHA"
@@ -108,6 +118,8 @@ jobs:
           git checkout --detach FETCH_HEAD
           bash deploy/scripts/provision-live-postgres.sh
           bash deploy/scripts/install-live-functions.sh
+          BACKEND_FILE=/opt/auroramedia-api/app/server.py
+          if [[ -f "$BACKEND_FILE" ]]; then
           mongo_target="$(python3 - <<'PY'
           import ipaddress
           import re
@@ -381,7 +393,6 @@ jobs:
               exit 1
               ;;
           esac
-          npm install
           api_python="$(python3 - <<'PY'
           import re
           import subprocess
@@ -415,9 +426,11 @@ jobs:
           if [[ "$mongo_target" == local ]]; then
             "$api_python" backend/provision_local_mongo_user.py "$mongo_port"
           fi
-          BACKEND_FILE=/opt/auroramedia-api/app/server.py
           cp -a "$BACKEND_FILE" "$BACKEND_FILE.bak-$(date +%Y%m%d%H%M%S)"
           cp -a backend/server.py "$BACKEND_FILE"
+          else
+            echo "Skipping the legacy Python API deployment because $BACKEND_FILE is absent."
+          fi
           VITE_BASE=/ npm run build
           cp -a dist/. /var/www/auroramedia-sites/current/
           domain_vhost=/etc/nginx/conf.d/allert.auroramedia.online.conf
@@ -477,6 +490,7 @@ jobs:
           curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
             https://allert.auroramedia.online/ |
             grep --quiet 'id="root"'
+          if [[ -f "$BACKEND_FILE" ]]; then
           systemctl restart auroramedia-api.service
           if ! curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads; then
             echo "::error::API health check failed. Recent service exception types and sanitized connection indicators:"
@@ -509,6 +523,9 @@ jobs:
           '
             exit 1
           fi
+          else
+            echo "Skipping the legacy Python API restart and health check because $BACKEND_FILE is absent."
+          fi
           REMOTE
           } | ssh \
             -o BatchMode=yes \
@@ -518,15 +535,14 @@ jobs:
             -i "$key_file" \
             "$VPS_USER@$VPS_HOST" 'IFS= read -r GITHUB_TOKEN; IFS= read -r DEPLOY_REF; IFS= read -r DEPLOY_SHA; export GITHUB_TOKEN DEPLOY_REF DEPLOY_SHA; exec bash -se'
 
-          midtrans_sandbox=""
-          if [[ -n "$MIDTRANS_SERVER_KEY" ]]; then
-            preferred_midtrans_sandbox="${MIDTRANS_IS_SANDBOX:-true}"
-            if [[ "$preferred_midtrans_sandbox" != "true" && "$preferred_midtrans_sandbox" != "false" ]]; then
-              echo "::error::MIDTRANS_IS_SANDBOX must be true or false."
-              exit 1
-            fi
+          midtrans_sandbox="${MIDTRANS_IS_SANDBOX:-true}"
+          if [[ "$midtrans_sandbox" != "true" && "$midtrans_sandbox" != "false" ]]; then
+            echo "::error::MIDTRANS_IS_SANDBOX must be true or false."
+            exit 1
+          fi
+          if [[ -n "$MIDTRANS_SERVER_KEY" && "$legacy_api_available" == true ]]; then
             midtrans_sandbox="$(
-              printf '%s\0%s' "$MIDTRANS_SERVER_KEY" "$preferred_midtrans_sandbox" |
+              printf '%s\0%s' "$MIDTRANS_SERVER_KEY" "$midtrans_sandbox" |
                 ssh \
                   -o BatchMode=yes \
                   -o IdentitiesOnly=yes \
@@ -539,7 +555,7 @@ jobs:
 
           if [[ -z "$MIDTRANS_SERVER_KEY" ]]; then
             echo "::warning::Midtrans is not configured. Add MIDTRANS_SERVER_KEY to Actions secrets; MIDTRANS_IS_SANDBOX defaults to true."
-          else
+          elif [[ "$legacy_api_available" == true ]]; then
             printf '%s\0%s' "$MIDTRANS_SERVER_KEY" "$midtrans_sandbox" |
               ssh \
                 -o BatchMode=yes \
@@ -556,41 +572,47 @@ jobs:
               -i "$key_file" \
               "$VPS_USER@$VPS_HOST" \
               'systemctl restart auroramedia-api.service && curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads && curl --fail --silent --show-error http://127.0.0.1:8000/api/billing/config | python3 -c "import json,sys; config=json.load(sys.stdin); print(\"Midtrans gateway ready\" if config.get(\"gateway_ready\") is True else \"Midtrans gateway key is unavailable to the API service\"); sys.exit(0 if config.get(\"gateway_ready\") is True else 1)"'
+          else
+            echo "Skipping legacy Python API Midtrans configuration because its application file is absent."
           fi
 
-          printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s' \
-            "$META_WHATSAPP_ACCESS_TOKEN" \
-            "$META_WHATSAPP_PHONE_NUMBER_ID" \
-            "$META_WHATSAPP_API_VERSION" \
-            "$META_WHATSAPP_TEMPLATE_NAME" \
-            "$META_WHATSAPP_TEMPLATE_LANGUAGE" \
-            "$META_WHATSAPP_WEBHOOK_VERIFY_TOKEN" \
-            "$META_WHATSAPP_APP_SECRET" \
-            "$META_WHATSAPP_PUBLIC_APP_URL" |
-            ssh \
-              -o BatchMode=yes \
-              -o IdentitiesOnly=yes \
-              -o StrictHostKeyChecking=yes \
-              -o UserKnownHostsFile="$known_hosts_file" \
-              -i "$key_file" \
-              "$VPS_USER@$VPS_HOST" 'python3 /opt/setia.id/backend/deploy_whatsapp_config.py'
+          if [[ "$legacy_api_available" == true ]]; then
+            printf '%s\0%s\0%s\0%s\0%s\0%s\0%s\0%s' \
+              "$META_WHATSAPP_ACCESS_TOKEN" \
+              "$META_WHATSAPP_PHONE_NUMBER_ID" \
+              "$META_WHATSAPP_API_VERSION" \
+              "$META_WHATSAPP_TEMPLATE_NAME" \
+              "$META_WHATSAPP_TEMPLATE_LANGUAGE" \
+              "$META_WHATSAPP_WEBHOOK_VERIFY_TOKEN" \
+              "$META_WHATSAPP_APP_SECRET" \
+              "$META_WHATSAPP_PUBLIC_APP_URL" |
+              ssh \
+                -o BatchMode=yes \
+                -o IdentitiesOnly=yes \
+                -o StrictHostKeyChecking=yes \
+                -o UserKnownHostsFile="$known_hosts_file" \
+                -i "$key_file" \
+                "$VPS_USER@$VPS_HOST" 'python3 /opt/setia.id/backend/deploy_whatsapp_config.py'
 
-          printf '%s' "$GMAIL_SMTP_APP_PASSWORD" |
+            printf '%s' "$GMAIL_SMTP_APP_PASSWORD" |
+              ssh \
+                -o BatchMode=yes \
+                -o IdentitiesOnly=yes \
+                -o StrictHostKeyChecking=yes \
+                -o UserKnownHostsFile="$known_hosts_file" \
+                -i "$key_file" \
+                "$VPS_USER@$VPS_HOST" 'python3 /opt/setia.id/backend/deploy_gmail_smtp_config.py'
             ssh \
               -o BatchMode=yes \
               -o IdentitiesOnly=yes \
               -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile="$known_hosts_file" \
               -i "$key_file" \
-              "$VPS_USER@$VPS_HOST" 'python3 /opt/setia.id/backend/deploy_gmail_smtp_config.py'
-          ssh \
-            -o BatchMode=yes \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile="$known_hosts_file" \
-            -i "$key_file" \
-            "$VPS_USER@$VPS_HOST" \
-            'systemctl restart auroramedia-api.service && curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads'
+              "$VPS_USER@$VPS_HOST" \
+              'systemctl restart auroramedia-api.service && curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads'
+          else
+            echo "Skipping legacy Python API integrations; LIVE secrets are configured separately."
+          fi
 
           midtrans_is_production=false
           if [[ -n "$MIDTRANS_SERVER_KEY" && "$midtrans_sandbox" == "false" ]]; then

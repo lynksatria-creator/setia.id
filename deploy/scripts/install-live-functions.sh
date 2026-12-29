@@ -14,7 +14,7 @@ npm --prefix services/functions run migrate
 unset DATABASE_URL
 
 if ! command -v func >/dev/null 2>&1; then
-  npm install --global azure-functions-core-tools@4 --unsafe-perm true
+  npm install --global --allow-scripts=azure-functions-core-tools azure-functions-core-tools@4
 fi
 func_path="$(command -v func)"
 if [[ -z "$func_path" ]]; then
