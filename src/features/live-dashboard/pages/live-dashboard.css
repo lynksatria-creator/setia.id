@@ -89,6 +89,16 @@
 .live-shell .fui-TableCell { color: var(--live-text) !important; }
 .live-shell .live-table-card [role="columnheader"] { color: var(--live-muted) !important; }
 .live-shell .live-table-card [role="cell"] { color: var(--live-text) !important; }
+.live-shell .live-table-card .fui-TableRow:hover,
+.live-shell .live-table-card .fui-TableRow:hover .fui-TableCell,
+.live-shell .live-table-card .fui-TableRow:focus-within,
+.live-shell .live-table-card .fui-TableRow:focus-within .fui-TableCell,
+.live-shell .live-table-card tr:hover,
+.live-shell .live-table-card tr:hover td,
+.live-shell .live-table-card tr:focus-within,
+.live-shell .live-table-card tr:focus-within td {
+  background-color: rgba(255,255,255,.045) !important;
+}
 .live-shell .live-table-card .fui-Button {
   color: var(--live-text) !important;
   border-color: var(--live-border) !important;
