@@ -18,6 +18,8 @@ import { normalizePortalAds } from './lib/portalAds';
 import { SEO_DEFAULTS } from './lib/seoSites';
 import { createWhatsAppUrl } from './lib/whatsapp';
 import { getRootRouteForHost, getSiteUrl, resolveBrandHref } from './lib/siteDomains';
+import LiveDashboard from './features/live-dashboard/pages/LiveDashboard';
+import LiveLogin from './features/live-dashboard/pages/LiveLogin';
 
 const Blog = lazy(() => import('./pages/Blog'));
 const BlogDetail = lazy(() => import('./pages/BlogDetail'));
@@ -3497,6 +3499,7 @@ const InvitationHome = ({ path = '/undangan' }) => {
 
 function AppContent() {
   const path = useWindowPath().replace(/\/+$/, '') || '/';
+  const isLiveAlertHost = window.location.hostname.toLowerCase() === 'allert.auroramedia.online';
   const adminScope = getAdminScope();
   const superAdminAuthenticated = adminScope === 'all';
   const canManageSite = (site) => superAdminAuthenticated || adminScope === site;
@@ -3504,6 +3507,17 @@ function AppContent() {
     sessionStorage.removeItem(SUPER_ADMIN_SESSION_KEY);
     navigate('/setia-creative-admin');
   };
+
+  if (path === '/login' || path === '/live/login') return <LiveLogin mode="login" />;
+  if (path === '/create-account' || path === '/register' || path === '/live/create-account' || path === '/live/register') return <LiveLogin mode="create" />;
+  if (path === '/home') return <PortalHome />;
+  if (path === '/live-dashboard' || path === '/live' || (path === '/' && isLiveAlertHost)) return <LiveDashboard initialPage="dashboard" />;
+  if (path === '/plans' || path === '/live/plans') return <LiveDashboard initialPage="plans" />;
+  if (path === '/history' || path === '/live/history') return <LiveDashboard initialPage="history" />;
+  if (path === '/settings' || path === '/live/settings') return <LiveDashboard initialPage="settings" />;
+  if (path === '/theme' || path === '/live/theme') return <LiveDashboard initialPage="theme" />;
+  if (path === '/overlay' || path === '/live/overlay') return <LiveDashboard initialPage="overlay" />;
+  if (path === '/admin/subscriptions' || path === '/live/admin/subscriptions') return <LiveDashboard initialPage="admin" />;
 
   if (path === '/undangan-auth') {
     const requestedPath = new URLSearchParams(window.location.search).get('next');

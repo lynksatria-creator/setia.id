@@ -1,0 +1,51 @@
+import type {
+  Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
+  SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId
+} from '../../../shared/types/entities.js';
+
+export interface AuthService {
+  requestOtp(email: string): Promise<{ expiresInSeconds: number; delivery: 'email' | 'development-console' }>;
+  verifyOtp(email: string, code: string): Promise<{ session: string; user: SessionUser }>;
+  authenticate(token: string | undefined): Promise<SessionUser>;
+}
+
+export interface SubscriptionService {
+  select(account: SessionUser, planId: SubscriptionPlanId): Promise<{ subscription: Subscription; checkoutRequired: boolean }>;
+  current(account: SessionUser): Promise<{ plan: SubscriptionPlan | null; status: string; startsAt: string | null; expiresAt: string | null }>;
+  checkout(account: SessionUser, subscriptionId: string): Promise<{ checkoutUrl: string; transactionId: string }>;
+  notify(payload: Record<string, string>): Promise<void>;
+  listActive(): Promise<{ accounts: Array<{ account: Account; subscription: Subscription; plan: SubscriptionPlan }>; nextCursor: null }>;
+  extend(accountId: string, administrator: SessionUser, term: '1_month' | '5_months' | '1_year', reason: string): Promise<{ subscription: Subscription; auditEntry: SubscriptionAuditEntry }>;
+}
+
+export interface GiftService {
+  today(accountId: string): Promise<{ total: number; giftCount: number; gifts: Gift[] }>;
+  history(accountId: string, limit: number, cursor?: string): Promise<{ gifts: Gift[]; nextCursor: string | null }>;
+  receive(accountId: string, input: { gifterName: string; message: string; amount: number; formattedAmount?: string; gifterPicture?: string; timestamp?: string }): Promise<Gift>;
+  replay(accountId: string, id: string): Promise<{ alert: Gift }>;
+}
+
+export interface QueueService {
+  list(accountId: string): Promise<{ items: QueueItem[]; paused: boolean }>;
+  update(accountId: string, id: string, action: 'pause' | 'resume' | 'repeat' | 'skip' | 'mark_read'): Promise<{ item: QueueItem | null; queue: QueueItem[] }>;
+}
+
+export interface SettingsService {
+  get(accountId: string): Promise<CreatorSettings>;
+  update(accountId: string, input: CreatorSettings): Promise<CreatorSettings>;
+}
+
+export interface PublicOverlayService {
+  getToken(accountId: string): Promise<string>;
+  getData(token: string): Promise<{ gifts: Gift[]; wallpaperUrl: string; publicMessage: string }>;
+}
+
+export interface ServiceRegistry {
+  auth: AuthService;
+  subscriptions: SubscriptionService;
+  gifts: GiftService;
+  queue: QueueService;
+  settings: SettingsService;
+  publicOverlay: PublicOverlayService;
+  healthCheck(): Promise<{ database: boolean; storage: boolean }>;
+}

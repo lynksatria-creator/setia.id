@@ -1,0 +1,302 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { AppError } from '../errors/AppError.js';
+import { config, isDevelopment } from '../config.js';
+import type { Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscription, SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId } from '../../../shared/types/entities.js';
+import type { ServiceRegistry } from './interfaces.js';
+import { deliverOtp } from './otpDelivery.js';
+import { createPostgresServices } from './postgresRegistry.js';
+
+const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
+  free_trial: { id: 'free_trial', name: 'Free Trial', price: 0, durationMonths: 0, free: true },
+  monthly: { id: 'monthly', name: 'Monthly', price: 90000, durationMonths: 1, free: false },
+  five_months: { id: 'five_months', name: 'Five Months', price: 300000, durationMonths: 5, free: false },
+  annual: { id: 'annual', name: 'Annual', price: 600000, durationMonths: 12, free: false }
+};
+const accounts = new Map<string, Account>();
+const tokens = new Map<string, SessionUser>();
+const otpCodes = new Map<string, { code: string; expiresAt: number; count: number; windowStart: number }>();
+const subscriptions: Subscription[] = [];
+const auditEntries: SubscriptionAuditEntry[] = [];
+const notifications = new Set<string>();
+const checkoutTransactions = new Map<string, { accountId: string; subscriptionId: string; orderId: string }>();
+interface AccountData {
+  settings: CreatorSettings;
+  queueItems: QueueItem[];
+  gifts: Gift[];
+}
+const dataByAccount = new Map<string, AccountData>();
+const publicOverlayTokens = new Map<string, string>();
+const accountsByPublicOverlayToken = new Map<string, string>();
+function getAccountData(accountId: string): AccountData {
+  let data = dataByAccount.get(accountId);
+  if (!data) {
+    data = {
+      settings: {
+        voice: 'Indonesian Clara',
+        volume: 78,
+        speechRate: 1,
+        incomingPaused: true,
+        overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
+        integration: {
+          enabled: false,
+          provider: 'Tako.id',
+          webhookUrl: '',
+          apiUrl: '',
+          apiKey: ''
+        }
+      },
+      queueItems: [],
+      gifts: []
+    };
+    dataByAccount.set(accountId, data);
+  }
+  return data;
+}
+
+function addMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  result.setMonth(result.getMonth() + months);
+  return result;
+}
+function newId(prefix: string): string { return `${prefix}_${randomUUID()}`; }
+function makeAccount(email: string): Account {
+  const existing = [...accounts.values()].find((item) => item.email === email);
+  if (existing) return existing;
+  const account: Account = { id: newId('acct'), email, createdAt: new Date().toISOString(), role: email === config.superAdminEmail ? 'super_admin' : 'user' };
+  accounts.set(account.id, account);
+  return account;
+}
+function sessionUser(account: Account): SessionUser { return { id: account.id, email: account.email, role: account.role }; }
+function requireAccountSubscription(accountId: string, subscriptionId: string): Subscription {
+  const subscription = subscriptions.find((item) => item.id === subscriptionId && item.accountId === accountId);
+  if (!subscription) throw new AppError(404, 'NOT_FOUND', 'Subscription was not found');
+  return subscription;
+}
+
+export const services: ServiceRegistry = {
+  auth: {
+    requestOtp: async (email) => {
+      const normalized = email.trim().toLowerCase();
+      const now = Date.now();
+      const previous = otpCodes.get(normalized);
+      if (previous && now - previous.windowStart < 60_000 && previous.count >= config.otpRateLimit) {
+        throw new AppError(429, 'RATE_LIMITED', 'Too many OTP requests. Try again later.');
+      }
+      const { code, delivery } = await deliverOtp(normalized);
+      otpCodes.set(normalized, { code, expiresAt: now + config.otpTtlSeconds * 1000, count: previous && now - previous.windowStart < 60_000 ? previous.count + 1 : 1, windowStart: previous && now - previous.windowStart < 60_000 ? previous.windowStart : now });
+      return { expiresInSeconds: config.otpTtlSeconds, delivery };
+    },
+    verifyOtp: async (email, code) => {
+      const normalized = email.trim().toLowerCase();
+      const entry = otpCodes.get(normalized);
+      if (!entry || entry.expiresAt < Date.now() || entry.code !== code) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
+      otpCodes.delete(normalized);
+      const account = makeAccount(normalized);
+      const user = sessionUser(account);
+      const session = randomBytes(32).toString('base64url');
+      tokens.set(session, user);
+      return { session, user };
+    },
+    authenticate: async (token) => {
+      const user = token ? tokens.get(token) : undefined;
+      if (!user) throw new AppError(401, 'UNAUTHORIZED', 'Authentication is required');
+      return user;
+    }
+  },
+  subscriptions: {
+    select: async (account, planId) => {
+      const plan = plans[planId];
+      if (plan.free && subscriptions.some((item) => item.accountId === account.id && item.planId === planId)) {
+        throw new AppError(409, 'CONFLICT', 'Free trial has already been used for this account');
+      }
+      const now = new Date();
+      const subscription: Subscription = {
+        id: newId('sub'), accountId: account.id, planId, status: plan.free ? 'active' : 'pending',
+        startsAt: plan.free ? now.toISOString() : null,
+        expiresAt: plan.free ? addMonths(now, 0).toISOString() : null,
+        createdAt: now.toISOString()
+      };
+      if (plan.free) subscription.expiresAt = new Date(now.getTime() + 7 * 86400000).toISOString();
+      subscriptions.push(subscription);
+      return { subscription, checkoutRequired: !plan.free };
+    },
+    current: async (account) => {
+      const sub = subscriptions.filter((item) => item.accountId === account.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      if (!sub) return { plan: null, status: 'none', startsAt: null, expiresAt: null };
+      if (sub.status === 'active' && sub.expiresAt && Date.parse(sub.expiresAt) <= Date.now()) sub.status = 'expired';
+      return { plan: plans[sub.planId], status: sub.status, startsAt: sub.startsAt, expiresAt: sub.expiresAt };
+    },
+    checkout: async (account, subscriptionId) => {
+      const sub = requireAccountSubscription(account.id, subscriptionId);
+      if (sub.status !== 'pending' || plans[sub.planId].free) throw new AppError(409, 'CONFLICT', 'Subscription is not awaiting payment');
+      const orderId = `setia-${sub.id}`;
+      if (isDevelopment) {
+        const transactionId = newId('txn');
+        checkoutTransactions.set(transactionId, { accountId: account.id, subscriptionId: sub.id, orderId });
+        return { checkoutUrl: `http://localhost:7071/api/payments/development-checkout/${transactionId}`, transactionId };
+      }
+      if (!config.midtransServerKey) throw new AppError(502, 'PAYMENT_FAILED', 'Payment provider is not configured');
+      try {
+        const endpoint = config.midtransIsProduction
+          ? 'https://app.midtrans.com/snap/v1/transactions'
+          : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            authorization: `Basic ${Buffer.from(`${config.midtransServerKey}:`).toString('base64')}`,
+            'content-type': 'application/json',
+            accept: 'application/json'
+          },
+          body: JSON.stringify({
+            transaction_details: { order_id: orderId, gross_amount: plans[sub.planId].price },
+            customer_details: { email: account.email },
+            item_details: [{ id: sub.planId, name: plans[sub.planId].name, price: plans[sub.planId].price, quantity: 1 }]
+          }),
+          signal: AbortSignal.timeout(10_000)
+        });
+        const result = await response.json() as { token?: string; redirect_url?: string; error_messages?: string[] };
+        if (!response.ok || !result.token || !result.redirect_url) {
+          throw new Error(result.error_messages?.join(', ') || `Midtrans responded with ${response.status}`);
+        }
+        checkoutTransactions.set(result.token, { accountId: account.id, subscriptionId: sub.id, orderId });
+        return { checkoutUrl: result.redirect_url, transactionId: result.token };
+      } catch (error) {
+        console.error('Midtrans checkout request failed', error);
+        throw new AppError(502, 'PAYMENT_FAILED', 'Could not create payment checkout');
+      }
+    },
+    notify: async (payload) => {
+      const transaction = [...checkoutTransactions.values()].find((item) => item.orderId === payload.order_id);
+      if (!transaction) throw new AppError(400, 'BAD_REQUEST', 'Unknown payment order');
+      const sub = requireAccountSubscription(transaction.accountId, transaction.subscriptionId);
+      if (notifications.has(payload.order_id)) return;
+      if (Number(payload.gross_amount) !== plans[sub.planId].price) throw new AppError(401, 'UNAUTHORIZED', 'Invalid payment amount');
+      if (!config.midtransServerKey) {
+        if (!isDevelopment) throw new AppError(401, 'UNAUTHORIZED', 'Payment signature could not be verified');
+        if (payload.signature_key !== 'development-signature') throw new AppError(401, 'UNAUTHORIZED', 'Invalid payment signature');
+      } else {
+        const expected = createHash('sha512').update(`${payload.order_id}${payload.status_code}${payload.gross_amount}${config.midtransServerKey}`).digest();
+        let provided: Buffer;
+        try { provided = Buffer.from(payload.signature_key, 'hex'); } catch { throw new AppError(401, 'UNAUTHORIZED', 'Invalid payment signature'); }
+        if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Invalid payment signature');
+        }
+      }
+      if (payload.transaction_status === 'settlement' || (payload.transaction_status === 'capture' && payload.fraud_status === 'accept')) {
+        const now = new Date();
+        sub.status = 'active';
+        sub.startsAt = now.toISOString();
+        sub.expiresAt = addMonths(now, plans[sub.planId].durationMonths).toISOString();
+        notifications.add(payload.order_id);
+      }
+    },
+    listActive: async () => ({
+      accounts: subscriptions.filter((sub) => sub.status === 'active' && !!sub.expiresAt && Date.parse(sub.expiresAt) > Date.now())
+        .map((subscription) => ({ account: accounts.get(subscription.accountId)!, subscription, plan: plans[subscription.planId] }))
+        .filter((item) => Boolean(item.account)),
+      nextCursor: null
+    }),
+    extend: async (accountId, administrator, term, reason) => {
+      if (administrator.role !== 'super_admin') throw new AppError(403, 'FORBIDDEN', 'Super-admin role is required');
+      const account = accounts.get(accountId);
+      if (!account) throw new AppError(404, 'NOT_FOUND', 'Account was not found');
+      const sub = subscriptions.filter((item) => item.accountId === accountId && item.status === 'active').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      if (!sub) throw new AppError(404, 'NOT_FOUND', 'Active subscription was not found');
+      const months = term === '1_month' ? 1 : term === '5_months' ? 5 : 12;
+      const beforeExpiresAt = sub.expiresAt;
+      const base = beforeExpiresAt && Date.parse(beforeExpiresAt) > Date.now() ? new Date(beforeExpiresAt) : new Date();
+      const afterExpiresAt = addMonths(base, months).toISOString();
+      sub.expiresAt = afterExpiresAt;
+      const auditEntry: SubscriptionAuditEntry = { id: newId('audit'), accountId, administratorId: administrator.id, reason, beforeExpiresAt, afterExpiresAt, createdAt: new Date().toISOString() };
+      auditEntries.push(auditEntry);
+      return { subscription: sub, auditEntry };
+    }
+  },
+  gifts: {
+    today: async (accountId) => {
+      const gifts = getAccountData(accountId).gifts;
+      const today = new Date().toDateString();
+      const todaysGifts = gifts.filter((gift) => new Date(gift.timestamp).toDateString() === today);
+      return { total: todaysGifts.reduce((sum, gift) => sum + gift.amount, 0), giftCount: todaysGifts.length, gifts: todaysGifts.slice(-20).reverse() };
+    },
+    history: async (accountId, limit, cursor) => {
+      const gifts = getAccountData(accountId).gifts;
+      const start = cursor ? Math.max(0, gifts.findIndex((gift) => gift.id === cursor) + 1) : 0;
+      const page = gifts.slice(start, start + limit).reverse();
+      return { gifts: page, nextCursor: start + limit < gifts.length ? gifts[start + limit].id : null };
+    },
+    receive: async (accountId, input) => {
+      const { gifts, queueItems } = getAccountData(accountId);
+      const timestamp = input.timestamp ?? new Date().toISOString();
+      const gift: Gift = { id: newId('gift'), gifter: input.gifterName, gift: input.formattedAmount ?? 'Gift', amount: input.amount, timestamp, state: 'replay_available', message: input.message };
+      gifts.push(gift);
+      queueItems.push({ id: newId('queue'), gifter: gift.gifter, gift: gift.gift, amount: gift.amount, time: new Date(timestamp).toLocaleTimeString('en-GB'), state: 'queued', text: gift.message });
+      return gift;
+    },
+    replay: async (accountId, id) => {
+      const gifts = getAccountData(accountId).gifts;
+      const gift = gifts.find((item) => item.id === id);
+      if (!gift) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
+      return { alert: gift };
+    }
+  },
+  queue: {
+    list: async (accountId) => {
+      const { queueItems, settings } = getAccountData(accountId);
+      return { items: [...queueItems], paused: settings.incomingPaused };
+    },
+    update: async (accountId, id, action) => {
+      const { queueItems, settings: currentSettings } = getAccountData(accountId);
+      if (action === 'pause' || action === 'resume') {
+        getAccountData(accountId).settings = { ...currentSettings, incomingPaused: action === 'pause' };
+        return { item: null, queue: [...queueItems] };
+      }
+      const item = queueItems.find((entry) => entry.id === id);
+      if (!item) throw new AppError(404, 'NOT_FOUND', 'Queue item was not found');
+      if (action === 'skip') queueItems.splice(queueItems.indexOf(item), 1);
+      if (action === 'repeat') queueItems.push({ ...item, id: newId('queue'), state: 'queued' });
+      if (action === 'mark_read') item.state = 'played';
+      return { item, queue: [...queueItems] };
+    }
+  },
+  settings: {
+    get: async (accountId) => getAccountData(accountId).settings,
+    update: async (accountId, input) => {
+      getAccountData(accountId).settings = input;
+      return input;
+    }
+  },
+  publicOverlay: {
+    getToken: async (accountId) => {
+      let token = publicOverlayTokens.get(accountId);
+      if (!token) {
+        token = randomBytes(32).toString('base64url');
+        publicOverlayTokens.set(accountId, token);
+        accountsByPublicOverlayToken.set(token, accountId);
+      }
+      return token;
+    },
+    getData: async (token) => {
+      const accountId = accountsByPublicOverlayToken.get(token);
+      if (!accountId) throw new AppError(404, 'NOT_FOUND', 'Public overlay link was not found');
+      const data = getAccountData(accountId);
+      return {
+        gifts: [...data.gifts].reverse().slice(0, 20),
+        wallpaperUrl: data.settings.overlay.wallpaperUrl,
+        publicMessage: data.settings.overlay.publicMessage
+      };
+    }
+  },
+  healthCheck: async () => ({ database: isDevelopment, storage: isDevelopment })
+};
+
+let postgresServices: ServiceRegistry | undefined;
+
+export function getServices(): ServiceRegistry {
+  if (config.databaseUrl) {
+    postgresServices ??= createPostgresServices(config.databaseUrl);
+    return postgresServices;
+  }
+  if (!isDevelopment) throw new Error('DATABASE_URL is required in production');
+  return services;
+}

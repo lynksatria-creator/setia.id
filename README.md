@@ -2,6 +2,12 @@
 
 Platform undangan digital yang dibangun dengan React dan Vite.
 
+## Setia LIVE Gift Alert
+
+Dashboard LIVE tersedia lokal di `/live` dan target production di `https://allert.auroramedia.online`. API memakai PostgreSQL ketika `DATABASE_URL` disetel; jalankan migrasi melalui `npm --prefix services/functions run migrate` sebelum memulai Functions. Development tanpa database memakai data sementara di memori dan OTP `123456`; jangan gunakan mode development untuk akun atau transaksi nyata. Production memerlukan secret SMTP dan konfigurasi Midtrans yang valid.
+
+Jangan membaca halaman publik Tako atau menganggap callback pembayaran sebagai event gift kreator. Riwayat dan total gift menerima event hanya melalui endpoint integrasi yang telah diotorisasi; aktifkan integrasi provider setelah memperoleh dokumentasi resminya. Jangan simpan kredensial di frontend atau repository.
+
 ## Portal.id
 
 Beranda `/` mengikuti referensi Portal.id: header ringkas, hero wedding dua kolom, tiga kartu website partner mendatar, testimoni dan rating terpublikasi dari Portal.id serta partner, dan footer ungu. Pengunjung memberi rating website dengan memilih satu hingga lima bintang; rating dikirim dan dibaca melalui API sesuai situs, sehingga rating yang disetujui tersedia di Portal.id dan halaman partner terkait. Halaman partner juga dapat menerima rating melalui API yang sama. Halaman `/beriklan` dan `/kontak` menyediakan informasi promosi dan kanal kontak langsung; `/faq` berisi jawaban atas pertanyaan umum. Partner default adalah Nunuy Nadhifa Wedding, Entertainment Musik, dan Undangan Digital; tautannya membuka tab baru dan dapat diubah di panel.

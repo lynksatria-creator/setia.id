@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { getServices } from '../src/services/registry.js';
+
+describe('development service registry', () => {
+  it('creates a session after OTP verification and keeps the code out of the request response', async () => {
+    const email = `test-${crypto.randomUUID()}@example.com`;
+    await expect(getServices().auth.requestOtp(email)).resolves.toEqual({
+      expiresInSeconds: 600,
+      delivery: 'development-console'
+    });
+
+    const result = await getServices().auth.verifyOtp(email, '123456');
+    expect(result.session).toBeTruthy();
+    expect(result.user.email).toBe(email);
+    await expect(getServices().auth.authenticate(result.session)).resolves.toEqual(result.user);
+    await expect(getServices().auth.verifyOtp(email, '123456')).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it('activates a free trial immediately and a paid subscription only after a verified notification', async () => {
+    const email = `subscriber-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    const { user } = await getServices().auth.verifyOtp(email, '123456');
+
+    const freeTrial = await getServices().subscriptions.select(user, 'free_trial');
+    expect(freeTrial.checkoutRequired).toBe(false);
+    expect(freeTrial.subscription.status).toBe('active');
+    expect(Date.parse(freeTrial.subscription.expiresAt!) - Date.parse(freeTrial.subscription.startsAt!)).toBe(7 * 86400000);
+    await expect(getServices().subscriptions.select(user, 'free_trial')).rejects.toMatchObject({ statusCode: 409 });
+
+    const paid = await getServices().subscriptions.select(user, 'monthly');
+    expect(paid.checkoutRequired).toBe(true);
+    await getServices().subscriptions.checkout(user, paid.subscription.id);
+    await expect(getServices().subscriptions.notify({
+      order_id: `setia-${paid.subscription.id}`, status_code: '200', gross_amount: '90000',
+      signature_key: 'invalid', transaction_status: 'settlement'
+    })).rejects.toMatchObject({ statusCode: 401 });
+    expect(paid.subscription.status).toBe('pending');
+
+    const notification = {
+      order_id: `setia-${paid.subscription.id}`, status_code: '200', gross_amount: '90000',
+      signature_key: 'development-signature', transaction_status: 'settlement'
+    };
+    await getServices().subscriptions.notify(notification);
+    await getServices().subscriptions.notify(notification);
+    expect(paid.subscription.status).toBe('active');
+  });
+
+  it('reports the automatically initialized in-memory development adapters healthy', async () => {
+    const health = await getServices().healthCheck();
+    expect(health.database).toBe(true);
+    expect(health.storage).toBe(true);
+  });
+
+  it('keeps gift and settings data isolated between authenticated accounts', async () => {
+    const firstEmail = `first-${crypto.randomUUID()}@example.com`;
+    const secondEmail = `second-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(firstEmail);
+    await getServices().auth.requestOtp(secondEmail);
+    const first = await getServices().auth.verifyOtp(firstEmail, '123456');
+    const second = await getServices().auth.verifyOtp(secondEmail, '123456');
+
+    const gift = await getServices().gifts.receive(first.user.id, {
+      gifterName: 'Creator fan', amount: 10, message: 'Hello'
+    });
+    expect((await getServices().gifts.history(first.user.id, 10)).gifts).toHaveLength(1);
+    expect((await getServices().gifts.history(second.user.id, 10)).gifts).toHaveLength(0);
+    await expect(getServices().gifts.replay(second.user.id, gift.id)).rejects.toMatchObject({ statusCode: 404 });
+
+    const updated = { ...(await getServices().settings.get(first.user.id)), voice: 'Test voice' };
+    await getServices().settings.update(first.user.id, updated);
+    expect((await getServices().settings.get(second.user.id)).voice).not.toBe('Test voice');
+  });
+
+  it('shares the account public gift view across separate sessions', async () => {
+    const email = `public-view-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    const firstDevice = await getServices().auth.verifyOtp(email, '123456');
+    await getServices().auth.requestOtp(email);
+    const secondDevice = await getServices().auth.verifyOtp(email, '123456');
+
+    expect(secondDevice.user.id).toBe(firstDevice.user.id);
+    const settings = await getServices().settings.get(firstDevice.user.id);
+    await getServices().settings.update(firstDevice.user.id, {
+      ...settings,
+      overlay: {
+        ...settings.overlay,
+        wallpaperUrl: 'https://example.com/background.jpg',
+        publicMessage: 'Welcome to my live stream'
+      }
+    });
+    await getServices().gifts.receive(secondDevice.user.id, {
+      gifterName: 'Public viewer',
+      amount: 25,
+      message: 'Hello from another device'
+    });
+
+    const token = await getServices().publicOverlay.getToken(firstDevice.user.id);
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      wallpaperUrl: 'https://example.com/background.jpg',
+      publicMessage: 'Welcome to my live stream',
+      gifts: [{ gifter: 'Public viewer', message: 'Hello from another device' }]
+    });
+  });
+});

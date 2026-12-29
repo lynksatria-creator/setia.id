@@ -1,0 +1,606 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
+import {
+  Avatar, Badge, Body1, Button, Card, CardHeader, Caption1, Field, FluentProvider, Input,
+  Menu, MenuButton, MenuItem, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody,
+  Select, Skeleton, SkeletonItem, Switch, Table, TableBody, TableCell, TableHeader,
+  TableHeaderCell, TableRow, Tab, TabList, Toolbar, ToolbarButton, createLightTheme
+} from '@fluentui/react-components';
+import type { BrandVariants } from '@fluentui/react-components';
+import {
+  ArrowRepeatAllRegular, CalendarRegular, CheckmarkRegular, GiftRegular, HistoryRegular, PaintBrushRegular,
+  HomeRegular, MicRegular, PauseRegular, PlayRegular, SettingsRegular, SkipForward30Regular,
+  VideoRegular
+} from '@fluentui/react-icons';
+import { api, signOutUser } from '../../../api';
+import { readThemeBackground, saveThemeBackground, uploadedBackgroundKey } from '../themeStorage';
+import type {
+  AdminAccount, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
+} from '../../../api';
+import './live-dashboard.css';
+
+const brandRamp: BrandVariants = {
+  10: '#1b1015', 20: '#33202a', 30: '#4a2a36', 40: '#673746', 50: '#844655', 60: '#9f5869',
+  70: '#bb6a7b', 80: '#d37b91', 90: '#ed9aae', 100: '#f3acbd', 110: '#f7becb',
+  120: '#facdda', 130: '#fcdce5', 140: '#fdebf0', 150: '#fff5f7', 160: '#ffffff'
+};
+const theme = createLightTheme(brandRamp);
+
+export type PageKey = 'dashboard' | 'plans' | 'history' | 'settings' | 'theme' | 'overlay' | 'admin';
+type LiveThemeId = 'rose-elegant' | 'midnight-blue' | 'emerald' | 'sunset' | 'monochrome' | 'custom';
+type LiveAnimation = 'none' | 'fade' | 'float' | 'pulse';
+interface CustomTheme {
+  background: string;
+  accent: string;
+  animation: LiveAnimation;
+}
+
+const themeOptions: Array<{ id: LiveThemeId; name: string; accent: string }> = [
+  { id: 'rose-elegant', name: 'Rose Elegan', accent: '#ed9aae' },
+  { id: 'midnight-blue', name: 'Midnight Blue', accent: '#79a9ff' },
+  { id: 'emerald', name: 'Emerald Luxe', accent: '#62d6ae' },
+  { id: 'sunset', name: 'Golden Sunset', accent: '#f0a86b' },
+  { id: 'monochrome', name: 'Silver Monochrome', accent: '#d9dde4' },
+  { id: 'custom', name: 'Tema Custom', accent: '#ed9aae' }
+];
+
+const loadStoredTheme = (): LiveThemeId => {
+  const stored = window.localStorage.getItem('setia-live-theme');
+  return themeOptions.some((theme) => theme.id === stored) ? stored as LiveThemeId : 'rose-elegant';
+};
+
+const loadCustomTheme = (): CustomTheme => {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem('setia-live-custom-theme') ?? '{}') as Partial<CustomTheme>;
+    return {
+      background: stored.background || '#120f12',
+      accent: stored.accent || '#ed9aae',
+      animation: stored.animation || 'float'
+    };
+  } catch {
+    return { background: '#120f12', accent: '#ed9aae', animation: 'float' };
+  }
+};
+
+const liveRoutePrefix = window.location.hostname.toLowerCase() === 'allert.auroramedia.online' ? '' : '/live';
+const routes: Record<PageKey, string> = {
+  dashboard: `${liveRoutePrefix}/`,
+  plans: `${liveRoutePrefix}/plans`,
+  history: `${liveRoutePrefix}/history`,
+  settings: `${liveRoutePrefix}/settings`,
+  theme: `${liveRoutePrefix}/theme`,
+  overlay: `${liveRoutePrefix}/overlay`,
+  admin: `${liveRoutePrefix}/admin/subscriptions`
+};
+const signInRoute = `${liveRoutePrefix}/login`;
+const createAccountRoute = `${liveRoutePrefix}/create-account`;
+const money = (amount: number) => `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
+const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Pending payment';
+
+export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPage?: PageKey }) {
+  const [page, setPage] = useState<PageKey>(initialPage);
+  const [themeId, setThemeId] = useState<LiveThemeId>(loadStoredTheme);
+  const [customTheme, setCustomTheme] = useState<CustomTheme>(loadCustomTheme);
+  const [customBackgroundUrl, setCustomBackgroundUrl] = useState('');
+  const [themeUploadStatus, setThemeUploadStatus] = useState('');
+  const [user, setUser] = useState<User | null>(null);
+  const [gifts, setGifts] = useState<GiftRecord[]>([]);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [settings, setSettings] = useState<CreatorSettings | null>(null);
+  const [publicOverlayLink, setPublicOverlayLink] = useState('');
+  const [subscription, setSubscription] = useState<Awaited<ReturnType<typeof api.getCurrentSubscription>> | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [accounts, setAccounts] = useState<AdminAccount[]>([]);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [reason, setReason] = useState('Creator support extension');
+  const [term, setTerm] = useState<SubscriptionTerm>('1-month');
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => setPage(initialPage), [initialPage]);
+
+  useEffect(() => {
+    if (themeId !== 'custom' || customTheme.background !== uploadedBackgroundKey) {
+      setCustomBackgroundUrl('');
+      return;
+    }
+    let activeUrl = '';
+    let cancelled = false;
+    void readThemeBackground().then((blob) => {
+      if (!blob || cancelled) return;
+      activeUrl = URL.createObjectURL(blob);
+      setCustomBackgroundUrl(activeUrl);
+    }).catch((caught) => {
+      if (!cancelled) setThemeUploadStatus(caught instanceof Error ? caught.message : 'Gambar tema gagal dimuat.');
+    });
+    return () => {
+      cancelled = true;
+      if (activeUrl) URL.revokeObjectURL(activeUrl);
+    };
+  }, [themeId, customTheme.background]);
+
+  const setTheme = (next: LiveThemeId) => {
+    setThemeId(next);
+    window.localStorage.setItem('setia-live-theme', next);
+  };
+
+  const setCustomThemeValue = (patch: Partial<CustomTheme>) => {
+    setCustomTheme((current) => {
+      const next = { ...current, ...patch };
+      window.localStorage.setItem('setia-live-custom-theme', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const load = async (target = page) => {
+    setLoading(true);
+    setError('');
+    setNotice('');
+    if (target === 'theme') {
+      setLoading(false);
+      return;
+    }
+    try {
+      const [currentUser, currentSubscription] = await Promise.all([
+        api.getCurrentUser(),
+        api.getCurrentSubscription()
+      ]);
+      setUser(currentUser);
+      setSubscription(currentSubscription);
+      if (target === 'dashboard') {
+        const [today, queueResult] = await Promise.all([api.getTodayGifts(), api.getQueue()]);
+        setGifts(today.gifts);
+        setQueue(queueResult.items);
+      } else if (target === 'history') {
+        setGifts((await api.getGiftHistory()).gifts);
+      } else if (target === 'settings' || target === 'overlay') {
+        const [currentSettings, shareLink] = await Promise.all([api.getSettings(), api.getPublicOverlayLink()]);
+        setSettings(currentSettings);
+        setPublicOverlayLink(shareLink);
+      } else if (target === 'plans') {
+        setPlans(await api.getPlans());
+      } else if (target === 'admin') {
+        if (currentUser?.role !== 'super_admin') throw new Error('Super admin access is required.');
+        setAccounts((await api.getAdminAccounts('active')).accounts);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to load live data.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(page); }, [page]);
+
+  const navigate = (next: PageKey) => {
+    setPage(next);
+    window.history.pushState({}, '', routes[next]);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+
+  const updateAction = async (action: QueueAction) => {
+    const target = queue[0];
+    if (!target && action !== 'pause' && action !== 'resume') return;
+    try {
+      await api.updateQueue(target?.id ?? '', action);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Queue action failed.');
+    }
+  };
+
+  const selectPlan = async (planId: PlanId) => {
+    try {
+      const result = await api.selectPlan(planId);
+      setSubscription(result.subscription);
+      if (result.checkoutRequired) {
+        const checkout = await api.createCheckout(result.subscription.id);
+        setNotice(`Checkout prepared (${checkout.transactionId}). Subscription access starts after verified payment.`);
+      } else {
+        setNotice('Your 7-day free trial is active. Enjoy your live session!');
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to select plan.');
+    }
+  };
+
+  const extend = async (account: AdminAccount) => {
+    try {
+      const result = await api.extendAccount(account.id, { term, reason });
+      setAccounts((current) => current.map((entry) => entry.id === account.id
+        ? { ...entry, expiresAt: result.subscription.expiresAt ?? entry.expiresAt }
+        : entry));
+      setAuditEntries((current) => [result.auditEntry, ...current]);
+      setNotice(`Access extended for ${account.email}; an audit entry has been recorded.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to extend access.');
+    }
+  };
+
+  const logout = () => {
+    signOutUser();
+    setUser(null);
+    window.history.pushState({}, '', signInRoute);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  };
+
+  const navItems = [
+    { key: 'dashboard' as const, label: 'Live Dashboard', icon: <HomeRegular /> },
+    { key: 'plans' as const, label: 'Plans & billing', icon: <CalendarRegular /> },
+    { key: 'history' as const, label: 'Gift History', icon: <HistoryRegular /> },
+    { key: 'settings' as const, label: 'Speech & Overlay', icon: <SettingsRegular /> },
+    { key: 'theme' as const, label: 'Pengaturan Tema', icon: <PaintBrushRegular /> },
+    { key: 'overlay' as const, label: 'Transparent Overlay', icon: <VideoRegular /> },
+    ...(user?.role === 'super_admin' ? [{ key: 'admin' as const, label: 'Admin subscriptions', icon: <CheckmarkRegular /> }] : [])
+  ];
+  const pageTitle: Record<PageKey, string> = {
+    dashboard: 'Live Dashboard', plans: 'Choose your plan', history: 'Gift History',
+    settings: 'Speech & Overlay Settings', theme: 'Pengaturan Tema', overlay: 'Transparent Overlay', admin: 'Active subscriptions'
+  };
+  const total = useMemo(() => gifts.reduce((sum, gift) => sum + gift.amount, 0), [gifts]);
+
+  return (
+    <FluentProvider theme={theme}>
+      <div
+        className={`live-shell live-theme-${themeId} live-animation-${customTheme.animation}${page === 'overlay' ? ' live-shell-overlay' : ''}`}
+        style={themeId === 'custom' ? ({
+          '--live-coral': customTheme.accent,
+          '--live-bg': customTheme.background,
+          ...((customTheme.background.startsWith('http') || customTheme.background === uploadedBackgroundKey) ? {
+            backgroundImage: `linear-gradient(rgba(12,9,12,.72), rgba(12,9,12,.88)), url("${customTheme.background.startsWith('http') ? customTheme.background : customBackgroundUrl}")`
+          } : { background: customTheme.background })
+        } as CSSProperties) : undefined}
+      >
+        {page === 'overlay' ? <OverlayView /> : <>
+        <header className="live-header">
+          <a className="live-brand" href="/" onClick={(event) => { event.preventDefault(); navigate('dashboard'); }}>
+            <span className="live-brand-mark"><MicRegular /></span><span><small>LIVE GIFT ALERT</small></span>
+          </a>
+          <Toolbar>
+            <Badge appearance="tint" color={user ? 'success' : 'warning'}>{user ? 'Signed in' : 'Guest'}</Badge>
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <MenuButton icon={<Avatar name={user?.email ?? 'Guest'} size={30} />}>{user?.email ?? 'Guest creator'}</MenuButton>
+              </MenuTrigger>
+              <MenuPopover><MenuList>
+                {user ? <MenuItem onClick={logout}>Sign out</MenuItem> : <MenuItem onClick={() => { window.history.pushState({}, '', signInRoute); window.dispatchEvent(new PopStateEvent('popstate')); }}>Sign in</MenuItem>}
+                <MenuItem onClick={() => { window.history.pushState({}, '', createAccountRoute); window.dispatchEvent(new PopStateEvent('popstate')); }}>Create account</MenuItem>
+              </MenuList></MenuPopover>
+            </Menu>
+          </Toolbar>
+        </header>
+        <div className="live-layout">
+          <aside className="live-sidebar">
+            <Caption1 className="live-sidebar-label">Workspace</Caption1>
+            <nav className="live-nav" aria-label="Live dashboard navigation">
+              {navItems.map((item) => (
+                <button type="button" key={item.key} className={`live-nav-item${page === item.key ? ' active' : ''}`} onClick={() => navigate(item.key)}>
+                  {item.icon}<span>{item.label}</span>
+                </button>
+              ))}
+            </nav>
+            <Card className="live-plan-card">
+              <CardHeader header={<Body1>{subscription?.plan.name ?? 'Free Trial'}</Body1>} />
+              <Caption1>{subscription?.status === 'active' ? `Active through ${dateLabel(subscription.expiresAt)}` : 'Select a plan to unlock creator tools'}</Caption1>
+              <Button appearance="secondary" size="small" onClick={() => navigate('plans')}>Manage plan</Button>
+            </Card>
+          </aside>
+          <main className="live-main">
+            <div className="live-page-heading">
+              <div><Caption1 className="live-eyebrow">CREATOR CONSOLE / {page === 'admin' ? 'ADMIN' : 'LIVE'}</Caption1><h1>{pageTitle[page]}</h1></div>
+              {page === 'dashboard' && <Badge appearance="tint" color="informative">LIVE</Badge>}
+            </div>
+            {notice && <MessageBar intent="success"><MessageBarBody>{notice}</MessageBarBody></MessageBar>}
+            {loading ? (
+              <div className="live-loading"><Skeleton><SkeletonItem /><SkeletonItem /><SkeletonItem /></Skeleton></div>
+            ) : error ? (
+              <MessageBar intent="error"><MessageBarBody>{error}
+                <Button appearance="secondary" size="small" onClick={() => void load()}>Retry</Button>
+                {error.toLowerCase().includes('auth') && <Button appearance="primary" size="small" onClick={() => {
+                  window.history.pushState({}, '', signInRoute);
+                  window.dispatchEvent(new PopStateEvent('popstate'));
+                }}>Sign in</Button>}
+              </MessageBarBody></MessageBar>
+            ) : page === 'dashboard' ? (
+              <>
+                <div className="live-kpis">
+                  <Card className="live-kpi"><span className="live-kpi-icon"><GiftRegular /></span><Caption1>Today&apos;s total</Caption1><strong>{money(total)}</strong><Caption1>Gift value this session</Caption1></Card>
+                  <Card className="live-kpi"><span className="live-kpi-icon"><CalendarRegular /></span><Caption1>Gift count</Caption1><strong>{gifts.length}</strong><Caption1>Events received today</Caption1></Card>
+                  <Card className="live-kpi"><span className="live-kpi-icon"><MicRegular /></span><Caption1>Speech queue</Caption1><strong>{queue.length}</strong><Caption1>{queue.filter((item) => item.state === 'queued').length} waiting · {queue.some((item) => item.state === 'speaking') ? '1 speaking' : 'idle'}</Caption1></Card>
+                </div>
+                <section className="live-content-grid">
+                  <Card className="live-panel">
+                    <CardHeader header={<div><Caption1 className="live-section-kicker">PLAYBACK</Caption1><h2>Incoming queue</h2></div>} action={<Badge appearance="tint" color="warning">{queue.length} ITEMS</Badge>} />
+                    {queue.length === 0 ? <EmptyState title="Queue is empty" body="New gift messages will appear here." action={() => navigate('overlay')} actionLabel="Open overlay" /> :
+                      <div className="live-queue-list">{queue.map((item, index) => <div key={item.id} className="live-queue-item">
+                        <span className="live-queue-rank">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="live-person-initial">{item.gifter.slice(0, 1)}</span>
+                        <div className="live-queue-copy"><strong>{item.gifter}</strong><span>{item.gift} · {item.amount.toLocaleString('id-ID')} coins</span><small>{item.text}</small></div>
+                        <Badge appearance="tint" color={item.state === 'speaking' ? 'success' : 'warning'}>{item.state}</Badge>
+                      </div>)}</div>}
+                  </Card>
+                  <Card className="live-panel live-table-card">
+                    <CardHeader header={<div><Caption1 className="live-section-kicker">RECENT EVENTS</Caption1><h2>Gift activity</h2></div>} action={<Button appearance="subtle" onClick={() => navigate('history')}>View all →</Button>} />
+                    <GiftTable gifts={gifts} compact />
+                  </Card>
+                </section>
+                <Toolbar className="live-action-bar">
+                  <ToolbarButton icon={<PauseRegular />} onClick={() => void updateAction('pause')}>Pause speech</ToolbarButton>
+                  <ToolbarButton icon={<PlayRegular />} onClick={() => void updateAction('resume')}>Resume</ToolbarButton>
+                  <ToolbarButton icon={<ArrowRepeatAllRegular />} onClick={() => void updateAction('repeat')}>Repeat</ToolbarButton>
+                  <ToolbarButton icon={<SkipForward30Regular />} onClick={() => void updateAction('skip')}>Skip</ToolbarButton>
+                  <ToolbarButton appearance="primary" icon={<CheckmarkRegular />} onClick={() => void updateAction('mark_read')}>Mark played</ToolbarButton>
+                </Toolbar>
+              </>
+            ) : page === 'plans' ? (
+              plans.length ? <section className="live-plans-grid">
+                {plans.map((plan) => <Card key={plan.id} className={`live-plan-option${subscription?.plan.id === plan.id ? ' selected' : ''}`}>
+                  <Caption1 className="live-section-kicker">{plan.durationLabel.toUpperCase()} ACCESS</Caption1><h2>{plan.name}</h2>
+                  <strong className="live-plan-price">{plan.price === 0 ? 'Free' : money(plan.price)}</strong>
+                  <p>{plan.accessDescription}</p>
+                  <ul><li>Live gift dashboard</li><li>Speech queue and replay</li><li>Transparent overlay</li></ul>
+                  {subscription?.plan.id === plan.id && <Badge appearance="tint" color={subscription.status === 'active' ? 'success' : 'warning'}>{subscription.status === 'active' ? 'CURRENT PLAN' : 'PAYMENT PENDING'}</Badge>}
+                  <Button appearance={plan.price === 0 ? 'primary' : 'secondary'} onClick={() => void selectPlan(plan.id)}>{plan.price === 0 ? 'Start 7-day trial' : 'Continue to payment'}</Button>
+                </Card>)}
+              </section> : <EmptyState title="Plans are temporarily unavailable" body="Try again in a moment to view available subscription options." action={() => void load()} actionLabel="Reload plans" />
+            ) : page === 'history' ? (
+              <Card className="live-panel live-table-card">
+                <CardHeader header={<div><Caption1 className="live-section-kicker">GIFT ARCHIVE</Caption1><h2>Recent gifts</h2></div>} action={<Button appearance="secondary" onClick={() => void load()}>Refresh</Button>} />
+                {gifts.length ? <GiftTable gifts={gifts} onReplay={async (gift) => {
+                  try { await api.replayGift(gift.id); setNotice(`Replay queued for ${gift.gifter}'s ${gift.gift}.`); }
+                  catch (caught) { setError(caught instanceof Error ? caught.message : 'Replay failed.'); }
+                }} /> : <EmptyState title="No gifts yet" body="When your live receives gifts, they will be saved here." />}
+              </Card>
+            ) : page === 'settings' ? settings ? (
+              <SettingsPanel
+                settings={settings}
+                setSettings={setSettings}
+                muted={muted}
+                setMuted={setMuted}
+                publicOverlayLink={publicOverlayLink}
+                onSave={async () => {
+                try { await api.updateSettings(settings); setNotice('Your speech and overlay settings are saved.'); }
+                catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save settings.'); }
+              }} />
+            ) : <EmptyState title="Pengaturan belum tersedia" body="Coba muat ulang atau pastikan Anda sudah masuk ke akun." action={() => void load()} actionLabel="Muat ulang" />
+            : page === 'theme' ? (
+              <ThemePanel
+                themeId={themeId}
+                setTheme={setTheme}
+                customTheme={customTheme}
+                setCustomTheme={setCustomThemeValue}
+                themeUploadStatus={themeUploadStatus}
+                onUploadBackground={async (file) => {
+                  if (!file.type.startsWith('image/')) {
+                    setThemeUploadStatus('Pilih file gambar seperti PNG, JPG, atau WEBP.');
+                    return;
+                  }
+                  if (file.size > 10 * 1024 * 1024) {
+                    setThemeUploadStatus('Ukuran gambar maksimal 10 MB.');
+                    return;
+                  }
+                  try {
+                    await saveThemeBackground(file);
+                    setCustomThemeValue({ background: uploadedBackgroundKey });
+                    setThemeUploadStatus(`Gambar ${file.name} berhasil dipasang.`);
+                  } catch (caught) {
+                    setThemeUploadStatus(caught instanceof Error ? caught.message : 'Gambar gagal disimpan.');
+                  }
+                }}
+              />
+            ) : page === 'admin' ? (
+              <Card className="live-panel live-table-card">
+                <CardHeader header={<div><Caption1 className="live-section-kicker">SUPER ADMIN</Caption1><h2>Active accounts</h2></div>} action={<Badge appearance="tint" color="success">{accounts.length} ACTIVE</Badge>} />
+                <div className="live-admin-toolbar">
+                  <Field label="Extension term"><Select value={term} onChange={(_, data) => setTerm(data.value as SubscriptionTerm)}>
+                    <option value="1-month">1 month</option><option value="5-months">5 months</option><option value="1-year">1 year</option>
+                  </Select></Field>
+                  <Field label="Required audit reason"><Input value={reason} onChange={(_, data) => setReason(data.value)} /></Field>
+                </div>
+                {accounts.length ? <div className="live-table-wrap"><Table><TableHeader><TableRow><TableHeaderCell>Account</TableHeaderCell><TableHeaderCell>Plan</TableHeaderCell><TableHeaderCell>Status</TableHeaderCell><TableHeaderCell>Expires</TableHeaderCell><TableHeaderCell>Action</TableHeaderCell></TableRow></TableHeader>
+                  <TableBody>{accounts.map((account) => <TableRow key={account.id}><TableCell>{account.email}</TableCell><TableCell>{account.plan.name}</TableCell><TableCell><Badge appearance="tint" color="success">Active</Badge></TableCell><TableCell>{dateLabel(account.expiresAt)}</TableCell><TableCell><Button appearance="secondary" disabled={!reason.trim()} onClick={() => void extend(account)}>Extend access</Button></TableCell></TableRow>)}</TableBody></Table></div> :
+                  <EmptyState title="No active accounts" body="Active subscriptions will show here." />}
+                <div className="live-audit-summary"><strong>Extension audit log</strong>
+                  {auditEntries.length ? auditEntries.map((entry) => <p key={entry.id}><span>{entry.adminEmail}</span> extended <span>{accounts.find((account) => account.id === entry.accountId)?.email ?? entry.accountId}</span> by {entry.term.replace('-', ' ')}: “{entry.reason}” · {dateLabel(entry.beforeExpiresAt)} → {dateLabel(entry.afterExpiresAt)}</p>) : <Caption1>Every extension records the administrator, account, selected term, reason, and before/after expiry.</Caption1>}
+                </div>
+              </Card>
+            ) : null}
+          </main>
+        </div>
+        </>}
+      </div>
+    </FluentProvider>
+  );
+}
+
+function GiftTable({ gifts, compact = false, onReplay }: { gifts: GiftRecord[]; compact?: boolean; onReplay?: (gift: GiftRecord) => void }) {
+  if (!gifts.length) return <EmptyState title="No gifts recorded" body="Gift events will be listed here as they arrive." />;
+  return <div className="live-table-wrap"><Table><TableHeader><TableRow><TableHeaderCell>Gifter</TableHeaderCell><TableHeaderCell>Gift</TableHeaderCell><TableHeaderCell>Amount</TableHeaderCell><TableHeaderCell>{compact ? 'Time' : 'Timestamp'}</TableHeaderCell><TableHeaderCell>{compact ? 'Speech' : 'State'}</TableHeaderCell>{onReplay && <TableHeaderCell>Actions</TableHeaderCell>}</TableRow></TableHeader>
+    <TableBody>{gifts.map((gift) => <TableRow key={gift.id}><TableCell><span className="live-person"><span className="live-person-initial">{gift.gifter.slice(0, 1)}</span>{gift.gifter}</span></TableCell><TableCell>{gift.gift}</TableCell><TableCell className="live-amount">{gift.amount.toLocaleString('id-ID')}</TableCell><TableCell>{compact ? gift.timestamp.slice(-8) : gift.timestamp}</TableCell><TableCell><Badge appearance="tint" color={gift.speechState === 'speaking' ? 'success' : gift.speechState === 'queued' ? 'warning' : 'informative'}>{compact ? gift.speechState : gift.state === 'replay_available' ? 'Replay available' : 'Marked read'}</Badge></TableCell>{onReplay && <TableCell><Button appearance="secondary" size="small" onClick={() => onReplay(gift)}>Replay</Button></TableCell>}</TableRow>)}</TableBody>
+  </Table></div>;
+}
+
+function EmptyState({ title, body, action, actionLabel }: { title: string; body: string; action?: () => void; actionLabel?: string }) {
+  return <div className="live-empty"><span className="live-empty-icon"><GiftRegular /></span><h3>{title}</h3><p>{body}</p>{action && <Button appearance="secondary" onClick={action}>{actionLabel}</Button>}</div>;
+}
+
+function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLink, onSave }: {
+  settings: CreatorSettings; setSettings: (settings: CreatorSettings) => void; muted: boolean;
+  setMuted: (muted: boolean) => void; publicOverlayLink: string; onSave: () => void;
+}) {
+  const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:7071/api';
+  const integration = settings.integration ?? {
+    enabled: false,
+    provider: 'Tako.id',
+    webhookUrl: `${apiBase}/gifts/overlay-event`,
+    apiUrl: '',
+    apiKey: ''
+  };
+  const setIntegration = (patch: Partial<NonNullable<CreatorSettings['integration']>>) => {
+    setSettings({ ...settings, integration: { ...integration, webhookUrl: `${apiBase}/gifts/overlay-event`, ...patch } });
+  };
+
+  return <Card className="live-panel live-settings">
+    <div><Caption1 className="live-section-kicker">VOICE & ALERTS</Caption1><h2>Speech preferences</h2><p>Control what your audience hears and sees during the stream.</p></div>
+    <div className="live-settings-grid">
+      <Field label="Voice"><Select value={settings.voice} onChange={(_, data) => setSettings({ ...settings, voice: data.value })}><option>Indonesian Clara</option><option>Indonesian Ardi</option><option>English Ava</option></Select></Field>
+      <Field label={`Speech rate · ${settings.speechRate.toFixed(1)}×`}><Input type="range" min="0.7" max="1.4" step="0.1" value={String(settings.speechRate)} onChange={(_, data) => setSettings({ ...settings, speechRate: Number(data.value) })} /></Field>
+      <Field label={`Volume · ${settings.volume}%`}><Input type="range" min="0" max="100" value={String(settings.volume)} onChange={(_, data) => setSettings({ ...settings, volume: Number(data.value) })} /></Field>
+      <Field label="Overlay position"><Select value={settings.overlay.position} onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, position: data.value as 'top' | 'bottom' } })}><option value="top">Top center</option><option value="bottom">Bottom center</option></Select></Field>
+    </div>
+    <div className="live-switch-list">
+      <Switch checked={settings.incomingPaused} label="Pause incoming speech" onChange={(_, data) => setSettings({ ...settings, incomingPaused: data.checked })} />
+      <Switch checked={muted} label="Mute speech only" onChange={(_, data) => setMuted(data.checked)} />
+      <Switch checked={settings.overlay.mutedVisualAlerts} label="Show visual alerts while muted" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, mutedVisualAlerts: data.checked } })} />
+    </div>
+    <Field label="General-view wallpaper URL" hint="Optional image shown on the overlay between gift alerts">
+      <Input type="url" value={settings.overlay.wallpaperUrl} placeholder="https://example.com/wallpaper.jpg" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, wallpaperUrl: data.value } })} />
+    </Field>
+    <Field label="Pesan halaman publik" hint="Pesan ini tampil bersama gift masuk pada link publik">
+      <Input value={settings.overlay.publicMessage} maxLength={500} placeholder="Tulis pesan yang ingin ditampilkan" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, publicMessage: data.value } })} />
+    </Field>
+    <div className="live-integration">
+      <div>
+        <Caption1 className="live-section-kicker">TAKO / OPEN API</Caption1>
+        <h2>Hubungkan link Tako</h2>
+        <p>Tempel satu atau beberapa link dokumentasi, endpoint, atau OpenAPI Tako yang dibutuhkan.</p>
+      </div>
+      <Switch checked={integration.enabled} label="Aktifkan integrasi Tako" onChange={(_, data) => setIntegration({ enabled: data.checked })} />
+      <div className="live-settings-grid">
+        <Field label="Link Tako / OpenAPI" hint="Satu link per baris jika perlu beberapa link">
+          <textarea
+            className="live-link-paste"
+            value={integration.apiUrl}
+            placeholder={'https://tako.id/openapi\nhttps://tako.id/docs/callback'}
+            onChange={(event) => setIntegration({ apiUrl: event.target.value })}
+          />
+        </Field>
+        <Field label="Callback / Redirect URL" hint="URL ini dikirimkan ke Tako untuk menerima event gift">
+          <div className="live-copy-field">
+            <Input readOnly value={`${apiBase}/gifts/overlay-event`} />
+            <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(`${apiBase}/gifts/overlay-event`)}>Copy</Button>
+          </div>
+        </Field>
+      </div>
+      <Caption1>
+        Format callback gift: gifterName, gift, amount, formattedAmount, message, timestamp.
+      </Caption1>
+    </div>
+    <div className="live-settings-footer"><div>
+      <Caption1>Changes apply to the live overlay and the public display.</Caption1>
+      <a className="live-overlay-link" href={routes.theme}>Pengaturan Tema ↗</a>
+      {publicOverlayLink && <div className="live-copy-field">
+        <Input aria-label="Public gift message display link" readOnly value={publicOverlayLink} />
+        <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(publicOverlayLink)}>Copy link</Button>
+      </div>}
+    </div><Button appearance="primary" onClick={onSave}>Save settings</Button></div>
+  </Card>;
+}
+
+function ThemePanel({ themeId, setTheme, customTheme, setCustomTheme, themeUploadStatus, onUploadBackground }: {
+  themeId: LiveThemeId;
+  setTheme: (theme: LiveThemeId) => void;
+  customTheme: CustomTheme;
+  setCustomTheme: (patch: Partial<CustomTheme>) => void;
+  themeUploadStatus: string;
+  onUploadBackground: (file: File) => void;
+}) {
+  return <Card className="live-panel live-settings">
+    <div>
+      <Caption1 className="live-section-kicker">WEB APPEARANCE</Caption1>
+      <h2>Pilih tema tampilan</h2>
+      <p>Tema tersimpan otomatis di browser ini. Pilih preset atau buat background, aksen, dan animasi sendiri.</p>
+    </div>
+    <div className="live-theme-grid">
+      {themeOptions.map((option) => (
+        <button
+          type="button"
+          key={option.id}
+          className={`live-theme-option${themeId === option.id ? ' selected' : ''}`}
+          onClick={() => setTheme(option.id)}
+          style={{ '--theme-preview': option.accent } as CSSProperties}
+        >
+          <span className="live-theme-preview" />
+          <strong>{option.name}</strong>
+          {themeId === option.id && <Badge appearance="tint" color="success">Aktif</Badge>}
+        </button>
+      ))}
+    </div>
+    {themeId === 'custom' && (
+      <div className="live-settings-grid">
+        <Field label="Background (warna atau URL gambar)">
+          <Input value={customTheme.background === uploadedBackgroundKey ? '' : customTheme.background} placeholder="#120f12 atau https://..." onChange={(_, data) => setCustomTheme({ background: data.value })} />
+        </Field>
+        <Field label="Upload gambar background" hint="PNG, JPG, atau WEBP · maksimal 10 MB">
+          <input
+            className="live-theme-upload"
+            type="file"
+            accept="image/*"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) onUploadBackground(file);
+              event.currentTarget.value = '';
+            }}
+          />
+          {themeUploadStatus && <Caption1 role="status">{themeUploadStatus}</Caption1>}
+        </Field>
+        <Field label="Warna aksen utama">
+          <Input type="color" value={customTheme.accent} onChange={(_, data) => setCustomTheme({ accent: data.value })} />
+        </Field>
+        <Field label="Animasi tema">
+          <Select value={customTheme.animation} onChange={(_, data) => setCustomTheme({ animation: data.value as LiveAnimation })}>
+            <option value="none">Tanpa animasi</option>
+            <option value="fade">Fade lembut</option>
+            <option value="float">Gerak mengambang</option>
+            <option value="pulse">Pulse berdenyut</option>
+          </Select>
+        </Field>
+      </div>
+    )}
+  </Card>;
+}
+
+function OverlayView() {
+  const [publicData, setPublicData] = useState<{ gifts: GiftRecord[]; wallpaperUrl: string; publicMessage: string } | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    let token = new URLSearchParams(window.location.search).get('share') ?? '';
+    const load = async () => {
+      try {
+        if (!token) token = new URL(await api.getPublicOverlayLink()).searchParams.get('share') ?? '';
+        if (!token) throw new Error('Public overlay link is missing.');
+        const result = await api.getPublicOverlayData(token);
+        if (active) {
+          setPublicData(result);
+          setError('');
+        }
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : 'Unable to load public gift messages.');
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  return <main className="live-overlay-document" style={publicData?.wallpaperUrl ? { backgroundImage: `linear-gradient(rgba(12,9,12,.45), rgba(12,9,12,.7)), url("${publicData.wallpaperUrl}")` } : undefined}>
+    {error && <p className="live-overlay-source">{error}</p>}
+    {!error && !publicData && <p className="live-overlay-source">Memuat tampilan publik…</p>}
+    {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
+    {publicData?.gifts.map((gift) => <article key={gift.id} className="live-alert-card" aria-label="Live gift alert">
+      <span className="live-overlay-avatar" aria-hidden="true">{gift.gifter.slice(0, 1).toUpperCase()}</span>
+      <div className="live-alert-content">
+        <span className="live-alert-kicker">Gift alert</span>
+        <h1>{gift.gifter} sent <strong>{gift.amount.toLocaleString('id-ID')} {gift.gift}</strong></h1>
+        {gift.message && <p>“{gift.message}”</p>}
+      </div>
+    </article>)}
+    {!error && publicData && publicData.gifts.length === 0 && !publicData.publicMessage && <p className="live-overlay-source">Menunggu pesan gift masuk.</p>}
+  </main>;
+}

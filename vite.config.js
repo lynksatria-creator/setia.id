@@ -21,8 +21,15 @@ export default defineConfig({
     },
   },
   server: {
-    allowedHosts: [".loca.lt"],
+    host: '127.0.0.1',
+    allowedHosts: ['allert.auroramedia.online', '.loca.lt'],
+    strictPort: true,
     proxy: {
+      '/api/live': {
+        target: 'http://127.0.0.1:7071',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/live/, '/api'),
+      },
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,

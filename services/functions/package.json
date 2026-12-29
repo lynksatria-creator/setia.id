@@ -1,0 +1,28 @@
+{
+  "name": "setia-live-functions",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "main": "dist/functions/src/functions/*.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "migrate": "node scripts/migrate.mjs",
+    "start": "func start",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.9.0",
+    "nodemailer": "^11.4.1",
+    "pg": "^8.23.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.16"
+  }
+}

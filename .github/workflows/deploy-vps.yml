@@ -11,6 +11,23 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Checkout deployment commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build frontend
+        run: |
+          npm ci
+          VITE_BASE=/ npm run build
+      - name: Build and test LIVE Functions
+        run: |
+          npm ci --prefix services/functions
+          npm --prefix services/functions run build
+          npm --prefix services/functions test
       - name: Deploy to VPS via SSH
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,18 +72,44 @@ jobs:
           chmod 600 "$known_hosts_file"
 
           {
-            printf '%s\n' "$GITHUB_TOKEN"
+            printf '%s\n%s\n%s\n' "$GITHUB_TOKEN" "$GITHUB_REF" "$GITHUB_SHA"
             cat <<'REMOTE'
           set -euo pipefail
+          IFS= read -r DEPLOY_REF
+          IFS= read -r DEPLOY_SHA
+          if [[ ! -d /opt/setia.id/.git ]]; then
+            if [[ -e /opt/setia.id ]]; then
+              echo "::error::/opt/setia.id exists but is not a Git checkout; refusing to overwrite it."
+              exit 1
+            fi
+            install -d -m 755 /opt
+            git_auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+            GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0=http.extraheader \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $git_auth" \
+              git clone https://github.com/lynksatria-creator/setia.id.git /opt/setia.id
+            unset git_auth
+          fi
           cd /opt/setia.id
+          origin_url="$(git remote get-url origin)"
+          if [[ "$origin_url" != "https://github.com/lynksatria-creator/setia.id.git" && "$origin_url" != "git@github.com:lynksatria-creator/setia.id.git" ]]; then
+              echo "::error::Unexpected origin URL for /opt/setia.id; refusing to deploy."
+              exit 1
+          fi
           git_auth="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
           GIT_CONFIG_COUNT=1 \
           GIT_CONFIG_KEY_0=http.extraheader \
           GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $git_auth" \
-            git fetch origin
-          unset GITHUB_TOKEN git_auth
-          git checkout main
-          git reset --hard origin/main
+            git fetch origin "$DEPLOY_REF"
+          fetched_sha="$(git rev-parse FETCH_HEAD)"
+          if [[ "$fetched_sha" != "$DEPLOY_SHA" ]]; then
+            echo "::error::Fetched deployment ref does not match the requested workflow commit."
+            exit 1
+          fi
+          unset GITHUB_TOKEN git_auth DEPLOY_REF DEPLOY_SHA fetched_sha
+          git checkout --detach FETCH_HEAD
+          bash deploy/scripts/provision-live-postgres.sh
+          bash deploy/scripts/install-live-functions.sh
           mongo_target="$(python3 - <<'PY'
           import ipaddress
           import re
@@ -379,6 +422,45 @@ jobs:
           cp -a backend/server.py "$BACKEND_FILE"
           VITE_BASE=/ npm run build
           cp -a dist/. /var/www/auroramedia-sites/current/
+          domain_vhost=/etc/nginx/conf.d/allert.auroramedia.online.conf
+          if [[ -L "$domain_vhost" ]]; then
+            echo "::error::Refusing to replace a symlink at $domain_vhost."
+            exit 1
+          fi
+          if [[ -f "$domain_vhost" ]]; then
+            cp -a "$domain_vhost" "$domain_vhost.bak-$(date +%Y%m%d%H%M%S)"
+          fi
+          install -d -m 755 /var/www/letsencrypt/.well-known/acme-challenge
+          cat > "$domain_vhost" <<'NGINX'
+          server {
+              listen 80;
+              server_name allert.auroramedia.online;
+              location ^~ /.well-known/acme-challenge/ {
+                  root /var/www/letsencrypt;
+              }
+              location / {
+                  return 404;
+              }
+          }
+          NGINX
+          chmod 644 "$domain_vhost"
+          nginx -t
+          systemctl reload nginx
+          certbot certonly \
+            --webroot \
+            --webroot-path /var/www/letsencrypt \
+            --cert-name allert.auroramedia.online \
+            --domains allert.auroramedia.online \
+            --email nuansainvite.site@gmail.com \
+            --agree-tos \
+            --non-interactive \
+            --no-eff-email
+          install -d -m 755 /etc/letsencrypt/renewal-hooks/deploy
+          printf '%s\n' '#!/bin/sh' 'systemctl reload nginx' \
+            > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+          chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+          systemctl enable --now certbot.timer
+          install -m 644 deploy/nginx/allert.auroramedia.online.conf "$domain_vhost"
           install -d -m 755 /etc/nginx/conf.d
           printf '%s\n' \
             'client_max_body_size 16m;' \
@@ -394,6 +476,9 @@ jobs:
           chmod 644 /etc/nginx/conf.d/setia-id-request-size.conf
           nginx -t
           systemctl reload nginx
+          curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
+            https://allert.auroramedia.online/ |
+            grep --quiet 'id="root"'
           systemctl restart auroramedia-api.service
           if ! curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads; then
             echo "::error::API health check failed. Recent service exception types and sanitized connection indicators:"
@@ -433,7 +518,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$known_hosts_file" \
             -i "$key_file" \
-            "$VPS_USER@$VPS_HOST" 'IFS= read -r GITHUB_TOKEN; export GITHUB_TOKEN; exec bash -se'
+            "$VPS_USER@$VPS_HOST" 'IFS= read -r GITHUB_TOKEN; IFS= read -r DEPLOY_REF; IFS= read -r DEPLOY_SHA; export GITHUB_TOKEN DEPLOY_REF DEPLOY_SHA; exec bash -se'
 
           midtrans_sandbox=""
           if [[ -n "$MIDTRANS_SERVER_KEY" ]]; then
@@ -508,3 +593,24 @@ jobs:
             -i "$key_file" \
             "$VPS_USER@$VPS_HOST" \
             'systemctl restart auroramedia-api.service && curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/public/portal-ads'
+
+          midtrans_is_production=false
+          if [[ -n "$MIDTRANS_SERVER_KEY" && "$midtrans_sandbox" == "false" ]]; then
+            midtrans_is_production=true
+          fi
+          printf '%s\0%s\0%s' "$GMAIL_SMTP_APP_PASSWORD" "$MIDTRANS_SERVER_KEY" "$midtrans_is_production" |
+            ssh \
+              -o BatchMode=yes \
+              -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$known_hosts_file" \
+              -i "$key_file" \
+              "$VPS_USER@$VPS_HOST" 'python3 /opt/setia.id/deploy/scripts/configure-live-secrets.py'
+          ssh \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$known_hosts_file" \
+            -i "$key_file" \
+            "$VPS_USER@$VPS_HOST" \
+            'systemctl enable --now setia-live-functions.service && systemctl restart setia-live-functions.service && curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:7071/api/health && bash /opt/setia.id/deploy/scripts/smoke-live-api.sh && bash /opt/setia.id/deploy/scripts/smoke-live-api.sh https://allert.auroramedia.online/api/live'

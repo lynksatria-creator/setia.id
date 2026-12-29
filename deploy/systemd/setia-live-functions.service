@@ -1,0 +1,23 @@
+[Unit]
+Description=Setia LIVE Azure Functions API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=setia-live
+Group=setia-live
+WorkingDirectory=/opt/setia.id/services/functions
+Environment=NODE_ENV=production
+Environment=HOME=/var/lib/setia-live
+Environment=AzureWebJobsSecretStorageType=files
+EnvironmentFile=/etc/setia-live-functions-db.env
+EnvironmentFile=/etc/setia-live-functions-secrets.env
+ExecStart=@FUNC_PATH@ start --port 7071 --verbose
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

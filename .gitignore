@@ -71,6 +71,7 @@ typings/
 # dotenv environment variables file
 .env
 .env.test
+**/local.settings.json
 
 # Python
 __pycache__/

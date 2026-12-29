@@ -1,0 +1,83 @@
+export interface Account {
+  id: string;
+  email: string;
+  createdAt: string;
+  role: 'user' | 'super_admin';
+}
+
+export type SubscriptionPlanId = 'free_trial' | 'monthly' | 'five_months' | 'annual';
+export type SubscriptionStatus = 'pending' | 'active' | 'expired' | 'cancelled';
+
+export interface SubscriptionPlan {
+  id: SubscriptionPlanId;
+  name: string;
+  price: number;
+  durationMonths: number;
+  free: boolean;
+}
+
+export interface Subscription {
+  id: string;
+  accountId: string;
+  planId: SubscriptionPlanId;
+  status: SubscriptionStatus;
+  startsAt: string | null;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface SubscriptionAuditEntry {
+  id: string;
+  accountId: string;
+  administratorId: string;
+  reason: string;
+  beforeExpiresAt: string | null;
+  afterExpiresAt: string;
+  createdAt: string;
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  role: Account['role'];
+}
+
+export interface CreatorSettings {
+  voice: string;
+  volume: number;
+  speechRate: number;
+  incomingPaused: boolean;
+  overlay: {
+    position: 'top' | 'bottom';
+    mutedVisualAlerts: boolean;
+    wallpaperUrl: string;
+    publicMessage: string;
+  };
+  integration?: {
+    enabled: boolean;
+    provider: string;
+    webhookUrl: string;
+    apiUrl: string;
+    apiKey: string;
+  };
+}
+
+export interface QueueItem {
+  id: string;
+  gifter: string;
+  gift: string;
+  amount: number;
+  time: string;
+  state: 'queued' | 'speaking' | 'played';
+  text: string;
+}
+
+export interface Gift {
+  id: string;
+  gifter: string;
+  gift: string;
+  amount: number;
+  timestamp: string;
+  state: 'replay_available' | 'marked_read';
+  message: string;
+}

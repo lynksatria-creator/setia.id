@@ -1,0 +1,130 @@
+export type SubscriptionStatus = 'active' | 'pending' | 'expired';
+export type PlanId = 'free-trial' | 'monthly' | 'five-months' | 'annual';
+export type SubscriptionTerm = '1-month' | '5-months' | '1-year';
+export type QueueAction = 'pause' | 'resume' | 'skip' | 'repeat' | 'mark_read';
+
+export interface User {
+  id: string;
+  email: string;
+  role: 'creator' | 'super_admin';
+}
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  price: number;
+  durationLabel: string;
+  accessDescription: string;
+}
+
+export interface Subscription {
+  id: string;
+  plan: Plan;
+  status: SubscriptionStatus;
+  startsAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface GiftRecord {
+  id: string;
+  gifter: string;
+  gift: string;
+  amount: number;
+  timestamp: string;
+  state: 'replay_available' | 'marked_read';
+  speechState: 'queued' | 'speaking' | 'played';
+  message: string;
+}
+
+export interface QueueItem {
+  id: string;
+  gifter: string;
+  gift: string;
+  amount: number;
+  time: string;
+  state: 'queued' | 'speaking' | 'played';
+  text: string;
+}
+
+export interface CreatorSettings {
+  voice: string;
+  volume: number;
+  speechRate: number;
+  incomingPaused: boolean;
+  overlay: {
+    position: 'top' | 'bottom';
+    mutedVisualAlerts: boolean;
+    wallpaperUrl: string;
+    publicMessage: string;
+  };
+  integration?: {
+    enabled: boolean;
+    provider: string;
+    webhookUrl: string;
+    apiUrl: string;
+    apiKey: string;
+  };
+}
+
+export interface TodayGifts {
+  total: number;
+  giftCount: number;
+  gifts: GiftRecord[];
+}
+
+export interface GiftHistory {
+  gifts: GiftRecord[];
+  nextCursor: string | null;
+}
+
+export interface AdminAccount {
+  id: string;
+  email: string;
+  plan: Plan;
+  status: 'active';
+  expiresAt: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  adminEmail: string;
+  accountId: string;
+  reason: string;
+  term: SubscriptionTerm;
+  recordedAt: string;
+  beforeExpiresAt: string;
+  afterExpiresAt: string;
+}
+
+export interface OverlayEvent {
+  gifterName: string;
+  message: string;
+  amount: number;
+  formattedAmount: string;
+  gifterPicture?: string;
+  timestamp: string;
+}
+
+export interface ApiClient {
+  health(): Promise<{ status: string; services: Record<string, string> }>;
+  getCurrentUser(): Promise<User | null>;
+  requestOtp(email: string): Promise<{ expiresInSeconds: number; delivery: 'email' | 'development-console' }>;
+  verifyOtp(email: string, code: string): Promise<{ session: string; user: User }>;
+  getPlans(): Promise<Plan[]>;
+  selectPlan(planId: PlanId): Promise<{ subscription: Subscription; checkoutRequired: boolean }>;
+  createCheckout(subscriptionId: string): Promise<{ checkoutUrl: string; transactionId: string }>;
+  processPaymentNotification(payload: Record<string, unknown>): Promise<{ received: true }>;
+  getCurrentSubscription(): Promise<Subscription>;
+  getTodayGifts(): Promise<TodayGifts>;
+  getGiftHistory(input?: { limit?: number; cursor?: string }): Promise<GiftHistory>;
+  ingestOverlayEvent(event: OverlayEvent): Promise<{ gift: GiftRecord }>;
+  getQueue(): Promise<{ items: QueueItem[]; paused: boolean }>;
+  updateQueue(id: string, action: QueueAction): Promise<{ item: QueueItem | null; queue: QueueItem[] }>;
+  getSettings(): Promise<CreatorSettings>;
+  updateSettings(settings: CreatorSettings): Promise<CreatorSettings>;
+  getPublicOverlayLink(): Promise<string>;
+  getPublicOverlayData(token: string): Promise<{ gifts: GiftRecord[]; wallpaperUrl: string; publicMessage: string }>;
+  replayGift(id: string): Promise<GiftRecord>;
+  getAdminAccounts(status?: 'active'): Promise<{ accounts: AdminAccount[]; nextCursor: string | null }>;
+  extendAccount(id: string, input: { term: SubscriptionTerm; reason: string }): Promise<{ subscription: Subscription; auditEntry: AuditEntry }>;
+}

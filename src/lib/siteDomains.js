@@ -3,6 +3,7 @@ export const SITE_DOMAINS = Object.freeze({
   nunuy: 'https://wediing.auroramedia.online',
   entertainment: 'https://entertainment.musik.auroramedia.online',
   invitation: 'https://invite.auroramedia.online',
+  liveAlert: 'https://allert.auroramedia.online',
 });
 
 const SITE_ROOTS = [
@@ -22,6 +23,7 @@ export function getRootRouteForHost(hostname = window.location.hostname) {
   if (normalizedHost === 'wediing.auroramedia.online') return '/nunuy-nadhifa-wedding';
   if (normalizedHost === 'entertainment.musik.auroramedia.online') return '/gibrig';
   if (normalizedHost === 'invite.auroramedia.online') return '/undangan';
+  if (normalizedHost === 'allert.auroramedia.online') return '/live';
   return '/';
 }
 
