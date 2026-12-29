@@ -487,7 +487,8 @@ jobs:
           chmod 644 /etc/nginx/conf.d/setia-id-request-size.conf
           nginx -t
           systemctl reload nginx
-          curl --fail --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
+          curl --fail --resolve allert.auroramedia.online:443:127.0.0.1 \
+            --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
             https://allert.auroramedia.online/ |
             grep --quiet 'id="root"'
           if [[ -f "$BACKEND_FILE" ]]; then
