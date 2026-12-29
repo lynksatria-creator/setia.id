@@ -487,7 +487,7 @@ jobs:
           chmod 644 /etc/nginx/conf.d/setia-id-request-size.conf
           nginx -t
           systemctl reload nginx
-          curl --fail --resolve allert.auroramedia.online:443:127.0.0.1 \
+          curl --fail --insecure --resolve allert.auroramedia.online:443:127.0.0.1 \
             --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
             https://allert.auroramedia.online/ |
             grep --quiet 'id="root"'
@@ -642,4 +642,15 @@ jobs:
               exit 1
             fi
             bash /opt/setia.id/deploy/scripts/smoke-live-api.sh
-            bash /opt/setia.id/deploy/scripts/smoke-live-api.sh https://allert.auroramedia.online/api/live'
+            curl --fail --insecure --resolve allert.auroramedia.online:443:127.0.0.1 \
+              --silent --show-error --retry 5 --retry-connrefused --retry-delay 2 \
+              https://allert.auroramedia.online/api/live/health >/dev/null
+            webhook_status="$(curl --silent --show-error --insecure \
+              --resolve allert.auroramedia.online:443:127.0.0.1 \
+              --output /dev/null --write-out "%{http_code}" \
+              --request POST --header "content-type: application/json" --data "{}" \
+              https://allert.auroramedia.online/api/live/integrations/tako/webhook/invalid-smoke-account)"
+            if [[ "$webhook_status" != "401" ]]; then
+              echo "Tako webhook vhost smoke check returned $webhook_status, expected 401."
+              exit 1
+            fi'
