@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
+import { verifyTakoSignature } from './takoWebhook.js';
 
 const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
   free_trial: { id: 'free_trial', name: 'Free Trial', price: 0, durationMonths: 0, free: true },
@@ -22,7 +23,10 @@ const defaultSettings: CreatorSettings = {
   speechRate: 1,
   incomingPaused: true,
   overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
-  integration: { enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '', apiKey: '' },
+  integration: {
+    enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '',
+    webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false
+  },
   alertMusic: { tracks: [], rules: [] }
 };
 
@@ -93,7 +97,9 @@ function mapSettings(row: {
       provider: row.integration_provider,
       webhookUrl: row.integration_webhook_url,
       apiUrl: row.integration_api_url,
-      apiKey: row.integration_api_key
+      webhookToken: '',
+      webhookTokenConfigured: Boolean(row.integration_api_key),
+      clearWebhookToken: false
     },
     alertMusic: row.alert_music ?? { tracks: [], rules: [] }
   };
@@ -136,7 +142,7 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
       defaultSettings.overlay.mutedVisualAlerts, defaultSettings.overlay.wallpaperUrl,
       defaultSettings.overlay.publicMessage, defaultSettings.integration!.enabled,
       defaultSettings.integration!.provider, defaultSettings.integration!.webhookUrl,
-      defaultSettings.integration!.apiUrl, defaultSettings.integration!.apiKey,
+      defaultSettings.integration!.apiUrl, defaultSettings.integration!.webhookToken,
       JSON.stringify(defaultSettings.alertMusic)
     ]
   );
@@ -165,7 +171,8 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
         integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
         alert_music,
         updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+             CASE WHEN $16 THEN '' ELSE $14 END, $15, now())
      ON CONFLICT (account_id) DO UPDATE SET
        voice = EXCLUDED.voice, volume = EXCLUDED.volume, speech_rate = EXCLUDED.speech_rate,
        incoming_paused = EXCLUDED.incoming_paused, overlay_position = EXCLUDED.overlay_position,
@@ -174,14 +181,19 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
        integration_provider = EXCLUDED.integration_provider,
        integration_webhook_url = EXCLUDED.integration_webhook_url,
        integration_api_url = EXCLUDED.integration_api_url,
-       integration_api_key = EXCLUDED.integration_api_key,
+       integration_api_key = CASE
+         WHEN $16 THEN ''
+         WHEN $14 <> '' THEN $14
+         ELSE creator_settings.integration_api_key
+       END,
        alert_music = EXCLUDED.alert_music, updated_at = now()`,
     [
       accountId, input.voice, input.volume, input.speechRate, input.incomingPaused,
       input.overlay.position, input.overlay.mutedVisualAlerts, input.overlay.wallpaperUrl,
       input.overlay.publicMessage, integration.enabled, integration.provider,
-      integration.webhookUrl, integration.apiUrl, integration.apiKey,
-      JSON.stringify(alertMusic)
+      integration.webhookUrl, integration.apiUrl,
+      integration.clearWebhookToken ? '' : integration.webhookToken,
+      JSON.stringify(alertMusic), integration.clearWebhookToken
     ]
   );
 }
@@ -655,6 +667,17 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
       update: async (accountId, input) => {
         await saveSettings(pool, accountId, input);
         return fetchSettings(pool, accountId);
+      },
+      verifyTakoWebhookSignature: async (accountId, body, signature) => {
+        const result = await pool.query<{ integration_enabled: boolean; integration_api_key: string }>(
+          'SELECT integration_enabled, integration_api_key FROM creator_settings WHERE account_id = $1',
+          [accountId]
+        );
+        const integration = result.rows[0];
+        if (!integration?.integration_enabled || !integration.integration_api_key || !signature
+          || !verifyTakoSignature(body, integration.integration_api_key, signature)) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako webhook signature');
+        }
       }
     },
     audio: {

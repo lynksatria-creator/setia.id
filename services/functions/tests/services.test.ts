@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
 import { getServices } from '../src/services/registry.js';
 
 describe('development service registry', () => {
@@ -137,5 +138,44 @@ describe('development service registry', () => {
       data: trackBytes
     });
     await expect(getServices().publicOverlay.getMusicTrack(token, crypto.randomUUID())).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it('keeps Tako webhook tokens private and validates signatures only while enabled', async () => {
+    const email = `tako-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const secret = `webhook-${crypto.randomUUID()}`;
+    const body = JSON.stringify({ gifterName: 'Tako viewer', amount: 3 });
+    const signature = createHmac('sha256', secret).update(body).digest('hex');
+    const settings = await getServices().settings.get(user.id);
+    const configured = await getServices().settings.update(user.id, {
+      ...settings,
+      integration: {
+        ...settings.integration!,
+        enabled: true,
+        webhookToken: secret,
+        clearWebhookToken: false
+      }
+    });
+
+    expect(configured.integration).toMatchObject({ webhookToken: '', webhookTokenConfigured: true });
+    await expect(getServices().settings.verifyTakoWebhookSignature(user.id, body, signature)).resolves.toBeUndefined();
+    await expect(getServices().settings.verifyTakoWebhookSignature(user.id, body, '0'.repeat(64)))
+      .rejects.toMatchObject({ statusCode: 401 });
+
+    const savedWithoutNewSecret = await getServices().settings.update(user.id, configured);
+    expect(savedWithoutNewSecret.integration?.webhookTokenConfigured).toBe(true);
+    await expect(getServices().settings.verifyTakoWebhookSignature(user.id, body, signature)).resolves.toBeUndefined();
+
+    const cleared = await getServices().settings.update(user.id, {
+      ...savedWithoutNewSecret,
+      integration: {
+        ...savedWithoutNewSecret.integration!,
+        clearWebhookToken: true
+      }
+    });
+    expect(cleared.integration?.webhookTokenConfigured).toBe(false);
+    await expect(getServices().settings.verifyTakoWebhookSignature(user.id, body, signature))
+      .rejects.toMatchObject({ statusCode: 401 });
   });
 });

@@ -18,7 +18,9 @@ export const settingsSchema = z.object({
     provider: z.string().trim().max(100).default('Tako.id'),
     webhookUrl: z.string().optional().default(''),
     apiUrl: z.string().max(5000).optional().default(''),
-    apiKey: z.string().max(500).optional().default('')
+    webhookToken: z.string().max(500).optional().default(''),
+    webhookTokenConfigured: z.boolean().optional().default(false),
+    clearWebhookToken: z.boolean().optional().default(false)
   }).optional(),
   alertMusic: z.object({
     tracks: z.array(z.object({

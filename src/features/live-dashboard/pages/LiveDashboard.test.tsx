@@ -29,3 +29,46 @@ test('offers sign-in and account creation when a guest opens the private overlay
     expect(screen.getByRole('link', { name: 'Buat akun' })).toBeDefined();
   });
 });
+
+test('shows the account-specific webhook URL and masked Tako token setting', async () => {
+  const user = { id: 'acct_test-123', email: 'creator@example.com', role: 'user' };
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify(user));
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/settings') {
+      return new Response(JSON.stringify({ settings: {
+        voice: 'Indonesian Clara',
+        volume: 78,
+        speechRate: 1,
+        incomingPaused: true,
+        overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
+        integration: {
+          enabled: true,
+          provider: 'Tako.id',
+          webhookUrl: '',
+          apiUrl: '',
+          webhookToken: '',
+          webhookTokenConfigured: true,
+          clearWebhookToken: false
+        },
+        alertMusic: { tracks: [], rules: [] }
+      } }));
+    }
+    if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'public-overlay-token' }));
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="settings" />);
+
+  await waitFor(() => {
+    expect(screen.getByLabelText('Token webhook Tako')).toBeDefined();
+    expect(screen.getByLabelText('URL webhook Allert Live')).toBeDefined();
+  });
+  expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
+  expect((screen.getByLabelText('URL webhook Allert Live') as HTMLInputElement).value)
+    .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/acct_test-123`);
+});

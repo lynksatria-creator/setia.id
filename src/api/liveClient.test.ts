@@ -6,8 +6,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-test('builds the overlay webhook URL from the deployed same-origin API route', () => {
-  expect(getLiveOverlayWebhookUrl()).toBe(`${window.location.origin}/api/live/gifts/overlay-event`);
+test('builds an account-specific Tako webhook URL from the deployed same-origin API route', () => {
+  expect(getLiveOverlayWebhookUrl('acct_123')).toBe(`${window.location.origin}/api/live/integrations/tako/webhook/acct_123`);
 });
 
 test('sends pause actions to the queue collection route', async () => {

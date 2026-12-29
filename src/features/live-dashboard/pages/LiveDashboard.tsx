@@ -415,11 +415,12 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
               <SettingsPanel
                 settings={settings}
                 setSettings={setSettings}
+                accountId={user?.id ?? ''}
                 muted={muted}
                 setMuted={setMuted}
                 publicOverlayLink={publicOverlayLink}
                 onSave={async () => {
-                try { await api.updateSettings(settings); setNotice('Your speech and overlay settings are saved.'); }
+                try { setSettings(await api.updateSettings(settings)); setNotice('Your speech and overlay settings are saved.'); }
                 catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to save settings.'); }
               }} />
             ) : <EmptyState title="Pengaturan belum tersedia" body="Coba muat ulang atau pastikan Anda sudah masuk ke akun." action={() => void load()} actionLabel="Muat ulang" />
@@ -484,20 +485,22 @@ function EmptyState({ title, body, action, actionLabel }: { title: string; body:
   return <div className="live-empty"><span className="live-empty-icon"><GiftRegular /></span><h3>{title}</h3><p>{body}</p>{action && <Button appearance="secondary" onClick={action}>{actionLabel}</Button>}</div>;
 }
 
-function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLink, onSave }: {
+function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLink, accountId, onSave }: {
   settings: CreatorSettings; setSettings: (settings: CreatorSettings) => void; muted: boolean;
-  setMuted: (muted: boolean) => void; publicOverlayLink: string; onSave: () => void;
+  setMuted: (muted: boolean) => void; publicOverlayLink: string; accountId: string; onSave: () => void;
 }) {
   const [youtubeName, setYoutubeName] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [musicError, setMusicError] = useState('');
   const [uploadingMusic, setUploadingMusic] = useState(false);
-  const webhookUrl = getLiveOverlayWebhookUrl();
+  const webhookUrl = getLiveOverlayWebhookUrl(accountId);
   const integration = {
     enabled: false,
     provider: 'Tako.id',
     apiUrl: '',
-    apiKey: '',
+    webhookToken: '',
+    webhookTokenConfigured: false,
+    clearWebhookToken: false,
     ...settings.integration,
     webhookUrl
   };
@@ -618,8 +621,8 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
     <div className="live-integration">
       <div>
         <Caption1 className="live-section-kicker">TAKO / OPEN API</Caption1>
-        <h2>Hubungkan link Tako</h2>
-        <p>Tempel satu atau beberapa link dokumentasi, endpoint, atau OpenAPI Tako yang dibutuhkan.</p>
+        <h2>Terima webhook Tako</h2>
+        <p>Hubungkan event gift Tako agar masuk ke antrean dan riwayat Allert Live.</p>
       </div>
       <Switch checked={integration.enabled} label="Aktifkan integrasi Tako" onChange={(_, data) => setIntegration({ enabled: data.checked })} />
       <div className="live-settings-grid">
@@ -631,15 +634,29 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
             onChange={(event) => setIntegration({ apiUrl: event.target.value })}
           />
         </Field>
-        <Field label="Callback / Redirect URL" hint="Link overlay Tako tidak dapat digunakan sebagai callback untuk Allert Live.">
+        <Field label="URL webhook Allert Live" hint="Masukkan URL ini sebagai tujuan webhook di pengaturan Tako.">
           <div className="live-copy-field">
             <Input readOnly value={integration.webhookUrl} />
             <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(integration.webhookUrl)}>Copy</Button>
           </div>
         </Field>
+        <Field label="Token webhook Tako" hint="Gunakan token yang sama di pengaturan webhook Tako. Token tidak akan ditampilkan kembali setelah disimpan.">
+          <div className="live-copy-field">
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={integration.webhookToken}
+              placeholder={integration.webhookTokenConfigured ? 'Token sudah tersimpan; kosongkan untuk tetap memakai token ini' : 'Masukkan token webhook Tako'}
+              onChange={(_, data) => setIntegration({ webhookToken: data.value, clearWebhookToken: false })}
+            />
+            {integration.webhookTokenConfigured && <Button appearance="subtle" onClick={() => setIntegration({
+              webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: true
+            })}>Hapus token</Button>}
+          </div>
+        </Field>
       </div>
       <Caption1 className="live-integration-note">
-        Untuk menampilkan hasil alert Tako saat live, tambahkan URL overlay dari Tako sebagai Browser Source di OBS. Link overlay hanya menampilkan alert; link tersebut tidak mengirim event gift ke dashboard Allert Live.
+        Tako harus mengirim header X-Tako-Signature berisi HMAC-SHA-256 dari JSON.stringify(body) dengan token yang sama. Tanpa token, signature kosong dan webhook ditolak. Body harus memiliki gifterName dan amount; giftName, gift, message, formattedAmount, gifterPicture, dan timestamp bersifat opsional.
       </Caption1>
     </div>
     <div className="live-settings-footer"><div>

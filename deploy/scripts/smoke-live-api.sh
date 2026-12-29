@@ -34,6 +34,7 @@ check GET /subscriptions/current 401
 check GET /gifts/today 401
 check GET /gifts/history 401
 check POST /gifts/overlay-event 401 '{}'
+check POST /integrations/tako/webhook/invalid-smoke-account 401 '{}'
 check GET /queue 401
 check PATCH /queue 401 '{}'
 check PATCH /queue/00000000-0000-4000-8000-000000000001 401 '{}'

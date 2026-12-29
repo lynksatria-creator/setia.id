@@ -33,6 +33,7 @@ export interface QueueService {
 export interface SettingsService {
   get(accountId: string): Promise<CreatorSettings>;
   update(accountId: string, input: CreatorSettings): Promise<CreatorSettings>;
+  verifyTakoWebhookSignature(accountId: string, body: string, signature: string | null): Promise<void>;
 }
 
 export interface PublicOverlayService {

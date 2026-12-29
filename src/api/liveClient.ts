@@ -16,8 +16,8 @@ import type {
 const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '/api/live';
 const sessionKey = 'setia-live-session';
 
-export function getLiveOverlayWebhookUrl(): string {
-  return new URL(`${baseUrl}/gifts/overlay-event`, window.location.origin).toString();
+export function getLiveOverlayWebhookUrl(accountId: string): string {
+  return new URL(`${baseUrl}/integrations/tako/webhook/${encodeURIComponent(accountId)}`, window.location.origin).toString();
 }
 
 function getAudioContentType(file: File): string {
@@ -209,9 +209,11 @@ export const liveClient: ApiClient = {
       integration: {
         enabled: settings.integration?.enabled ?? false,
         provider: settings.integration?.provider ?? 'Tako.id',
-        webhookUrl: getLiveOverlayWebhookUrl(),
+        webhookUrl: settings.integration?.webhookUrl ?? '',
         apiUrl: settings.integration?.apiUrl ?? '',
-        apiKey: settings.integration?.apiKey ?? ''
+        webhookToken: settings.integration?.webhookToken ?? '',
+        webhookTokenConfigured: settings.integration?.webhookTokenConfigured ?? false,
+        clearWebhookToken: false
       }
     };
   },

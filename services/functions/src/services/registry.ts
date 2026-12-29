@@ -5,6 +5,7 @@ import type { Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscripti
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
 import { createPostgresServices } from './postgresRegistry.js';
+import { verifyTakoSignature } from './takoWebhook.js';
 
 const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
   free_trial: { id: 'free_trial', name: 'Free Trial', price: 0, durationMonths: 0, free: true },
@@ -44,7 +45,9 @@ function getAccountData(accountId: string): AccountData {
           provider: 'Tako.id',
           webhookUrl: '',
           apiUrl: '',
-          apiKey: ''
+          webhookToken: '',
+          webhookTokenConfigured: false,
+          clearWebhookToken: false
         },
         alertMusic: { tracks: [], rules: [] }
       },
@@ -54,6 +57,19 @@ function getAccountData(accountId: string): AccountData {
     dataByAccount.set(accountId, data);
   }
   return data;
+}
+
+function publicSettings(settings: CreatorSettings): CreatorSettings {
+  const integration = settings.integration;
+  return {
+    ...settings,
+    integration: integration ? {
+      ...integration,
+      webhookToken: '',
+      webhookTokenConfigured: Boolean(integration.webhookToken),
+      clearWebhookToken: false
+    } : undefined
+  };
 }
 
 function addMonths(date: Date, months: number): Date {
@@ -271,10 +287,30 @@ export const services: ServiceRegistry = {
     }
   },
   settings: {
-    get: async (accountId) => getAccountData(accountId).settings,
+    get: async (accountId) => publicSettings(getAccountData(accountId).settings),
     update: async (accountId, input) => {
-      getAccountData(accountId).settings = input;
-      return input;
+      const accountData = getAccountData(accountId);
+      const incoming = input.integration ?? accountData.settings.integration;
+      const webhookToken = incoming?.clearWebhookToken
+        ? ''
+        : incoming?.webhookToken || accountData.settings.integration?.webhookToken || '';
+      accountData.settings = {
+        ...input,
+        integration: incoming ? {
+          ...incoming,
+          webhookToken,
+          webhookTokenConfigured: Boolean(webhookToken),
+          clearWebhookToken: false
+        } : undefined
+      };
+      return publicSettings(accountData.settings);
+    },
+    verifyTakoWebhookSignature: async (accountId, body, signature) => {
+      const integration = getAccountData(accountId).settings.integration;
+      if (!integration?.enabled || !integration.webhookToken || !signature
+        || !verifyTakoSignature(body, integration.webhookToken, signature)) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako webhook signature');
+      }
     }
   },
   audio: {

@@ -75,7 +75,9 @@ export interface CreatorSettings {
     provider: string;
     webhookUrl: string;
     apiUrl: string;
-    apiKey: string;
+    webhookToken: string;
+    webhookTokenConfigured: boolean;
+    clearWebhookToken: boolean;
   };
   alertMusic: {
     tracks: AlertMusicTrack[];
