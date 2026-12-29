@@ -75,8 +75,6 @@ jobs:
             printf '%s\n%s\n%s\n' "$GITHUB_TOKEN" "$GITHUB_REF" "$GITHUB_SHA"
             cat <<'REMOTE'
           set -euo pipefail
-          IFS= read -r DEPLOY_REF
-          IFS= read -r DEPLOY_SHA
           if [[ ! -d /opt/setia.id/.git ]]; then
             if [[ -e /opt/setia.id ]]; then
               echo "::error::/opt/setia.id exists but is not a Git checkout; refusing to overwrite it."
