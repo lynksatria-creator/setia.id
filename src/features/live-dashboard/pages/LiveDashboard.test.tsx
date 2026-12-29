@@ -65,16 +65,31 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
         timestamp: '2026-12-29T16:00:00.000Z', state: 'replay_available', message: 'Thank you', overlayVisible: true
       } }));
     }
+    if (path === '/api/live/queue/test-alert' && method === 'POST') {
+      return new Response(JSON.stringify({ gift: {
+        id: 'queue-test:event-1', gifter: 'Allert', gift: 'Test alert', amount: 0,
+        timestamp: '2026-12-29T16:00:01.000Z', state: 'replay_available', message: 'Alert percobaan', overlayVisible: true
+      } }));
+    }
     return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
   }));
 
   render(<LiveDashboard initialPage="dashboard" />);
 
   const playButton = await screen.findByRole('button', { name: 'Putar alert Overlay tester di overlay' });
+  expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Refresh' })).toBeDefined();
   playButton.click();
   await waitFor(() => {
     expect(requests).toContainEqual({ path: '/api/live/queue/queue-1/play', method: 'POST' });
     expect(screen.getByText('Alert Overlay tester dikirim ke overlay.')).toBeDefined();
+  });
+  screen.getByRole('button', { name: 'Tes' }).click();
+  await waitFor(() => {
+    expect(requests).toContainEqual({ path: '/api/live/queue/test-alert', method: 'POST' });
+    expect(screen.getByText('Tes alert dikirim ke overlay tanpa menambah riwayat atau total gift.')).toBeDefined();
   });
 });
 
@@ -224,4 +239,53 @@ test('shows only one alert card at a time on the overlay', async () => {
     expect(screen.getAllByLabelText('Live gift alert')[0].textContent).toContain('Newest viewer');
     expect(screen.getAllByLabelText('Live gift alert')[0].textContent).not.toContain('Older viewer');
   });
+});
+
+test('renders an overlay test event as a preview instead of a fake gift amount', async () => {
+  const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'creator' };
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify(user));
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/settings') {
+      return new Response(JSON.stringify({ settings: {
+        voice: 'Indonesian Clara',
+        volume: 78,
+        speechRate: 1,
+        incomingPaused: false,
+        overlay: {
+          position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
+          appearance: { width: 560, textSize: 20, style: 'elegant' }
+        },
+        integration: { enabled: false, overlayUrl: '' },
+        alertMusic: { tracks: [], rules: [] }
+      } }));
+    }
+    if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'public-overlay-token' }));
+    if (path === '/api/live/public/overlay/public-overlay-token') {
+      return new Response(JSON.stringify({
+        gifts: [{
+          id: 'queue-test:event-1', gifter: 'Allert', gift: 'Test alert', amount: 0,
+          timestamp: '2026-12-30T00:00:02.000Z', state: 'replay_available',
+          message: 'Alert percobaan', overlayVisible: true
+        }],
+        wallpaperUrl: '',
+        publicMessage: '',
+        overlay: { position: 'bottom', mutedVisualAlerts: true, appearance: { width: 560, textSize: 20, style: 'elegant' } },
+        alertMusic: { tracks: [], rules: [] },
+        speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
+      }));
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="overlay" />);
+
+  const testAlert = await screen.findByLabelText('Tes alert overlay');
+  expect(testAlert.textContent).toContain('Alert overlay berhasil ditampilkan');
+  expect(testAlert.textContent).toContain('Ini hanya pratinjau');
+  expect(testAlert.textContent).not.toContain('0 Test alert');
 });

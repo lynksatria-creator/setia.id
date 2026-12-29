@@ -150,6 +150,27 @@ describe('development service registry', () => {
     });
   });
 
+  it('sends an overlay test alert without adding a gift to history or totals', async () => {
+    const email = `queue-test-overlay-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const token = await getServices().publicOverlay.getToken(user.id);
+
+    const testAlert = await getServices().queue.testToOverlay(user.id);
+
+    expect(testAlert).toMatchObject({
+      id: expect.stringMatching(/^queue-test:/),
+      gifter: 'Allert',
+      gift: 'Test alert',
+      amount: 0
+    });
+    await expect(getServices().gifts.history(user.id, 10)).resolves.toMatchObject({ gifts: [] });
+    await expect(getServices().gifts.today(user.id)).resolves.toMatchObject({ total: 0, giftCount: 0 });
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      gifts: [expect.objectContaining({ id: testAlert.id, gifter: 'Allert', gift: 'Test alert' })]
+    });
+  });
+
   it('stores alert music per account and exposes only configured tracks through that account overlay', async () => {
     const email = `music-${crypto.randomUUID()}@example.com`;
     await getServices().auth.requestOtp(email);

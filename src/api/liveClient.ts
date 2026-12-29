@@ -197,6 +197,10 @@ export const liveClient: ApiClient = {
     `/queue/${encodeURIComponent(id)}/play`,
     { method: 'POST' }
   ).then((result) => mapGift(result.gift)),
+  testAlertToOverlay: () => request<{ gift: Parameters<typeof mapGift>[0] }>(
+    '/queue/test-alert',
+    { method: 'POST' }
+  ).then((result) => mapGift(result.gift)),
   uploadAlertMusic: async (file: File) => {
     if (file.size > 8 * 1024 * 1024) throw new Error('Ukuran audio maksimum 8 MB.');
     const contentType = getAudioContentType(file);

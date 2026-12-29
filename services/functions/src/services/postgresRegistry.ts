@@ -730,6 +730,29 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           [accountId]
         );
         return event;
+      },
+      testToOverlay: async (accountId) => {
+        const event: Gift = {
+          id: `queue-test:${randomUUID()}`,
+          gifter: 'Allert',
+          gift: 'Test alert',
+          amount: 0,
+          timestamp: new Date().toISOString(),
+          state: 'replay_available',
+          message: 'Alert percobaan',
+          overlayVisible: true
+        };
+        await pool.query(
+          `INSERT INTO overlay_manual_events (id, account_id, gifter, gift, amount, message)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [event.id, accountId, event.gifter, event.gift, event.amount, event.message]
+        );
+        await pool.query(
+          `DELETE FROM overlay_manual_events
+           WHERE account_id = $1 AND created_at < now() - interval '5 minutes'`,
+          [accountId]
+        );
+        return event;
       }
     },
     settings: {

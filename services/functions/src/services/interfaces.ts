@@ -30,6 +30,7 @@ export interface QueueService {
   list(accountId: string): Promise<{ items: QueueItem[]; paused: boolean }>;
   update(accountId: string, id: string, action: 'pause' | 'resume' | 'repeat' | 'skip' | 'mark_read'): Promise<{ item: QueueItem | null; queue: QueueItem[] }>;
   playToOverlay(accountId: string, id: string): Promise<Gift>;
+  testToOverlay(accountId: string): Promise<Gift>;
 }
 
 export interface SettingsService {

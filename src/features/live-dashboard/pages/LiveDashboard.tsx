@@ -97,6 +97,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   const [user, setUser] = useState<User | null>(null);
   const [gifts, setGifts] = useState<GiftRecord[]>([]);
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [queuePaused, setQueuePaused] = useState(false);
   const [settings, setSettings] = useState<CreatorSettings | null>(null);
   const [publicOverlayLink, setPublicOverlayLink] = useState('');
   const [subscription, setSubscription] = useState<Awaited<ReturnType<typeof api.getCurrentSubscription>> | null>(null);
@@ -110,7 +111,6 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   const [notice, setNotice] = useState('');
   const [reason, setReason] = useState('Creator support extension');
   const [term, setTerm] = useState<SubscriptionTerm>('1-month');
-  const [muted, setMuted] = useState(false);
 
   useEffect(() => setPage(initialPage), [initialPage]);
 
@@ -173,6 +173,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
         const [today, queueResult] = await Promise.all([api.getTodayGifts(), api.getQueue()]);
         setGifts(today.gifts);
         setQueue(queueResult.items);
+        setQueuePaused(queueResult.paused);
       } else if (target === 'history') {
         setGifts((await api.getGiftHistory()).gifts);
       } else if (target === 'settings' || target === 'overlay') {
@@ -204,6 +205,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
         if (!active) return;
         setGifts(today.gifts);
         setQueue(queueResult.items);
+        setQueuePaused(queueResult.paused);
         setError((current) => current.startsWith('Live update failed:') ? '' : current);
       } catch (caught) {
         if (active) setError(`Live update failed: ${caught instanceof Error ? caught.message : 'Unable to refresh gifts and queue.'}`);
@@ -285,6 +287,15 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
       setNotice(`Alert ${item.gifter} dikirim ke overlay.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Alert gagal dikirim ke overlay.');
+    }
+  };
+
+  const testAlert = async () => {
+    try {
+      await api.testAlertToOverlay();
+      setNotice('Tes alert dikirim ke overlay tanpa menambah riwayat atau total gift.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Tes alert gagal dikirim ke overlay.');
     }
   };
 
@@ -481,13 +492,22 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                     <GiftTable gifts={gifts} compact onReplay={replayGift} onToggleOverlay={setGiftOverlayVisibility} />
                   </Card>
                 </section>
-                <Toolbar className="live-action-bar">
-                  <ToolbarButton icon={<PauseRegular />} onClick={() => void updateAction('pause')}>Pause speech</ToolbarButton>
-                  <ToolbarButton icon={<PlayRegular />} onClick={() => void updateAction('resume')}>Resume</ToolbarButton>
-                  <ToolbarButton icon={<ArrowRepeatAllRegular />} onClick={() => void updateAction('repeat')}>Repeat</ToolbarButton>
-                  <ToolbarButton icon={<SkipForward30Regular />} onClick={() => void updateAction('skip')}>Skip</ToolbarButton>
-                  <ToolbarButton appearance="primary" icon={<CheckmarkRegular />} onClick={() => void updateAction('mark_read')}>Mark played</ToolbarButton>
-                </Toolbar>
+                <section className="live-control-card" aria-label="Alert controls">
+                  <header className="live-control-card-header">
+                    <Caption1 className="live-section-kicker">LIVE ALERT</Caption1>
+                    <strong>Alert</strong>
+                  </header>
+                  <Toolbar className="live-action-bar">
+                    <ToolbarButton icon={<PauseRegular />} aria-pressed={queuePaused} onClick={() => void updateAction('pause')}>Pause</ToolbarButton>
+                    <ToolbarButton icon={<PlayRegular />} aria-pressed={!queuePaused} onClick={() => void updateAction('resume')}>Play</ToolbarButton>
+                    <ToolbarButton icon={<SkipForward30Regular />} disabled={!queue.length} onClick={() => void updateAction('skip')}>Next</ToolbarButton>
+                    <ToolbarButton icon={<ArrowRepeatAllRegular />} onClick={() => void load('dashboard')}>Refresh</ToolbarButton>
+                    <ToolbarButton appearance="primary" icon={<CheckmarkRegular />} onClick={() => void testAlert()}>Tes</ToolbarButton>
+                    <span className="live-control-divider" aria-hidden="true" />
+                    <ToolbarButton icon={<ArrowRepeatAllRegular />} disabled={!queue.length} onClick={() => void updateAction('repeat')}>Repeat</ToolbarButton>
+                    <ToolbarButton icon={<CheckmarkRegular />} disabled={!queue.length} onClick={() => void updateAction('mark_read')}>Mark played</ToolbarButton>
+                  </Toolbar>
+                </section>
               </>
             ) : page === 'plans' ? (
               plans.length ? <section className="live-plans-grid">
@@ -510,8 +530,6 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                 settings={settings}
                 setSettings={setSettings}
                 accountId={user?.id ?? ''}
-                muted={muted}
-                setMuted={setMuted}
                 publicOverlayLink={publicOverlayLink}
                 onSave={async () => {
                 try { setSettings(await api.updateSettings(settings)); setNotice('Your speech and overlay settings are saved.'); }
@@ -633,9 +651,9 @@ function EmptyState({ title, body, action, actionLabel }: { title: string; body:
   return <div className="live-empty"><span className="live-empty-icon"><GiftRegular /></span><h3>{title}</h3><p>{body}</p>{action && <Button appearance="secondary" onClick={action}>{actionLabel}</Button>}</div>;
 }
 
-function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLink, accountId, onSave }: {
-  settings: CreatorSettings; setSettings: (settings: CreatorSettings) => void; muted: boolean;
-  setMuted: (muted: boolean) => void; publicOverlayLink: string; accountId: string; onSave: () => void;
+function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, onSave }: {
+  settings: CreatorSettings; setSettings: (settings: CreatorSettings) => void;
+  publicOverlayLink: string; accountId: string; onSave: () => void;
 }) {
   const [youtubeName, setYoutubeName] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
@@ -707,8 +725,7 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
       <Field label="Overlay position"><Select value={settings.overlay.position} onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, position: data.value as 'top' | 'bottom' } })}><option value="top">Top center</option><option value="bottom">Bottom center</option></Select></Field>
     </div>
     <div className="live-switch-list">
-      <Switch checked={settings.incomingPaused} label="Pause incoming speech" onChange={(_, data) => setSettings({ ...settings, incomingPaused: data.checked })} />
-      <Switch checked={muted} label="Mute speech only" onChange={(_, data) => setMuted(data.checked)} />
+      <Switch checked={settings.incomingPaused} label="Mute speech only" onChange={(_, data) => setSettings({ ...settings, incomingPaused: data.checked })} />
       <Switch checked={settings.overlay.mutedVisualAlerts} label="Show visual alerts while muted" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, mutedVisualAlerts: data.checked } })} />
     </div>
     <section className="live-overlay-customization">
@@ -987,16 +1004,22 @@ function OverlayView() {
           setError('');
           if (seenGiftIds.current === null) {
             seenGiftIds.current = new Set(result.gifts.map((gift) => gift.id));
-            const manuallyPlayed = result.gifts.filter((gift) => gift.id.startsWith('queue-play:')).slice(0, 3);
-            if (manuallyPlayed.length) showAlerts(manuallyPlayed);
+            const initialManualAlerts = result.gifts.filter((gift) =>
+              gift.id.startsWith('queue-play:') || gift.id.startsWith('queue-test:')
+            ).slice(0, 3);
+            if ((!result.speech.paused || result.overlay.mutedVisualAlerts) && initialManualAlerts.length) {
+              showAlerts(initialManualAlerts);
+            }
           } else {
             const unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
             unseen.forEach((gift) => seenGiftIds.current?.add(gift.id));
-            if (unseen.length) showAlerts(unseen);
+            if ((!result.speech.paused || result.overlay.mutedVisualAlerts) && unseen.length) showAlerts(unseen);
             if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
               for (const gift of unseen.reverse()) {
                 const utterance = new SpeechSynthesisUtterance(
-                  `${gift.gifter} mengirim ${gift.gift}, senilai ${gift.amount.toLocaleString('id-ID')}. ${gift.message}`
+                  gift.id.startsWith('queue-test:')
+                    ? 'Ini adalah tes alert.'
+                    : `${gift.gifter} mengirim ${gift.gift}, senilai ${gift.amount.toLocaleString('id-ID')}. ${gift.message}`
                 );
                 utterance.lang = 'id-ID';
                 utterance.rate = result.speech.rate;
@@ -1067,18 +1090,21 @@ function OverlayView() {
       referrerPolicy="strict-origin-when-cross-origin"
       allowFullScreen
     />}
-    {visibleGifts.map((gift) => <article key={gift.id} className={`live-alert-card live-alert-style-${appearance.style}`} aria-label="Live gift alert"
+    {visibleGifts.map((gift) => {
+      const isTestAlert = gift.id.startsWith('queue-test:');
+      return <article key={gift.id} className={`live-alert-card live-alert-style-${appearance.style}`} aria-label={isTestAlert ? 'Tes alert overlay' : 'Live gift alert'}
       style={{
         '--live-alert-width': `${appearance.width}px`,
         '--live-alert-font-size': `${appearance.textSize}px`
       } as CSSProperties}>
       <span className="live-overlay-avatar" aria-hidden="true">{gift.gifter.slice(0, 1).toUpperCase()}</span>
       <div className="live-alert-content">
-        <span className="live-alert-kicker">Gift alert</span>
-        <h1>{gift.gifter} sent <strong>{gift.amount.toLocaleString('id-ID')} {gift.gift}</strong></h1>
-        {gift.message && <p>“{gift.message}”</p>}
+        <span className="live-alert-kicker">{isTestAlert ? 'Tes tampilan' : 'Gift alert'}</span>
+        <h1>{isTestAlert ? 'Alert overlay berhasil ditampilkan' : <>{gift.gifter} sent <strong>{gift.amount.toLocaleString('id-ID')} {gift.gift}</strong></>}</h1>
+        {isTestAlert ? <p>Ini hanya pratinjau dan tidak menambah gift atau total.</p> : gift.message && <p>“{gift.message}”</p>}
       </div>
-    </article>)}
+    </article>;
+    })}
     {!error && publicData && visibleGifts.length === 0 && !publicData.publicMessage && <p className="live-overlay-source">Menunggu pesan gift masuk.</p>}
   </main>;
 }

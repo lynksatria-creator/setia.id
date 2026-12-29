@@ -325,6 +325,22 @@ export const services: ServiceRegistry = {
       data.manualOverlayEvents.push(event);
       data.manualOverlayEvents = data.manualOverlayEvents.slice(-50);
       return event;
+    },
+    testToOverlay: async (accountId) => {
+      const data = getAccountData(accountId);
+      const event: Gift = {
+        id: `queue-test:${randomUUID()}`,
+        gifter: 'Allert',
+        gift: 'Test alert',
+        amount: 0,
+        timestamp: new Date().toISOString(),
+        state: 'replay_available',
+        message: 'Alert percobaan',
+        overlayVisible: true
+      };
+      data.manualOverlayEvents.push(event);
+      data.manualOverlayEvents = data.manualOverlayEvents.slice(-50);
+      return event;
     }
   },
   settings: {

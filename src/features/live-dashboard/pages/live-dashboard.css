@@ -111,9 +111,19 @@
 .live-gift-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .live-gift-actions .fui-Button { min-width: 0; padding: 3px 7px; font-size: 10px; }
 .live-shell .fui-Badge { font-size: 10px; font-weight: 730; }
-.live-action-bar { position: sticky; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding: 8px; border: 1px solid var(--live-border); border-radius: 12px; background: rgba(26, 20, 25, .94); box-shadow: 0 12px 34px rgba(0,0,0,.36); backdrop-filter: blur(16px); }
-.live-action-bar .fui-ToolbarButton { color: var(--live-text); }
-.live-action-bar .fui-ToolbarButton:hover { background: #ffffff0c; }
+.live-control-card { position: sticky; bottom: 12px; z-index: 4; overflow: hidden; margin-top: 14px; border: 1px solid #293c42; border-radius: 13px; background: rgba(16, 29, 34, .97); box-shadow: 0 12px 34px rgba(0,0,0,.36); backdrop-filter: blur(16px); }
+.live-control-card-header { display: flex; align-items: center; gap: 10px; padding: 8px 13px; border-bottom: 1px solid #293c42; background: #1b2c31; color: #f1f7f8; }
+.live-control-card-header strong { font-size: 13px; }
+.live-action-bar { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 11px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.live-action-bar .fui-ToolbarButton { min-height: 36px; padding: 0 13px; border: 1px solid transparent; border-radius: 999px; color: #e8f1f3; background: #26383e; }
+.live-action-bar .fui-ToolbarButton:hover { color: #fff; background: #354b52; }
+.live-action-bar .fui-ToolbarButton .fui-Button__icon { color: #a6c7d0; }
+.live-action-bar .fui-ToolbarButton[aria-disabled="true"] { opacity: .45; }
+.live-action-bar .fui-ToolbarButton[aria-pressed="true"] { background: #176e6b; }
+.live-action-bar .fui-ToolbarButton[aria-pressed="true"]:hover { background: #20817d; }
+.live-action-bar .fui-ToolbarButton.fui-Button--primary { color: #062526; background: #62d6ce; }
+.live-action-bar .fui-ToolbarButton.fui-Button--primary:hover { background: #82e4dc; }
+.live-control-divider { align-self: stretch; width: 1px; margin: 3px 2px; background: #395057; }
 .live-empty { display: grid; justify-items: center; gap: 8px; padding: 31px 16px; border: 1px dashed #3b4b64; border-radius: 9px; text-align: center; }
 .live-empty-icon { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid rgba(216,188,134,.12); border-radius: 12px; color: var(--live-teal); background: rgba(216,188,134,.10); }
 .live-empty h3 { margin: 0; color: var(--live-text); font-size: 15px; }

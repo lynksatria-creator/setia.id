@@ -92,6 +92,17 @@ describe('PostgreSQL service registry', () => {
           })
         ])
       });
+      const testAlert = await services.queue.testToOverlay(accountId);
+      await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
+        gifts: expect.arrayContaining([
+          expect.objectContaining({
+            id: testAlert.id,
+            gifter: 'Allert',
+            gift: 'Test alert'
+          })
+        ])
+      });
+      await expect(services.gifts.today(accountId)).resolves.toMatchObject({ total: 25, giftCount: 1 });
       await expect(services.healthCheck()).resolves.toEqual({ database: true, storage: true });
     } finally {
       await pool.query('DELETE FROM accounts WHERE id = $1', [accountId]);

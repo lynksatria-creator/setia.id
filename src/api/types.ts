@@ -149,6 +149,7 @@ export interface ApiClient {
   getQueue(): Promise<{ items: QueueItem[]; paused: boolean }>;
   updateQueue(id: string, action: QueueAction): Promise<{ item: QueueItem | null; queue: QueueItem[] }>;
   playQueueItem(id: string): Promise<GiftRecord>;
+  testAlertToOverlay(): Promise<GiftRecord>;
   getSettings(): Promise<CreatorSettings>;
   uploadAlertMusic(file: File): Promise<AlertMusicTrack>;
   updateSettings(settings: CreatorSettings): Promise<CreatorSettings>;
