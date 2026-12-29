@@ -142,7 +142,11 @@ export const services: ServiceRegistry = {
       return { subscription, checkoutRequired: !plan.free };
     },
     current: async (account) => {
-      const sub = subscriptions.filter((item) => item.accountId === account.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      const accountSubscriptions = subscriptions.filter((item) => item.accountId === account.id);
+      const sub = accountSubscriptions
+        .filter((item) => item.status === 'pending')
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+        ?? accountSubscriptions.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
       if (!sub) return { subscriptionId: null, plan: null, status: 'none', startsAt: null, expiresAt: null };
       if (sub.status === 'active' && sub.expiresAt && Date.parse(sub.expiresAt) <= Date.now()) sub.status = 'expired';
       return { subscriptionId: sub.id, plan: plans[sub.planId], status: sub.status, startsAt: sub.startsAt, expiresAt: sub.expiresAt };

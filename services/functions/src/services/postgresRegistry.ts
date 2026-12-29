@@ -347,7 +347,9 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
       current: async (account) => {
         const result = await pool.query(
           `SELECT id, account_id, plan_id, status, starts_at, expires_at, created_at
-           FROM subscriptions WHERE account_id = $1 ORDER BY created_at DESC LIMIT 1`,
+           FROM subscriptions WHERE account_id = $1
+           ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC, id DESC
+           LIMIT 1`,
           [account.id]
         );
         if (!result.rowCount) return { subscriptionId: null, plan: null, status: 'none', startsAt: null, expiresAt: null };
