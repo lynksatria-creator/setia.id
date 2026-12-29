@@ -1,8 +1,16 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { verifyTakoSignature } from '../src/services/takoWebhook.js';
+import { isUuidAccountId, isValidTakoAccountId, verifyTakoSignature } from '../src/services/takoWebhook.js';
 
 describe('Tako webhook signatures', () => {
+  it('accepts only supported account identifier formats for webhook routing', () => {
+    expect(isValidTakoAccountId('00000000-0000-4000-8000-000000000001')).toBe(true);
+    expect(isUuidAccountId('00000000-0000-4000-8000-000000000001')).toBe(true);
+    expect(isValidTakoAccountId('acct_00000000-0000-4000-8000-000000000001')).toBe(true);
+    expect(isUuidAccountId('acct_00000000-0000-4000-8000-000000000001')).toBe(false);
+    expect(isValidTakoAccountId('invalid-smoke-account')).toBe(false);
+  });
+
   it('accepts a matching HMAC-SHA-256 signature for the JSON body', () => {
     const token = 'tako-webhook-test-token';
     const body = JSON.stringify({ gifterName: 'Viewer', amount: 10 });

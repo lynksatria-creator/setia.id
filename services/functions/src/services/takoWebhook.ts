@@ -1,5 +1,15 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+
+export function isValidTakoAccountId(accountId: string): boolean {
+  return uuidPattern.test(accountId) || /^acct_[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(accountId);
+}
+
+export function isUuidAccountId(accountId: string): boolean {
+  return uuidPattern.test(accountId);
+}
+
 export function verifyTakoSignature(body: string, token: string, signature: string): boolean {
   if (!token || !/^[\da-f]{64}$/i.test(signature)) return false;
 

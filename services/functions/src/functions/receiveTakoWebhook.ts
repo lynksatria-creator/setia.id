@@ -3,6 +3,7 @@ import { giftEventSchema } from '../../../shared/schemas/validation.js';
 import { AppError } from '../errors/AppError.js';
 import { handleError } from '../errors/errorHandler.js';
 import { getServices } from '../services/registry.js';
+import { isValidTakoAccountId } from '../services/takoWebhook.js';
 
 app.http('receiveTakoWebhook', {
   methods: ['POST'],
@@ -11,7 +12,7 @@ app.http('receiveTakoWebhook', {
   handler: async (request, context) => {
     try {
       const accountId = request.params.accountId;
-      if (!accountId || accountId.length > 100) {
+      if (!accountId || !isValidTakoAccountId(accountId)) {
         throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako webhook signature');
       }
 

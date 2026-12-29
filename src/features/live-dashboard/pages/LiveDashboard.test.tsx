@@ -31,7 +31,7 @@ test('offers sign-in and account creation when a guest opens the private overlay
 });
 
 test('shows the account-specific webhook URL and masked Tako token setting', async () => {
-  const user = { id: 'acct_test-123', email: 'creator@example.com', role: 'user' };
+  const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'user' };
   window.localStorage.setItem('setia-live-session', 'session-token');
   window.localStorage.setItem('setia-live-user', JSON.stringify(user));
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -70,5 +70,5 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   });
   expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
   expect((screen.getByLabelText('URL webhook Allert Live') as HTMLInputElement).value)
-    .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/acct_test-123`);
+    .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);
 });

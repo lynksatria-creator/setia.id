@@ -649,7 +649,7 @@ jobs:
               --resolve allert.auroramedia.online:443:127.0.0.1 \
               --output /dev/null --write-out "%{http_code}" \
               --request POST --header "content-type: application/json" --data "{}" \
-              https://allert.auroramedia.online/api/live/integrations/tako/webhook/invalid-smoke-account)"
+              https://allert.auroramedia.online/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001)"
             if [[ "$webhook_status" != "401" ]]; then
               echo "Tako webhook vhost smoke check returned $webhook_status, expected 401."
               exit 1

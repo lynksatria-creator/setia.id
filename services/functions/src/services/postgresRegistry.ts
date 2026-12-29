@@ -8,7 +8,7 @@ import type {
 } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
-import { verifyTakoSignature } from './takoWebhook.js';
+import { isUuidAccountId, verifyTakoSignature } from './takoWebhook.js';
 
 const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
   free_trial: { id: 'free_trial', name: 'Free Trial', price: 0, durationMonths: 0, free: true },
@@ -671,6 +671,9 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         return fetchSettings(pool, accountId);
       },
       verifyTakoWebhookSignature: async (accountId, body, signature) => {
+        if (!isUuidAccountId(accountId)) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako webhook signature');
+        }
         const result = await pool.query<{ integration_enabled: boolean; integration_api_key: string }>(
           'SELECT integration_enabled, integration_api_key FROM creator_settings WHERE account_id = $1',
           [accountId]
