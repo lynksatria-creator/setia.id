@@ -37,3 +37,28 @@ test('maps the current pending subscription id so checkout can resume it', async
     status: 'pending'
   });
 });
+
+test('updates whether a selected gift is visible on the public overlay', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    gift: {
+      id: 'gift-123',
+      gifter: 'Viewer',
+      gift: 'Rose',
+      amount: 10,
+      timestamp: '2026-12-29T16:00:00.000Z',
+      state: 'replay_available',
+      message: '',
+      overlayVisible: false
+    }
+  })));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(api.setGiftOverlayVisibility('gift-123', false)).resolves.toMatchObject({
+    id: 'gift-123',
+    overlayVisible: false
+  });
+  expect(fetchMock).toHaveBeenCalledWith('/api/live/gifts/gift-123/overlay', expect.objectContaining({
+    method: 'PATCH',
+    body: JSON.stringify({ visible: false })
+  }));
+});

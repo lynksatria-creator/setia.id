@@ -100,9 +100,11 @@ function mapGift(gift: {
   timestamp: string;
   state: 'replay_available' | 'marked_read';
   message: string;
+  overlayVisible?: boolean;
 }): GiftRecord {
   return {
     ...gift,
+    overlayVisible: gift.overlayVisible ?? true,
     timestamp: new Date(gift.timestamp).toLocaleString('id-ID'),
     speechState: gift.state === 'marked_read' ? 'played' : 'queued'
   };
@@ -231,6 +233,7 @@ export const liveClient: ApiClient = {
       gifts: Parameters<typeof mapGift>[0][];
       wallpaperUrl: string;
       publicMessage: string;
+      overlay: CreatorSettings['overlay'];
       alertMusic?: CreatorSettings['alertMusic'];
       speech?: { voice: string; rate: number; volume: number; paused: boolean };
     }>(`/public/overlay/${encodeURIComponent(token)}`);
@@ -248,6 +251,10 @@ export const liveClient: ApiClient = {
   replayGift: (id) => request<{ alert: Parameters<typeof mapGift>[0] }>(`/gifts/${encodeURIComponent(id)}/replay`, {
     method: 'POST'
   }).then((result) => mapGift(result.alert)),
+  setGiftOverlayVisibility: (id, visible) => request<{ gift: Parameters<typeof mapGift>[0] }>(
+    `/gifts/${encodeURIComponent(id)}/overlay`,
+    { method: 'PATCH', body: JSON.stringify({ visible }) }
+  ).then((result) => mapGift(result.gift)),
   getAdminAccounts: async (status = 'active') => {
     const result = await request<{ accounts: Array<{ account: { id: string; email: string }; subscription: { expiresAt: string }; plan: Plan }>; nextCursor: null }>(
       `/super-admin/accounts?status=${status}`

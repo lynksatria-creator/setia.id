@@ -16,6 +16,12 @@ export interface AlertMusicRule {
   trackId: string;
 }
 
+export interface OverlayAppearance {
+  width: number;
+  textSize: number;
+  style: 'elegant' | 'glass' | 'rose' | 'light';
+}
+
 export interface User {
   id: string;
   email: string;
@@ -47,6 +53,7 @@ export interface GiftRecord {
   state: 'replay_available' | 'marked_read';
   speechState: 'queued' | 'speaking' | 'played';
   message: string;
+  overlayVisible: boolean;
 }
 
 export interface QueueItem {
@@ -69,6 +76,7 @@ export interface CreatorSettings {
     mutedVisualAlerts: boolean;
     wallpaperUrl: string;
     publicMessage: string;
+    appearance: OverlayAppearance;
   };
   integration?: {
     enabled: boolean;
@@ -147,11 +155,13 @@ export interface ApiClient {
     gifts: GiftRecord[];
     wallpaperUrl: string;
     publicMessage: string;
+    overlay: CreatorSettings['overlay'];
     alertMusic: CreatorSettings['alertMusic'];
     speech: { voice: string; rate: number; volume: number; paused: boolean };
   }>;
   getPublicMusicUrl(token: string, trackId: string): string;
   replayGift(id: string): Promise<GiftRecord>;
+  setGiftOverlayVisibility(id: string, visible: boolean): Promise<GiftRecord>;
   getAdminAccounts(status?: 'active'): Promise<{ accounts: AdminAccount[]; nextCursor: string | null }>;
   extendAccount(id: string, input: { term: SubscriptionTerm; reason: string }): Promise<{ subscription: Subscription; auditEntry: AuditEntry }>;
 }

@@ -45,7 +45,10 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
         volume: 78,
         speechRate: 1,
         incomingPaused: true,
-        overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
+        overlay: {
+          position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
+          appearance: { width: 560, textSize: 20, style: 'elegant' }
+        },
         integration: {
           enabled: true,
           provider: 'Tako.id',
@@ -67,7 +70,11 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   await waitFor(() => {
     expect(screen.getByLabelText('Token webhook Tako')).toBeDefined();
     expect(screen.getByLabelText('URL webhook Allert Live')).toBeDefined();
+    expect(screen.getByLabelText('Lebar kartu alert')).toBeDefined();
+    expect(screen.getByLabelText('Ukuran teks alert')).toBeDefined();
+    expect(screen.getByLabelText('Gaya kartu alert')).toBeDefined();
   });
+  expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-elegant')).toBeTruthy();
   expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
   expect((screen.getByLabelText('URL webhook Allert Live') as HTMLInputElement).value)
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);

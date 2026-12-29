@@ -1,0 +1,2 @@
+ALTER TABLE gifts
+  ADD COLUMN IF NOT EXISTS overlay_visible BOOLEAN NOT NULL DEFAULT true;

@@ -96,7 +96,7 @@ describe('development service registry', () => {
         publicMessage: 'Welcome to my live stream'
       }
     });
-    await getServices().gifts.receive(secondDevice.user.id, {
+    const gift = await getServices().gifts.receive(secondDevice.user.id, {
       gifterName: 'Public viewer',
       amount: 25,
       message: 'Hello from another device'
@@ -108,6 +108,17 @@ describe('development service registry', () => {
       publicMessage: 'Welcome to my live stream',
       gifts: [{ gifter: 'Public viewer', message: 'Hello from another device' }]
     });
+
+    await getServices().gifts.setOverlayVisibility(firstDevice.user.id, gift.id, false);
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({ gifts: [] });
+
+    await getServices().gifts.setOverlayVisibility(firstDevice.user.id, gift.id, true);
+    const visibleAgain = await getServices().publicOverlay.getData(token);
+    expect(visibleAgain.gifts[0].id).toBe(`${gift.id}:1`);
+
+    await getServices().gifts.replay(firstDevice.user.id, gift.id);
+    const replayed = await getServices().publicOverlay.getData(token);
+    expect(replayed.gifts[0].id).toBe(`${gift.id}:2`);
   });
 
   it('stores alert music per account and exposes only configured tracks through that account overlay', async () => {

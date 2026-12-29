@@ -22,7 +22,10 @@ const defaultSettings: CreatorSettings = {
   volume: 78,
   speechRate: 1,
   incomingPaused: true,
-  overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
+  overlay: {
+    position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
+    appearance: { width: 560, textSize: 20, style: 'elegant' }
+  },
   integration: {
     enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '',
     webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false
@@ -59,11 +62,12 @@ function mapSubscription(row: {
 
 function mapGift(row: {
   id: string; gifter: string; gift: string; amount: number; timestamp: DbDate;
-  state: Gift['state']; message: string;
+  state: Gift['state']; message: string; overlay_visible?: boolean;
 }): Gift {
   return {
     id: row.id, gifter: row.gifter, gift: row.gift, amount: Number(row.amount),
-    timestamp: iso(row.timestamp)!, state: row.state, message: row.message
+    timestamp: iso(row.timestamp)!, state: row.state, message: row.message,
+    overlayVisible: row.overlay_visible ?? true
   };
 }
 
@@ -79,6 +83,7 @@ function mapSettings(row: {
   overlay_position: 'top' | 'bottom'; muted_visual_alerts: boolean; wallpaper_url: string;
   public_message: string; integration_enabled: boolean; integration_provider: string;
   integration_webhook_url: string; integration_api_url: string; integration_api_key: string;
+  overlay_appearance: CreatorSettings['overlay']['appearance'];
   alert_music: CreatorSettings['alertMusic'];
 }): CreatorSettings {
   return {
@@ -90,7 +95,8 @@ function mapSettings(row: {
       position: row.overlay_position,
       mutedVisualAlerts: row.muted_visual_alerts,
       wallpaperUrl: row.wallpaper_url,
-      publicMessage: row.public_message
+      publicMessage: row.public_message,
+      appearance: row.overlay_appearance
     },
     integration: {
       enabled: row.integration_enabled,
@@ -133,8 +139,8 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
-        alert_music)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        alert_music, overlay_appearance)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      ON CONFLICT (account_id) DO NOTHING`,
     [
       accountId, defaultSettings.voice, defaultSettings.volume, defaultSettings.speechRate,
@@ -143,7 +149,7 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
       defaultSettings.overlay.publicMessage, defaultSettings.integration!.enabled,
       defaultSettings.integration!.provider, defaultSettings.integration!.webhookUrl,
       defaultSettings.integration!.apiUrl, defaultSettings.integration!.webhookToken,
-      JSON.stringify(defaultSettings.alertMusic)
+      JSON.stringify(defaultSettings.alertMusic), JSON.stringify(defaultSettings.overlay.appearance)
     ]
   );
 }
@@ -154,7 +160,7 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
     `SELECT voice, volume, speech_rate, incoming_paused, overlay_position,
             muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
             integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
-            alert_music
+            alert_music, overlay_appearance
      FROM creator_settings WHERE account_id = $1`,
     [accountId]
   );
@@ -164,15 +170,16 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
 async function saveSettings(db: Queryable, accountId: string, input: CreatorSettings): Promise<void> {
   const integration = input.integration ?? defaultSettings.integration!;
   const alertMusic = input.alertMusic ?? defaultSettings.alertMusic;
+  const overlayAppearance = input.overlay.appearance ?? defaultSettings.overlay.appearance;
   await db.query(
     `INSERT INTO creator_settings
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
-        alert_music,
+        alert_music, overlay_appearance,
         updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-             CASE WHEN $16 THEN '' ELSE $14 END, $15, now())
+             CASE WHEN $17 THEN '' ELSE $14 END, $15, $16, now())
      ON CONFLICT (account_id) DO UPDATE SET
        voice = EXCLUDED.voice, volume = EXCLUDED.volume, speech_rate = EXCLUDED.speech_rate,
        incoming_paused = EXCLUDED.incoming_paused, overlay_position = EXCLUDED.overlay_position,
@@ -182,18 +189,19 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
        integration_webhook_url = EXCLUDED.integration_webhook_url,
        integration_api_url = EXCLUDED.integration_api_url,
        integration_api_key = CASE
-         WHEN $16 THEN ''
+         WHEN $17 THEN ''
          WHEN $14 <> '' THEN $14
          ELSE creator_settings.integration_api_key
        END,
-       alert_music = EXCLUDED.alert_music, updated_at = now()`,
+       alert_music = EXCLUDED.alert_music, overlay_appearance = EXCLUDED.overlay_appearance,
+       updated_at = now()`,
     [
       accountId, input.voice, input.volume, input.speechRate, input.incomingPaused,
       input.overlay.position, input.overlay.mutedVisualAlerts, input.overlay.wallpaperUrl,
       input.overlay.publicMessage, integration.enabled, integration.provider,
       integration.webhookUrl, integration.apiUrl,
       integration.clearWebhookToken ? '' : integration.webhookToken,
-      JSON.stringify(alertMusic), integration.clearWebhookToken
+      JSON.stringify(alertMusic), JSON.stringify(overlayAppearance), integration.clearWebhookToken
     ]
   );
 }
@@ -539,7 +547,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           [accountId]
         );
         const result = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message FROM gifts
+          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible FROM gifts
            WHERE account_id = $1 AND timestamp >= date_trunc('day', now())
            ORDER BY timestamp DESC, id DESC LIMIT 20`,
           [accountId]
@@ -552,7 +560,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
       },
       history: async (accountId, limit, cursor) => {
         const result = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message FROM gifts
+          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible FROM gifts
            WHERE account_id = $1
              AND ($2::text IS NULL OR (timestamp, id) < (
                SELECT timestamp, id FROM gifts WHERE id = $2 AND account_id = $1
@@ -576,11 +584,12 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           amount: input.amount,
           timestamp: timestamp.toISOString(),
           state: 'replay_available' as const,
-          message: input.message
+          message: input.message,
+          overlayVisible: true
         };
         await client.query(
-          `INSERT INTO gifts (id, account_id, gifter, gift, amount, timestamp, state, message)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          `INSERT INTO gifts (id, account_id, gifter, gift, amount, timestamp, state, message, overlay_visible)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)`,
           [gift.id, accountId, gift.gifter, gift.gift, gift.amount, timestamp, gift.state, gift.message]
         );
         await client.query(
@@ -591,21 +600,44 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         return gift;
       }),
       replay: async (accountId, id) => {
-        const result = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message
-           FROM gifts WHERE id = $1 AND account_id = $2`,
-          [id, accountId]
+        const alert = await transaction(pool, async (client) => {
+          const updated = await client.query(
+            `UPDATE gifts SET overlay_visible = true
+             WHERE id = $1 AND account_id = $2
+             RETURNING id, gifter, gift, amount, timestamp, state, message, overlay_visible`,
+            [id, accountId]
+          );
+          if (!updated.rowCount) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
+          await client.query(
+            `INSERT INTO replay_metadata (gift_id, replay_count, last_replayed_at)
+             VALUES ($1, 1, now())
+             ON CONFLICT (gift_id) DO UPDATE SET
+               replay_count = replay_metadata.replay_count + 1, last_replayed_at = now()`,
+            [id]
+          );
+          return mapGift(updated.rows[0]);
+        });
+        return { alert };
+      },
+      setOverlayVisibility: async (accountId, id, visible) => transaction(pool, async (client) => {
+        const updated = await client.query(
+          `UPDATE gifts SET overlay_visible = $3
+           WHERE id = $1 AND account_id = $2
+           RETURNING id, gifter, gift, amount, timestamp, state, message, overlay_visible`,
+          [id, accountId, visible]
         );
-        if (!result.rowCount) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
-        await pool.query(
-          `INSERT INTO replay_metadata (gift_id, replay_count, last_replayed_at)
-           VALUES ($1, 1, now())
-           ON CONFLICT (gift_id) DO UPDATE SET
-             replay_count = replay_metadata.replay_count + 1, last_replayed_at = now()`,
-          [id]
-        );
-        return { alert: mapGift(result.rows[0]) };
-      }
+        if (!updated.rowCount) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
+        if (visible) {
+          await client.query(
+            `INSERT INTO replay_metadata (gift_id, replay_count, last_replayed_at)
+             VALUES ($1, 1, now())
+             ON CONFLICT (gift_id) DO UPDATE SET
+               replay_count = replay_metadata.replay_count + 1, last_replayed_at = now()`,
+            [id]
+          );
+        }
+        return mapGift(updated.rows[0]);
+      })
     },
     queue: {
       list: async (accountId) => {
@@ -720,14 +752,19 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         const accountId = tokenResult.rows[0].account_id as string;
         const settings = await fetchSettings(pool, accountId);
         const gifts = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message
-           FROM gifts WHERE account_id = $1 ORDER BY timestamp DESC, id DESC LIMIT 20`,
+          `SELECT g.id || ':' || COALESCE(r.replay_count, 0)::text AS id,
+                  g.gifter, g.gift, g.amount, g.timestamp, g.state, g.message, g.overlay_visible
+           FROM gifts g
+           LEFT JOIN replay_metadata r ON r.gift_id = g.id
+           WHERE g.account_id = $1 AND g.overlay_visible = true
+           ORDER BY g.timestamp DESC, g.id DESC LIMIT 20`,
           [accountId]
         );
         return {
           gifts: gifts.rows.map(mapGift),
           wallpaperUrl: settings.overlay.wallpaperUrl,
           publicMessage: settings.overlay.publicMessage,
+          overlay: settings.overlay,
           alertMusic: settings.alertMusic,
           speech: {
             voice: settings.voice,

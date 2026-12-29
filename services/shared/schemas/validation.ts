@@ -11,7 +11,12 @@ export const settingsSchema = z.object({
     position: z.enum(['top', 'bottom']),
     mutedVisualAlerts: z.boolean(),
     wallpaperUrl: z.union([z.url(), z.literal('')]).optional().default(''),
-    publicMessage: z.string().max(500).optional().default('')
+    publicMessage: z.string().max(500).optional().default(''),
+    appearance: z.object({
+      width: z.number().int().min(320).max(960).default(560),
+      textSize: z.number().int().min(14).max(32).default(20),
+      style: z.enum(['elegant', 'glass', 'rose', 'light']).default('elegant')
+    }).optional().default({ width: 560, textSize: 20, style: 'elegant' })
   }),
   integration: z.object({
     enabled: z.boolean(),
@@ -43,6 +48,9 @@ export const audioUploadSchema = z.object({
 });
 export const queueActionSchema = z.object({
   action: z.enum(['pause', 'resume', 'repeat', 'skip', 'mark_read'])
+});
+export const giftOverlayVisibilitySchema = z.object({
+  visible: z.boolean()
 });
 export const planSelectionSchema = z.object({
   planId: z.enum(['free_trial', 'monthly', 'five_months', 'annual'])
@@ -79,6 +87,7 @@ export type OtpVerify = z.infer<typeof otpVerifySchema>;
 export type CreatorSettingsInput = z.infer<typeof settingsSchema>;
 export type AudioUploadInput = z.infer<typeof audioUploadSchema>;
 export type QueueAction = z.infer<typeof queueActionSchema>;
+export type GiftOverlayVisibility = z.infer<typeof giftOverlayVisibilitySchema>;
 export type PlanSelection = z.infer<typeof planSelectionSchema>;
 export type CheckoutRequest = z.infer<typeof checkoutSchema>;
 export type GiftEventInput = z.infer<typeof giftEventSchema>;

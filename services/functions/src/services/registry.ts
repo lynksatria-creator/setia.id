@@ -25,6 +25,7 @@ interface AccountData {
   settings: CreatorSettings;
   queueItems: QueueItem[];
   gifts: Gift[];
+  overlayReplayCounts: Map<string, number>;
 }
 const dataByAccount = new Map<string, AccountData>();
 const publicOverlayTokens = new Map<string, string>();
@@ -39,7 +40,10 @@ function getAccountData(accountId: string): AccountData {
         volume: 78,
         speechRate: 1,
         incomingPaused: true,
-        overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
+        overlay: {
+          position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
+          appearance: { width: 560, textSize: 20, style: 'elegant' }
+        },
         integration: {
           enabled: false,
           provider: 'Tako.id',
@@ -52,7 +56,8 @@ function getAccountData(accountId: string): AccountData {
         alertMusic: { tracks: [], rules: [] }
       },
       queueItems: [],
-      gifts: []
+      gifts: [],
+      overlayReplayCounts: new Map()
     };
     dataByAccount.set(accountId, data);
   }
@@ -259,16 +264,26 @@ export const services: ServiceRegistry = {
     receive: async (accountId, input) => {
       const { gifts, queueItems } = getAccountData(accountId);
       const timestamp = input.timestamp ?? new Date().toISOString();
-      const gift: Gift = { id: newId('gift'), gifter: input.gifterName, gift: input.giftName ?? input.gift ?? input.formattedAmount ?? 'Gift', amount: input.amount, timestamp, state: 'replay_available', message: input.message };
+      const gift: Gift = { id: newId('gift'), gifter: input.gifterName, gift: input.giftName ?? input.gift ?? input.formattedAmount ?? 'Gift', amount: input.amount, timestamp, state: 'replay_available', message: input.message, overlayVisible: true };
       gifts.push(gift);
       queueItems.push({ id: newId('queue'), gifter: gift.gifter, gift: gift.gift, amount: gift.amount, time: new Date(timestamp).toLocaleTimeString('en-GB'), state: 'queued', text: gift.message });
       return gift;
     },
     replay: async (accountId, id) => {
-      const gifts = getAccountData(accountId).gifts;
+      const { gifts, overlayReplayCounts } = getAccountData(accountId);
       const gift = gifts.find((item) => item.id === id);
       if (!gift) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
+      gift.overlayVisible = true;
+      overlayReplayCounts.set(id, (overlayReplayCounts.get(id) ?? 0) + 1);
       return { alert: gift };
+    },
+    setOverlayVisibility: async (accountId, id, visible) => {
+      const { gifts, overlayReplayCounts } = getAccountData(accountId);
+      const gift = gifts.find((item) => item.id === id);
+      if (!gift) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
+      gift.overlayVisible = visible;
+      if (visible) overlayReplayCounts.set(id, (overlayReplayCounts.get(id) ?? 0) + 1);
+      return gift;
     }
   },
   queue: {
@@ -341,9 +356,11 @@ export const services: ServiceRegistry = {
       if (!accountId) throw new AppError(404, 'NOT_FOUND', 'Public overlay link was not found');
       const data = getAccountData(accountId);
       return {
-        gifts: [...data.gifts].reverse().slice(0, 20),
+        gifts: [...data.gifts].filter((gift) => gift.overlayVisible).reverse().slice(0, 20)
+          .map((gift) => ({ ...gift, id: `${gift.id}:${data.overlayReplayCounts.get(gift.id) ?? 0}` })),
         wallpaperUrl: data.settings.overlay.wallpaperUrl,
         publicMessage: data.settings.overlay.publicMessage,
+        overlay: data.settings.overlay,
         alertMusic: data.settings.alertMusic,
         speech: {
           voice: data.settings.voice,

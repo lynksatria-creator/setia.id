@@ -38,8 +38,12 @@ describe('PostgreSQL service registry', () => {
         overlay: {
           ...currentSettings.overlay,
           wallpaperUrl: 'https://example.com/wallpaper.jpg',
-          publicMessage: 'Welcome'
+          publicMessage: 'Welcome',
+          appearance: { width: 720, textSize: 24, style: 'glass' }
         }
+      });
+      expect((await services.settings.get(accountId)).overlay.appearance).toEqual({
+        width: 720, textSize: 24, style: 'glass'
       });
 
       const gift = await services.gifts.receive(accountId, {
@@ -59,7 +63,18 @@ describe('PostgreSQL service registry', () => {
       await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
         wallpaperUrl: 'https://example.com/wallpaper.jpg',
         publicMessage: 'Welcome',
+        overlay: { appearance: { width: 720, textSize: 24, style: 'glass' } },
         gifts: [{ id: gift.id, gifter: 'Database tester' }]
+      });
+      await services.gifts.setOverlayVisibility(accountId, gift.id, false);
+      await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({ gifts: [] });
+      await services.gifts.setOverlayVisibility(accountId, gift.id, true);
+      await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
+        gifts: [{ id: `${gift.id}:1`, gifter: 'Database tester' }]
+      });
+      await services.gifts.replay(accountId, gift.id);
+      await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
+        gifts: [{ id: `${gift.id}:2`, gifter: 'Database tester' }]
       });
       await expect(services.healthCheck()).resolves.toEqual({ database: true, storage: true });
     } finally {

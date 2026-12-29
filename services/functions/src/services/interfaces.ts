@@ -23,6 +23,7 @@ export interface GiftService {
   history(accountId: string, limit: number, cursor?: string): Promise<{ gifts: Gift[]; nextCursor: string | null }>;
   receive(accountId: string, input: { gifterName: string; giftName?: string; gift?: string; message: string; amount: number; formattedAmount?: string; gifterPicture?: string; timestamp?: string }): Promise<Gift>;
   replay(accountId: string, id: string): Promise<{ alert: Gift }>;
+  setOverlayVisibility(accountId: string, id: string, visible: boolean): Promise<Gift>;
 }
 
 export interface QueueService {
@@ -42,6 +43,7 @@ export interface PublicOverlayService {
     gifts: Gift[];
     wallpaperUrl: string;
     publicMessage: string;
+    overlay: CreatorSettings['overlay'];
     alertMusic: CreatorSettings['alertMusic'];
     speech: { voice: string; rate: number; volume: number; paused: boolean };
   }>;

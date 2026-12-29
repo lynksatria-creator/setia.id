@@ -180,6 +180,32 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   useEffect(() => { void load(page); }, [page]);
 
   useEffect(() => {
+    if (page !== 'dashboard') return;
+    let active = true;
+    let polling = false;
+    const refreshLiveData = async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const [today, queueResult] = await Promise.all([api.getTodayGifts(), api.getQueue()]);
+        if (!active) return;
+        setGifts(today.gifts);
+        setQueue(queueResult.items);
+        setError((current) => current.startsWith('Live update failed:') ? '' : current);
+      } catch (caught) {
+        if (active) setError(`Live update failed: ${caught instanceof Error ? caught.message : 'Unable to refresh gifts and queue.'}`);
+      } finally {
+        polling = false;
+      }
+    };
+    const timer = window.setInterval(() => void refreshLiveData(), 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [page]);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (!params.has('order_id')) return;
     let attempts = 0;
@@ -227,6 +253,26 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
       await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Queue action failed.');
+    }
+  };
+
+  const replayGift = async (gift: GiftRecord) => {
+    try {
+      const replayed = await api.replayGift(gift.id);
+      setGifts((current) => current.map((item) => item.id === gift.id ? replayed : item));
+      setNotice(`${gift.gifter}'s ${gift.gift} ditampilkan kembali di overlay.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Replay failed.');
+    }
+  };
+
+  const setGiftOverlayVisibility = async (gift: GiftRecord) => {
+    try {
+      const updated = await api.setGiftOverlayVisibility(gift.id, !gift.overlayVisible);
+      setGifts((current) => current.map((item) => item.id === gift.id ? updated : item));
+      setNotice(updated.overlayVisible ? 'Gift akan ditampilkan di overlay.' : 'Gift disembunyikan dari overlay.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Overlay visibility could not be updated.');
     }
   };
 
@@ -381,7 +427,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                   </Card>
                   <Card className="live-panel live-table-card">
                     <CardHeader header={<div><Caption1 className="live-section-kicker">RECENT EVENTS</Caption1><h2>Gift activity</h2></div>} action={<Button appearance="subtle" onClick={() => navigate('history')}>View all →</Button>} />
-                    <GiftTable gifts={gifts} compact />
+                    <GiftTable gifts={gifts} compact onReplay={replayGift} onToggleOverlay={setGiftOverlayVisibility} />
                   </Card>
                 </section>
                 <Toolbar className="live-action-bar">
@@ -406,10 +452,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
             ) : page === 'history' ? (
               <Card className="live-panel live-table-card">
                 <CardHeader header={<div><Caption1 className="live-section-kicker">GIFT ARCHIVE</Caption1><h2>Recent gifts</h2></div>} action={<Button appearance="secondary" onClick={() => void load()}>Refresh</Button>} />
-                {gifts.length ? <GiftTable gifts={gifts} onReplay={async (gift) => {
-                  try { await api.replayGift(gift.id); setNotice(`Replay queued for ${gift.gifter}'s ${gift.gift}.`); }
-                  catch (caught) { setError(caught instanceof Error ? caught.message : 'Replay failed.'); }
-                }} /> : <EmptyState title="No gifts yet" body="When your live receives gifts, they will be saved here." />}
+                {gifts.length ? <GiftTable gifts={gifts} onReplay={replayGift} onToggleOverlay={setGiftOverlayVisibility} /> : <EmptyState title="No gifts yet" body="When your live receives gifts, they will be saved here." />}
               </Card>
             ) : page === 'settings' ? settings ? (
               <SettingsPanel
@@ -474,11 +517,65 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   );
 }
 
-function GiftTable({ gifts, compact = false, onReplay }: { gifts: GiftRecord[]; compact?: boolean; onReplay?: (gift: GiftRecord) => void }) {
+function GiftTable({ gifts, compact = false, onReplay, onToggleOverlay }: {
+  gifts: GiftRecord[]; compact?: boolean; onReplay?: (gift: GiftRecord) => void;
+  onToggleOverlay?: (gift: GiftRecord) => void;
+}) {
   if (!gifts.length) return <EmptyState title="No gifts recorded" body="Gift events will be listed here as they arrive." />;
-  return <div className="live-table-wrap"><Table><TableHeader><TableRow><TableHeaderCell>Gifter</TableHeaderCell><TableHeaderCell>Gift</TableHeaderCell><TableHeaderCell>Amount</TableHeaderCell><TableHeaderCell>{compact ? 'Time' : 'Timestamp'}</TableHeaderCell><TableHeaderCell>{compact ? 'Speech' : 'State'}</TableHeaderCell>{onReplay && <TableHeaderCell>Actions</TableHeaderCell>}</TableRow></TableHeader>
-    <TableBody>{gifts.map((gift) => <TableRow key={gift.id}><TableCell><span className="live-person"><span className="live-person-initial">{gift.gifter.slice(0, 1)}</span>{gift.gifter}</span></TableCell><TableCell>{gift.gift}</TableCell><TableCell className="live-amount">{gift.amount.toLocaleString('id-ID')}</TableCell><TableCell>{compact ? gift.timestamp.slice(-8) : gift.timestamp}</TableCell><TableCell><Badge appearance="tint" color={gift.speechState === 'speaking' ? 'success' : gift.speechState === 'queued' ? 'warning' : 'informative'}>{compact ? gift.speechState : gift.state === 'replay_available' ? 'Replay available' : 'Marked read'}</Badge></TableCell>{onReplay && <TableCell><Button appearance="secondary" size="small" onClick={() => onReplay(gift)}>Replay</Button></TableCell>}</TableRow>)}</TableBody>
-  </Table></div>;
+  const hasActions = Boolean(onReplay || onToggleOverlay);
+  return (
+    <div className="live-table-wrap">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHeaderCell>Gifter</TableHeaderCell>
+            <TableHeaderCell>Gift</TableHeaderCell>
+            <TableHeaderCell>Amount</TableHeaderCell>
+            <TableHeaderCell>{compact ? 'Time' : 'Timestamp'}</TableHeaderCell>
+            <TableHeaderCell>{compact ? 'Speech' : 'State'}</TableHeaderCell>
+            {hasActions && !compact && <TableHeaderCell>Overlay actions</TableHeaderCell>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {gifts.map((gift) => (
+            <TableRow key={gift.id}>
+              <TableCell>
+                <span className="live-person"><span className="live-person-initial">{gift.gifter.slice(0, 1)}</span>{gift.gifter}</span>
+                {hasActions && compact && <div className="live-gift-actions">
+                  {onToggleOverlay && <Button appearance="subtle" size="small"
+                    aria-label={`${gift.overlayVisible ? 'Sembunyikan' : 'Tampilkan'} alert ${gift.gifter} ${gift.overlayVisible ? 'dari' : 'di'} overlay`}
+                    onClick={() => onToggleOverlay(gift)}>{gift.overlayVisible ? 'Sembunyi' : 'Tampil'}</Button>}
+                  {onReplay && <Button appearance="secondary" size="small"
+                    aria-label={`Tampilkan ulang alert ${gift.gifter} di overlay`}
+                    onClick={() => onReplay(gift)}>Tampilkan lagi</Button>}
+                </div>}
+              </TableCell>
+              <TableCell>{gift.gift}</TableCell>
+              <TableCell className="live-amount">{gift.amount.toLocaleString('id-ID')}</TableCell>
+              <TableCell>{compact ? gift.timestamp.slice(-8) : gift.timestamp}</TableCell>
+              <TableCell>
+                <Badge appearance="tint" color={gift.speechState === 'speaking' ? 'success' : gift.speechState === 'queued' ? 'warning' : 'informative'}>
+                  {compact ? gift.speechState : gift.state === 'replay_available' ? 'Replay available' : 'Marked read'}
+                </Badge>
+              </TableCell>
+              {hasActions && !compact && (
+                <TableCell>
+                  <div className="live-gift-actions">
+                    {onToggleOverlay && <Button appearance="subtle" size="small"
+                      aria-label={`${gift.overlayVisible ? 'Sembunyikan' : 'Tampilkan'} alert ${gift.gifter} ${gift.overlayVisible ? 'dari' : 'di'} overlay`}
+                      onClick={() => onToggleOverlay(gift)}>{gift.overlayVisible ? 'Sembunyikan' : 'Tampilkan'}</Button>}
+                    {onReplay && <Button appearance="secondary" size="small"
+                      aria-label={`Tampilkan ulang alert ${gift.gifter} di overlay`}
+                      onClick={() => onReplay(gift)}>Tampilkan lagi</Button>}
+                  </div>
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
 }
 
 function EmptyState({ title, body, action, actionLabel }: { title: string; body: string; action?: () => void; actionLabel?: string }) {
@@ -509,7 +606,12 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
   };
   const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
   const takoOverlayInWallpaper = /https?:\/\/(?:www\.)?tako\.id\/(?:c\/[^/]+\/)?overlay\/alert(?:[/?#]|$)/i.test(settings.overlay.wallpaperUrl);
+  const overlayAppearance = settings.overlay.appearance ?? { width: 560, textSize: 20, style: 'elegant' as const };
   const setAlertMusic = (next: CreatorSettings['alertMusic']) => setSettings({ ...settings, alertMusic: next });
+  const setOverlayAppearance = (patch: Partial<CreatorSettings['overlay']['appearance']>) => setSettings({
+    ...settings,
+    overlay: { ...settings.overlay, appearance: { ...overlayAppearance, ...patch } }
+  });
   const addMusicRule = () => setAlertMusic({
     ...alertMusic,
     rules: [...alertMusic.rules, { giftName: '', trackId: alertMusic.tracks[0]?.id ?? '' }]
@@ -556,6 +658,47 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
       <Switch checked={muted} label="Mute speech only" onChange={(_, data) => setMuted(data.checked)} />
       <Switch checked={settings.overlay.mutedVisualAlerts} label="Show visual alerts while muted" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, mutedVisualAlerts: data.checked } })} />
     </div>
+    <section className="live-overlay-customization">
+      <div>
+        <Caption1 className="live-section-kicker">TAMPILAN ALERT</Caption1>
+        <h2>Sesuaikan tampilan alert</h2>
+        <p>Atur ukuran dan gaya kartu. Perubahan diterapkan pada link overlay setelah disimpan.</p>
+      </div>
+      <div className="live-settings-grid">
+        <Field label={`Lebar kartu alert · ${overlayAppearance.width}px`}>
+          <Input aria-label="Lebar kartu alert" type="range" min="320" max="960" step="20" value={String(overlayAppearance.width)}
+            onChange={(_, data) => setOverlayAppearance({ width: Number(data.value) })} />
+        </Field>
+        <Field label={`Ukuran teks alert · ${overlayAppearance.textSize}px`}>
+          <Input aria-label="Ukuran teks alert" type="range" min="14" max="32" step="1" value={String(overlayAppearance.textSize)}
+            onChange={(_, data) => setOverlayAppearance({ textSize: Number(data.value) })} />
+        </Field>
+        <Field label="Gaya kartu alert">
+          <Select aria-label="Gaya kartu alert" value={overlayAppearance.style}
+            onChange={(_, data) => setOverlayAppearance({ style: data.value as CreatorSettings['overlay']['appearance']['style'] })}>
+            <option value="elegant">Elegan gelap</option>
+            <option value="glass">Kaca transparan</option>
+            <option value="rose">Rose lembut</option>
+            <option value="light">Terang minimalis</option>
+          </Select>
+        </Field>
+      </div>
+      <div className="live-overlay-preview-frame">
+        <span className="live-overlay-preview-label">Pratinjau alert</span>
+        <article className={`live-alert-card live-alert-style-${overlayAppearance.style}`}
+          style={{
+            '--live-alert-width': `${overlayAppearance.width}px`,
+            '--live-alert-font-size': `${overlayAppearance.textSize}px`
+          } as CSSProperties}>
+          <span className="live-overlay-avatar" aria-hidden="true">S</span>
+          <div className="live-alert-content">
+            <span className="live-alert-kicker">Gift alert</span>
+            <h1>Contoh nama mengirim <strong>100 Gift</strong></h1>
+            <p>“Terima kasih sudah mendukung!”</p>
+          </div>
+        </article>
+      </div>
+    </section>
     <section className="live-music-setup">
       <div>
         <Caption1 className="live-section-kicker">MUSIC AFTER ALERT</Caption1>
@@ -746,11 +889,13 @@ function youtubeVideoId(url: string): string | null {
 
 function OverlayView() {
   const [publicData, setPublicData] = useState<Awaited<ReturnType<typeof api.getPublicOverlayData>> | null>(null);
+  const [visibleGifts, setVisibleGifts] = useState<GiftRecord[]>([]);
   const [error, setError] = useState('');
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [youtubeVideo, setYoutubeVideo] = useState('');
   const [audioStatus, setAudioStatus] = useState('');
   const seenGiftIds = useRef<Set<string> | null>(null);
+  const overlayTimers = useRef(new Map<string, number>());
   const audioEnabledRef = useRef(false);
   const youtubeFrame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
@@ -769,6 +914,16 @@ function OverlayView() {
           } else {
             const unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
             unseen.forEach((gift) => seenGiftIds.current?.add(gift.id));
+            if (unseen.length) {
+              setVisibleGifts((current) => [...current, ...unseen].slice(-3));
+              for (const gift of unseen) {
+                const timer = window.setTimeout(() => {
+                  setVisibleGifts((current) => current.filter((item) => item.id !== gift.id));
+                  overlayTimers.current.delete(gift.id);
+                }, 8000);
+                overlayTimers.current.set(gift.id, timer);
+              }
+            }
             if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
               for (const gift of unseen.reverse()) {
                 const utterance = new SpeechSynthesisUtterance(
@@ -810,10 +965,14 @@ function OverlayView() {
     return () => {
       active = false;
       window.clearInterval(timer);
+      overlayTimers.current.forEach((timeout) => window.clearTimeout(timeout));
+      overlayTimers.current.clear();
     };
   }, []);
 
-  return <main className="live-overlay-document" style={publicData?.wallpaperUrl ? { backgroundImage: `linear-gradient(rgba(12,9,12,.45), rgba(12,9,12,.7)), url("${publicData.wallpaperUrl}")` } : undefined}>
+  const appearance = publicData?.overlay?.appearance ?? { width: 560, textSize: 20, style: 'elegant' as const };
+  const overlayPosition = publicData?.overlay?.position ?? 'bottom';
+  return <main className={`live-overlay-document live-overlay-position-${overlayPosition}`} style={publicData?.wallpaperUrl ? { backgroundImage: `linear-gradient(rgba(12,9,12,.45), rgba(12,9,12,.7)), url("${publicData.wallpaperUrl}")` } : undefined}>
     {publicData && <button className="live-overlay-audio-enable" type="button" onClick={() => {
       audioEnabledRef.current = true;
       setAudioEnabled(true);
@@ -839,7 +998,11 @@ function OverlayView() {
       referrerPolicy="strict-origin-when-cross-origin"
       allowFullScreen
     />}
-    {publicData?.gifts.map((gift) => <article key={gift.id} className="live-alert-card" aria-label="Live gift alert">
+    {visibleGifts.map((gift) => <article key={gift.id} className={`live-alert-card live-alert-style-${appearance.style}`} aria-label="Live gift alert"
+      style={{
+        '--live-alert-width': `${appearance.width}px`,
+        '--live-alert-font-size': `${appearance.textSize}px`
+      } as CSSProperties}>
       <span className="live-overlay-avatar" aria-hidden="true">{gift.gifter.slice(0, 1).toUpperCase()}</span>
       <div className="live-alert-content">
         <span className="live-alert-kicker">Gift alert</span>
@@ -847,6 +1010,6 @@ function OverlayView() {
         {gift.message && <p>“{gift.message}”</p>}
       </div>
     </article>)}
-    {!error && publicData && publicData.gifts.length === 0 && !publicData.publicMessage && <p className="live-overlay-source">Menunggu pesan gift masuk.</p>}
+    {!error && publicData && visibleGifts.length === 0 && !publicData.publicMessage && <p className="live-overlay-source">Menunggu pesan gift masuk.</p>}
   </main>;
 }

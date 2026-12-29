@@ -52,6 +52,7 @@ export interface CreatorSettings {
     mutedVisualAlerts: boolean;
     wallpaperUrl: string;
     publicMessage: string;
+    appearance: OverlayAppearance;
   };
   integration?: {
     enabled: boolean;
@@ -66,6 +67,12 @@ export interface CreatorSettings {
     tracks: AlertMusicTrack[];
     rules: AlertMusicRule[];
   };
+}
+
+export interface OverlayAppearance {
+  width: number;
+  textSize: number;
+  style: 'elegant' | 'glass' | 'rose' | 'light';
 }
 
 export interface AlertMusicTrack {
@@ -99,4 +106,5 @@ export interface Gift {
   timestamp: string;
   state: 'replay_available' | 'marked_read';
   message: string;
+  overlayVisible: boolean;
 }
