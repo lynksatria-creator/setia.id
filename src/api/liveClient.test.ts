@@ -62,3 +62,27 @@ test('updates whether a selected gift is visible on the public overlay', async (
     body: JSON.stringify({ visible: false })
   }));
 });
+
+test('plays a selected queue item on the public overlay', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    gift: {
+      id: 'queue-play:event-1',
+      gifter: 'Viewer',
+      gift: 'Rose',
+      amount: 10,
+      timestamp: '2026-12-29T16:00:00.000Z',
+      state: 'replay_available',
+      message: 'Thanks',
+      overlayVisible: true
+    }
+  })));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(api.playQueueItem('queue-123')).resolves.toMatchObject({
+    id: 'queue-play:event-1',
+    gifter: 'Viewer'
+  });
+  expect(fetchMock).toHaveBeenCalledWith('/api/live/queue/queue-123/play', expect.objectContaining({
+    method: 'POST'
+  }));
+});

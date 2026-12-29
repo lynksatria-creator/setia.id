@@ -26,6 +26,7 @@ interface AccountData {
   queueItems: QueueItem[];
   gifts: Gift[];
   overlayReplayCounts: Map<string, number>;
+  manualOverlayEvents: Gift[];
 }
 const dataByAccount = new Map<string, AccountData>();
 const publicOverlayTokens = new Map<string, string>();
@@ -57,7 +58,8 @@ function getAccountData(accountId: string): AccountData {
       },
       queueItems: [],
       gifts: [],
-      overlayReplayCounts: new Map()
+      overlayReplayCounts: new Map(),
+      manualOverlayEvents: []
     };
     dataByAccount.set(accountId, data);
   }
@@ -303,6 +305,25 @@ export const services: ServiceRegistry = {
       if (action === 'repeat') queueItems.push({ ...item, id: newId('queue'), state: 'queued' });
       if (action === 'mark_read') item.state = 'played';
       return { item, queue: [...queueItems] };
+    },
+    playToOverlay: async (accountId, id) => {
+      const data = getAccountData(accountId);
+      const item = data.queueItems.find((entry) => entry.id === id);
+      if (!item) throw new AppError(404, 'NOT_FOUND', 'Queue item was not found');
+      const timestamp = new Date().toISOString();
+      const event: Gift = {
+        id: `queue-play:${randomUUID()}`,
+        gifter: item.gifter,
+        gift: item.gift,
+        amount: item.amount,
+        timestamp,
+        state: 'replay_available',
+        message: item.text,
+        overlayVisible: true
+      };
+      data.manualOverlayEvents.push(event);
+      data.manualOverlayEvents = data.manualOverlayEvents.slice(-50);
+      return event;
     }
   },
   settings: {
@@ -355,9 +376,15 @@ export const services: ServiceRegistry = {
       const accountId = accountsByPublicOverlayToken.get(token);
       if (!accountId) throw new AppError(404, 'NOT_FOUND', 'Public overlay link was not found');
       const data = getAccountData(accountId);
+      const recentManualEvents = data.manualOverlayEvents.filter(
+        (event) => Date.now() - Date.parse(event.timestamp) <= 60_000
+      );
       return {
-        gifts: [...data.gifts].filter((gift) => gift.overlayVisible).reverse().slice(0, 20)
-          .map((gift) => ({ ...gift, id: `${gift.id}:${data.overlayReplayCounts.get(gift.id) ?? 0}` })),
+        gifts: [
+          ...[...data.gifts].filter((gift) => gift.overlayVisible)
+            .map((gift) => ({ ...gift, id: `${gift.id}:${data.overlayReplayCounts.get(gift.id) ?? 0}` })),
+          ...recentManualEvents
+        ].sort((first, second) => second.timestamp.localeCompare(first.timestamp)).slice(0, 20),
         wallpaperUrl: data.settings.overlay.wallpaperUrl,
         publicMessage: data.settings.overlay.publicMessage,
         overlay: data.settings.overlay,

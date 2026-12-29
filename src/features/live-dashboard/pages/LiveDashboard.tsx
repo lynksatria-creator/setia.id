@@ -266,6 +266,15 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
     }
   };
 
+  const playQueueItem = async (item: QueueItem) => {
+    try {
+      await api.playQueueItem(item.id);
+      setNotice(`Alert ${item.gifter} dikirim ke overlay.`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Alert gagal dikirim ke overlay.');
+    }
+  };
+
   const setGiftOverlayVisibility = async (gift: GiftRecord) => {
     try {
       const updated = await api.setGiftOverlayVisibility(gift.id, !gift.overlayVisible);
@@ -423,6 +432,10 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                         <span className="live-person-initial">{item.gifter.slice(0, 1)}</span>
                         <div className="live-queue-copy"><strong>{item.gifter}</strong><span>{item.gift} · {item.amount.toLocaleString('id-ID')} coins</span><small>{item.text}</small></div>
                         <Badge appearance="tint" color={item.state === 'speaking' ? 'success' : 'warning'}>{item.state}</Badge>
+                        <Button className="live-queue-play" appearance="subtle" size="small" icon={<PlayRegular />}
+                          aria-label={`Putar alert ${item.gifter} di overlay`}
+                          title="Putar alert ini di overlay"
+                          onClick={() => void playQueueItem(item)} />
                       </div>)}</div>}
                   </Card>
                   <Card className="live-panel live-table-card">
@@ -901,6 +914,16 @@ function OverlayView() {
   useEffect(() => {
     let active = true;
     let token = new URLSearchParams(window.location.search).get('share') ?? '';
+    const showAlerts = (alerts: GiftRecord[]) => {
+      setVisibleGifts((current) => [...current, ...alerts].slice(-3));
+      for (const gift of alerts) {
+        const timer = window.setTimeout(() => {
+          setVisibleGifts((current) => current.filter((item) => item.id !== gift.id));
+          overlayTimers.current.delete(gift.id);
+        }, 8000);
+        overlayTimers.current.set(gift.id, timer);
+      }
+    };
     const load = async () => {
       try {
         if (!token) token = new URL(await api.getPublicOverlayLink()).searchParams.get('share') ?? '';
@@ -911,19 +934,12 @@ function OverlayView() {
           setError('');
           if (seenGiftIds.current === null) {
             seenGiftIds.current = new Set(result.gifts.map((gift) => gift.id));
+            const manuallyPlayed = result.gifts.filter((gift) => gift.id.startsWith('queue-play:')).slice(0, 3);
+            if (manuallyPlayed.length) showAlerts(manuallyPlayed);
           } else {
             const unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
             unseen.forEach((gift) => seenGiftIds.current?.add(gift.id));
-            if (unseen.length) {
-              setVisibleGifts((current) => [...current, ...unseen].slice(-3));
-              for (const gift of unseen) {
-                const timer = window.setTimeout(() => {
-                  setVisibleGifts((current) => current.filter((item) => item.id !== gift.id));
-                  overlayTimers.current.delete(gift.id);
-                }, 8000);
-                overlayTimers.current.set(gift.id, timer);
-              }
-            }
+            if (unseen.length) showAlerts(unseen);
             if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
               for (const gift of unseen.reverse()) {
                 const utterance = new SpeechSynthesisUtterance(

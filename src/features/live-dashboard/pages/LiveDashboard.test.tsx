@@ -30,6 +30,54 @@ test('offers sign-in and account creation when a guest opens the private overlay
   });
 });
 
+test('offers a play icon for each queued alert and sends it to the overlay', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'creator' as const };
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify(user));
+  const requests: Array<{ path: string; method: string }> = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    const method = init?.method ?? 'GET';
+    requests.push({ path, method });
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/gifts/today') {
+      return new Response(JSON.stringify({ total: 10, giftCount: 1, gifts: [{
+        id: 'gift-1', gifter: 'Overlay tester', gift: 'Rose', amount: 10,
+        timestamp: '2026-12-29T16:00:00.000Z', state: 'replay_available', message: '', overlayVisible: true
+      }] }));
+    }
+    if (path === '/api/live/queue') {
+      return new Response(JSON.stringify({ items: [{
+        id: 'queue-1', gifter: 'Overlay tester', gift: 'Rose', amount: 10,
+        time: '23:00:00', state: 'queued', text: 'Thank you'
+      }], paused: false }));
+    }
+    if (path === '/api/live/queue/queue-1/play') {
+      return new Response(JSON.stringify({ gift: {
+        id: 'queue-play:event-1', gifter: 'Overlay tester', gift: 'Rose', amount: 10,
+        timestamp: '2026-12-29T16:00:00.000Z', state: 'replay_available', message: 'Thank you', overlayVisible: true
+      } }));
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="dashboard" />);
+
+  const playButton = await screen.findByRole('button', { name: 'Putar alert Overlay tester di overlay' });
+  playButton.click();
+  await waitFor(() => {
+    expect(requests).toContainEqual({ path: '/api/live/queue/queue-1/play', method: 'POST' });
+    expect(screen.getByText('Alert Overlay tester dikirim ke overlay.')).toBeDefined();
+  });
+});
+
 test('shows the account-specific webhook URL and masked Tako token setting', async () => {
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'user' };
   window.localStorage.setItem('setia-live-session', 'session-token');

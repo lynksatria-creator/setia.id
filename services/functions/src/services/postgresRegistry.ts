@@ -694,7 +694,37 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           [accountId]
         );
         return { item, queue: queue.rows.map(mapQueueItem) };
-      })
+      }),
+      playToOverlay: async (accountId, id) => {
+        const result = await pool.query(
+          `SELECT id, gifter, gift, amount, text
+           FROM queue_items WHERE id = $1 AND account_id = $2`,
+          [id, accountId]
+        );
+        if (!result.rowCount) throw new AppError(404, 'NOT_FOUND', 'Queue item was not found');
+        const item = result.rows[0] as { id: string; gifter: string; gift: string; amount: number; text: string };
+        const event: Gift = {
+          id: `queue-play:${randomUUID()}`,
+          gifter: item.gifter,
+          gift: item.gift,
+          amount: Number(item.amount),
+          timestamp: new Date().toISOString(),
+          state: 'replay_available',
+          message: item.text,
+          overlayVisible: true
+        };
+        await pool.query(
+          `INSERT INTO overlay_manual_events (id, account_id, gifter, gift, amount, message)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [event.id, accountId, event.gifter, event.gift, event.amount, event.message]
+        );
+        await pool.query(
+          `DELETE FROM overlay_manual_events
+           WHERE account_id = $1 AND created_at < now() - interval '5 minutes'`,
+          [accountId]
+        );
+        return event;
+      }
     },
     settings: {
       get: async (accountId) => fetchSettings(pool, accountId),
@@ -752,12 +782,20 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         const accountId = tokenResult.rows[0].account_id as string;
         const settings = await fetchSettings(pool, accountId);
         const gifts = await pool.query(
-          `SELECT g.id || ':' || COALESCE(r.replay_count, 0)::text AS id,
-                  g.gifter, g.gift, g.amount, g.timestamp, g.state, g.message, g.overlay_visible
-           FROM gifts g
-           LEFT JOIN replay_metadata r ON r.gift_id = g.id
-           WHERE g.account_id = $1 AND g.overlay_visible = true
-           ORDER BY g.timestamp DESC, g.id DESC LIMIT 20`,
+          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible
+           FROM (
+             SELECT g.id || ':' || COALESCE(r.replay_count, 0)::text AS id,
+                    g.gifter, g.gift, g.amount, g.timestamp, g.state, g.message, g.overlay_visible
+             FROM gifts g
+             LEFT JOIN replay_metadata r ON r.gift_id = g.id
+             WHERE g.account_id = $1 AND g.overlay_visible = true
+             UNION ALL
+             SELECT id, gifter, gift, amount, created_at AS timestamp,
+                    'replay_available'::text AS state, message, true AS overlay_visible
+             FROM overlay_manual_events
+             WHERE account_id = $1 AND created_at >= now() - interval '1 minute'
+           ) overlay_alerts
+           ORDER BY timestamp DESC, id DESC LIMIT 20`,
           [accountId]
         );
         return {

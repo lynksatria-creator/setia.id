@@ -76,6 +76,16 @@ describe('PostgreSQL service registry', () => {
       await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
         gifts: [{ id: `${gift.id}:2`, gifter: 'Database tester' }]
       });
+      const queueItem = (await services.queue.list(accountId)).items[0];
+      await services.queue.playToOverlay(accountId, queueItem.id);
+      await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
+        gifts: expect.arrayContaining([
+          expect.objectContaining({
+            id: expect.stringMatching(/^queue-play:/),
+            gifter: 'Database tester'
+          })
+        ])
+      });
       await expect(services.healthCheck()).resolves.toEqual({ database: true, storage: true });
     } finally {
       await pool.query('DELETE FROM accounts WHERE id = $1', [accountId]);

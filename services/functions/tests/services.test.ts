@@ -121,6 +121,34 @@ describe('development service registry', () => {
     expect(replayed.gifts[0].id).toBe(`${gift.id}:2`);
   });
 
+  it('plays a selected queue item on the overlay without adding another gift record', async () => {
+    const email = `queue-overlay-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const gift = await getServices().gifts.receive(user.id, {
+      gifterName: 'Overlay tester',
+      giftName: 'Rose',
+      amount: 10,
+      message: 'Thank you'
+    });
+    const queueItem = (await getServices().queue.list(user.id)).items[0];
+    const token = await getServices().publicOverlay.getToken(user.id);
+
+    const played = await getServices().queue.playToOverlay(user.id, queueItem.id);
+
+    expect(played).toMatchObject({ gifter: 'Overlay tester', gift: 'Rose', overlayVisible: true });
+    await expect(getServices().gifts.history(user.id, 10)).resolves.toMatchObject({
+      gifts: [{ id: gift.id }]
+    });
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      gifts: expect.arrayContaining([expect.objectContaining({
+        id: expect.stringMatching(/^queue-play:/),
+        gifter: 'Overlay tester',
+        gift: 'Rose'
+      })])
+    });
+  });
+
   it('stores alert music per account and exposes only configured tracks through that account overlay', async () => {
     const email = `music-${crypto.randomUUID()}@example.com`;
     await getServices().auth.requestOtp(email);
