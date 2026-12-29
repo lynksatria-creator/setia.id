@@ -29,15 +29,22 @@ describe('development service registry', () => {
 
     const paid = await getServices().subscriptions.select(user, 'monthly');
     expect(paid.checkoutRequired).toBe(true);
-    await getServices().subscriptions.checkout(user, paid.subscription.id);
+    const repeatedSelection = await getServices().subscriptions.select(user, 'monthly');
+    expect(repeatedSelection.subscription.id).toBe(paid.subscription.id);
+    await expect(getServices().subscriptions.current(user)).resolves.toMatchObject({
+      subscriptionId: paid.subscription.id,
+      status: 'pending'
+    });
+    const checkout = await getServices().subscriptions.checkout(user, paid.subscription.id);
+    await expect(getServices().subscriptions.checkout(user, paid.subscription.id)).resolves.toEqual(checkout);
     await expect(getServices().subscriptions.notify({
-      order_id: `setia-${paid.subscription.id}`, status_code: '200', gross_amount: '90000',
+      order_id: checkout.orderId, status_code: '200', gross_amount: '90000',
       signature_key: 'invalid', transaction_status: 'settlement'
     })).rejects.toMatchObject({ statusCode: 401 });
     expect(paid.subscription.status).toBe('pending');
 
     const notification = {
-      order_id: `setia-${paid.subscription.id}`, status_code: '200', gross_amount: '90000',
+      order_id: checkout.orderId, status_code: '200', gross_amount: '90000',
       signature_key: 'development-signature', transaction_status: 'settlement'
     };
     await getServices().subscriptions.notify(notification);

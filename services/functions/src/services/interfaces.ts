@@ -11,8 +11,8 @@ export interface AuthService {
 
 export interface SubscriptionService {
   select(account: SessionUser, planId: SubscriptionPlanId): Promise<{ subscription: Subscription; checkoutRequired: boolean }>;
-  current(account: SessionUser): Promise<{ plan: SubscriptionPlan | null; status: string; startsAt: string | null; expiresAt: string | null }>;
-  checkout(account: SessionUser, subscriptionId: string): Promise<{ checkoutUrl: string; transactionId: string }>;
+  current(account: SessionUser): Promise<{ subscriptionId: string | null; plan: SubscriptionPlan | null; status: string; startsAt: string | null; expiresAt: string | null }>;
+  checkout(account: SessionUser, subscriptionId: string): Promise<{ checkoutUrl: string; transactionId: string; orderId: string }>;
   notify(payload: Record<string, string>): Promise<void>;
   listActive(): Promise<{ accounts: Array<{ account: Account; subscription: Subscription; plan: SubscriptionPlan }>; nextCursor: null }>;
   extend(accountId: string, administrator: SessionUser, term: '1_month' | '5_months' | '1_year', reason: string): Promise<{ subscription: Subscription; auditEntry: SubscriptionAuditEntry }>;

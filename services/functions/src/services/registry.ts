@@ -19,6 +19,7 @@ const subscriptions: Subscription[] = [];
 const auditEntries: SubscriptionAuditEntry[] = [];
 const notifications = new Set<string>();
 const checkoutTransactions = new Map<string, { accountId: string; subscriptionId: string; orderId: string }>();
+const checkoutLinks = new Map<string, { checkoutUrl: string; transactionId: string; orderId: string }>();
 interface AccountData {
   settings: CreatorSettings;
   queueItems: QueueItem[];
@@ -108,6 +109,8 @@ export const services: ServiceRegistry = {
   subscriptions: {
     select: async (account, planId) => {
       const plan = plans[planId];
+      const pending = subscriptions.find((item) => item.accountId === account.id && item.planId === planId && item.status === 'pending');
+      if (pending) return { subscription: pending, checkoutRequired: true };
       if (plan.free && subscriptions.some((item) => item.accountId === account.id && item.planId === planId)) {
         throw new AppError(409, 'CONFLICT', 'Free trial has already been used for this account');
       }
@@ -124,18 +127,22 @@ export const services: ServiceRegistry = {
     },
     current: async (account) => {
       const sub = subscriptions.filter((item) => item.accountId === account.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-      if (!sub) return { plan: null, status: 'none', startsAt: null, expiresAt: null };
+      if (!sub) return { subscriptionId: null, plan: null, status: 'none', startsAt: null, expiresAt: null };
       if (sub.status === 'active' && sub.expiresAt && Date.parse(sub.expiresAt) <= Date.now()) sub.status = 'expired';
-      return { plan: plans[sub.planId], status: sub.status, startsAt: sub.startsAt, expiresAt: sub.expiresAt };
+      return { subscriptionId: sub.id, plan: plans[sub.planId], status: sub.status, startsAt: sub.startsAt, expiresAt: sub.expiresAt };
     },
     checkout: async (account, subscriptionId) => {
       const sub = requireAccountSubscription(account.id, subscriptionId);
       if (sub.status !== 'pending' || plans[sub.planId].free) throw new AppError(409, 'CONFLICT', 'Subscription is not awaiting payment');
-      const orderId = `setia-${sub.id}`;
+      const existingCheckout = checkoutLinks.get(sub.id);
+      if (existingCheckout) return existingCheckout;
+      const orderId = `setia-${sub.id}-${randomUUID()}`;
       if (isDevelopment) {
         const transactionId = newId('txn');
         checkoutTransactions.set(transactionId, { accountId: account.id, subscriptionId: sub.id, orderId });
-        return { checkoutUrl: `http://localhost:7071/api/payments/development-checkout/${transactionId}`, transactionId };
+        const checkout = { checkoutUrl: `http://localhost:7071/api/payments/development-checkout/${transactionId}`, transactionId, orderId };
+        checkoutLinks.set(sub.id, checkout);
+        return checkout;
       }
       if (!config.midtransServerKey) throw new AppError(502, 'PAYMENT_FAILED', 'Payment provider is not configured');
       try {
@@ -161,7 +168,9 @@ export const services: ServiceRegistry = {
           throw new Error(result.error_messages?.join(', ') || `Midtrans responded with ${response.status}`);
         }
         checkoutTransactions.set(result.token, { accountId: account.id, subscriptionId: sub.id, orderId });
-        return { checkoutUrl: result.redirect_url, transactionId: result.token };
+        const checkout = { checkoutUrl: result.redirect_url, transactionId: result.token, orderId };
+        checkoutLinks.set(sub.id, checkout);
+        return checkout;
       } catch (error) {
         console.error('Midtrans checkout request failed', error);
         throw new AppError(502, 'PAYMENT_FAILED', 'Could not create payment checkout');

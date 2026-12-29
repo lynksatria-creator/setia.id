@@ -142,7 +142,7 @@ export const liveClient: ApiClient = {
       checkoutRequired: result.checkoutRequired
     };
   },
-  createCheckout: (subscriptionId) => request('/payments/midtrans/checkout', {
+  createCheckout: (subscriptionId) => request<{ checkoutUrl: string; transactionId: string; orderId: string }>('/payments/midtrans/checkout', {
     method: 'POST',
     body: JSON.stringify({ subscriptionId })
   }),
@@ -151,10 +151,10 @@ export const liveClient: ApiClient = {
     body: JSON.stringify(payload)
   }),
   getCurrentSubscription: async () => {
-    const result = await request<{ plan: { id: string } | null; status: string; startsAt: string | null; expiresAt: string | null }>('/subscriptions/current');
+    const result = await request<{ subscriptionId: string | null; plan: { id: string } | null; status: string; startsAt: string | null; expiresAt: string | null }>('/subscriptions/current');
     const plan = result.plan ? plans.find((item) => item.id === frontendPlanId(result.plan!.id)) : null;
     return {
-      id: 'current',
+      id: result.subscriptionId ?? 'current',
       plan: plan ?? plans[0],
       status: result.status === 'none' ? 'pending' : result.status as Subscription['status'],
       startsAt: result.startsAt,

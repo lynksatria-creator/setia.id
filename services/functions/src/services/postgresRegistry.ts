@@ -297,6 +297,15 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
     subscriptions: {
       select: async (account, planId) => {
         const plan = plans[planId];
+        if (!plan.free) {
+          const pending = await pool.query(
+            `SELECT id, account_id, plan_id, status, starts_at, expires_at, created_at
+             FROM subscriptions WHERE account_id = $1 AND plan_id = $2 AND status = 'pending'
+             ORDER BY created_at DESC LIMIT 1`,
+            [account.id, planId]
+          );
+          if (pending.rowCount) return { subscription: mapSubscription(pending.rows[0]), checkoutRequired: true };
+        }
         if (plan.free) {
           const prior = await pool.query(
             'SELECT 1 FROM subscriptions WHERE account_id = $1 AND plan_id = $2 LIMIT 1',
@@ -329,13 +338,14 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
            FROM subscriptions WHERE account_id = $1 ORDER BY created_at DESC LIMIT 1`,
           [account.id]
         );
-        if (!result.rowCount) return { plan: null, status: 'none', startsAt: null, expiresAt: null };
+        if (!result.rowCount) return { subscriptionId: null, plan: null, status: 'none', startsAt: null, expiresAt: null };
         const subscription = mapSubscription(result.rows[0]);
         if (subscription.status === 'active' && subscription.expiresAt && Date.parse(subscription.expiresAt) <= Date.now()) {
           await pool.query("UPDATE subscriptions SET status = 'expired' WHERE id = $1", [subscription.id]);
           subscription.status = 'expired';
         }
         return {
+          subscriptionId: subscription.id,
           plan: plans[subscription.planId],
           status: subscription.status,
           startsAt: subscription.startsAt,
@@ -344,7 +354,8 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
       },
       checkout: async (account, subscriptionId) => {
         const result = await pool.query(
-          `SELECT id, account_id, plan_id, status, starts_at, expires_at, created_at
+          `SELECT id, account_id, plan_id, status, starts_at, expires_at, created_at,
+                  checkout_url, checkout_transaction_id, checkout_order_id
            FROM subscriptions WHERE id = $1 AND account_id = $2`,
           [subscriptionId, account.id]
         );
@@ -353,11 +364,22 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         if (subscription.status !== 'pending' || plans[subscription.planId].free) {
           throw new AppError(409, 'CONFLICT', 'Subscription is not awaiting payment');
         }
-        const orderId = `setia-${subscription.id}`;
+        const checkoutUrl = result.rows[0].checkout_url as string | null;
+        const transactionId = result.rows[0].checkout_transaction_id as string | null;
+        const existingOrderId = result.rows[0].checkout_order_id as string | null;
+        if (checkoutUrl && transactionId && existingOrderId) {
+          return { checkoutUrl, transactionId, orderId: existingOrderId };
+        }
+        const orderId = `setia-${subscription.id}-${randomUUID()}`;
         if (isDevelopment) {
-          const transactionId = newId('txn');
-          developmentTransactions.set(transactionId, { accountId: account.id, subscriptionId, orderId });
-          return { checkoutUrl: `http://localhost:7071/api/payments/development-checkout/${transactionId}`, transactionId };
+          const newTransactionId = newId('txn');
+          const localCheckoutUrl = `http://localhost:7071/api/payments/development-checkout/${newTransactionId}`;
+          await pool.query(
+            'UPDATE subscriptions SET checkout_url = $2, checkout_transaction_id = $3, checkout_order_id = $4 WHERE id = $1',
+            [subscription.id, localCheckoutUrl, newTransactionId, orderId]
+          );
+          developmentTransactions.set(newTransactionId, { accountId: account.id, subscriptionId, orderId });
+          return { checkoutUrl: localCheckoutUrl, transactionId: newTransactionId, orderId };
         }
         if (!config.midtransServerKey) throw new AppError(502, 'PAYMENT_FAILED', 'Payment provider is not configured');
         try {
@@ -382,7 +404,11 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           if (!response.ok || !body.token || !body.redirect_url) {
             throw new Error(body.error_messages?.join(', ') || `Midtrans responded with ${response.status}`);
           }
-          return { checkoutUrl: body.redirect_url, transactionId: body.token };
+          await pool.query(
+            'UPDATE subscriptions SET checkout_url = $2, checkout_transaction_id = $3, checkout_order_id = $4 WHERE id = $1',
+            [subscription.id, body.redirect_url, body.token, orderId]
+          );
+          return { checkoutUrl: body.redirect_url, transactionId: body.token, orderId };
         } catch (error) {
           console.error('Midtrans checkout request failed', error);
           throw new AppError(502, 'PAYMENT_FAILED', 'Could not create payment checkout');
@@ -396,21 +422,25 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           if (!transaction) throw new AppError(400, 'BAD_REQUEST', 'Unknown payment order');
           ({ accountId, subscriptionId } = transaction);
         } else {
-          const rawId = payload.order_id?.startsWith('setia-') ? payload.order_id.slice('setia-'.length) : '';
-          if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(rawId)) {
+          const orderMatch = payload.order_id?.match(/^setia-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?:-[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?$/i);
+          if (!orderMatch) {
             throw new AppError(400, 'BAD_REQUEST', 'Unknown payment order');
           }
-          subscriptionId = rawId;
+          subscriptionId = orderMatch[1];
           accountId = '';
         }
 
         await transaction(pool, async (client) => {
           const result = await client.query(
-            `SELECT id, account_id, plan_id, status, starts_at, expires_at, created_at
+            `SELECT id, account_id, plan_id, status, starts_at, expires_at, created_at, checkout_order_id
              FROM subscriptions WHERE id = $1 ${accountId ? 'AND account_id = $2' : ''} FOR UPDATE`,
             accountId ? [subscriptionId, accountId] : [subscriptionId]
           );
           if (!result.rowCount) throw new AppError(400, 'BAD_REQUEST', 'Unknown payment order');
+          const checkoutOrderId = result.rows[0].checkout_order_id as string | null;
+          if (checkoutOrderId && checkoutOrderId !== payload.order_id) {
+            throw new AppError(400, 'BAD_REQUEST', 'Payment order does not match the subscription');
+          }
           const subscription = mapSubscription(result.rows[0]);
           const plan = plans[subscription.planId];
           verifyNotification(payload, plan);

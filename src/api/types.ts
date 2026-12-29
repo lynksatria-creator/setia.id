@@ -129,7 +129,7 @@ export interface ApiClient {
   verifyOtp(email: string, code: string): Promise<{ session: string; user: User }>;
   getPlans(): Promise<Plan[]>;
   selectPlan(planId: PlanId): Promise<{ subscription: Subscription; checkoutRequired: boolean }>;
-  createCheckout(subscriptionId: string): Promise<{ checkoutUrl: string; transactionId: string }>;
+  createCheckout(subscriptionId: string): Promise<{ checkoutUrl: string; transactionId: string; orderId: string }>;
   processPaymentNotification(payload: Record<string, unknown>): Promise<{ received: true }>;
   getCurrentSubscription(): Promise<Subscription>;
   getTodayGifts(): Promise<TodayGifts>;

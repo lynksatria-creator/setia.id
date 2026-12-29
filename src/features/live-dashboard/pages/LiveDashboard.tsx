@@ -143,6 +143,13 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
       return;
     }
     try {
+      if (target === 'plans') {
+        setPlans(await api.getPlans());
+        const currentUser = await api.getCurrentUser();
+        setUser(currentUser);
+        if (currentUser) setSubscription(await api.getCurrentSubscription());
+        return;
+      }
       const [currentUser, currentSubscription] = await Promise.all([
         api.getCurrentUser(),
         api.getCurrentSubscription()
@@ -159,8 +166,6 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
         const [currentSettings, shareLink] = await Promise.all([api.getSettings(), api.getPublicOverlayLink()]);
         setSettings(currentSettings);
         setPublicOverlayLink(shareLink);
-      } else if (target === 'plans') {
-        setPlans(await api.getPlans());
       } else if (target === 'admin') {
         if (currentUser?.role !== 'super_admin') throw new Error('Super admin access is required.');
         setAccounts((await api.getAdminAccounts('active')).accounts);
@@ -227,7 +232,14 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
 
   const selectPlan = async (planId: PlanId) => {
     try {
-      const result = await api.selectPlan(planId);
+      const pendingPlan = subscription?.status === 'pending' &&
+        subscription.plan.id === planId &&
+        subscription.id !== 'current'
+        ? subscription
+        : null;
+      const result = pendingPlan
+        ? { subscription: pendingPlan, checkoutRequired: true }
+        : await api.selectPlan(planId);
       setSubscription(result.subscription);
       if (result.checkoutRequired) {
         const checkout = await api.createCheckout(result.subscription.id);
@@ -387,7 +399,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                   <strong className="live-plan-price">{plan.price === 0 ? 'Free' : money(plan.price)}</strong>
                   <p>{plan.accessDescription}</p>
                   <ul><li>Live gift dashboard</li><li>Speech queue and replay</li><li>Transparent overlay</li></ul>
-                  {subscription?.plan.id === plan.id && <Badge appearance="tint" color={subscription.status === 'active' ? 'success' : 'warning'}>{subscription.status === 'active' ? 'CURRENT PLAN' : 'PAYMENT PENDING'}</Badge>}
+                  {subscription?.id !== 'current' && subscription?.plan.id === plan.id && <Badge appearance="tint" color={subscription.status === 'active' ? 'success' : 'warning'}>{subscription.status === 'active' ? 'CURRENT PLAN' : 'PAYMENT PENDING'}</Badge>}
                   <Button appearance={plan.price === 0 ? 'primary' : 'secondary'} onClick={() => void selectPlan(plan.id)}>{plan.price === 0 ? 'Start 7-day trial' : 'Continue to payment'}</Button>
                 </Card>)}
               </section> : <EmptyState title="Plans are temporarily unavailable" body="Try again in a moment to view available subscription options." action={() => void load()} actionLabel="Reload plans" />
@@ -493,6 +505,7 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
     setSettings({ ...settings, integration: { ...integration, ...patch, webhookUrl } });
   };
   const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
+  const takoOverlayInWallpaper = /https?:\/\/(?:www\.)?tako\.id\/(?:c\/[^/]+\/)?overlay\/alert(?:[/?#]|$)/i.test(settings.overlay.wallpaperUrl);
   const setAlertMusic = (next: CreatorSettings['alertMusic']) => setSettings({ ...settings, alertMusic: next });
   const addMusicRule = () => setAlertMusic({
     ...alertMusic,
@@ -593,9 +606,12 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
       {alertMusic.tracks.length === 0 && <p>Belum ada lagu. Upload audio atau tambahkan link YouTube, lalu atur pemicu gift.</p>}
       <Caption1>Browser overlay meminta izin audio sekali. Musik YouTube diputar melalui player YouTube setelah suara alert selesai.</Caption1>
     </section>
-    <Field label="General-view wallpaper URL" hint="Optional image shown on the overlay between gift alerts">
+    <Field label="General-view wallpaper URL" hint="Gunakan URL gambar. Link alert Tako adalah Browser Source, bukan wallpaper.">
       <Input type="url" value={settings.overlay.wallpaperUrl} placeholder="https://example.com/wallpaper.jpg" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, wallpaperUrl: data.value } })} />
     </Field>
+    {takoOverlayInWallpaper && <MessageBar intent="warning"><MessageBarBody>
+      Link ini adalah overlay alert Tako, bukan gambar latar. Hapus dari field wallpaper dan tambahkan sebagai Browser Source di aplikasi siaran.
+    </MessageBarBody></MessageBar>}
     <Field label="Pesan halaman publik" hint="Pesan ini tampil bersama gift masuk pada link publik">
       <Input value={settings.overlay.publicMessage} maxLength={500} placeholder="Tulis pesan yang ingin ditampilkan" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, publicMessage: data.value } })} />
     </Field>
@@ -607,7 +623,7 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
       </div>
       <Switch checked={integration.enabled} label="Aktifkan integrasi Tako" onChange={(_, data) => setIntegration({ enabled: data.checked })} />
       <div className="live-settings-grid">
-        <Field label="Link Tako / OpenAPI" hint="Satu link per baris jika perlu beberapa link">
+        <Field label="Dokumentasi / OpenAPI Tako (opsional)" hint="Satu link per baris. Link overlay alert tidak otomatis mengirim gift ke dashboard.">
           <textarea
             className="live-link-paste"
             value={integration.apiUrl}
@@ -615,15 +631,15 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
             onChange={(event) => setIntegration({ apiUrl: event.target.value })}
           />
         </Field>
-        <Field label="Callback / Redirect URL" hint="URL ini dikirimkan ke Tako untuk menerima event gift">
+        <Field label="Callback / Redirect URL" hint="Link overlay Tako tidak dapat digunakan sebagai callback untuk Allert Live.">
           <div className="live-copy-field">
             <Input readOnly value={integration.webhookUrl} />
             <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(integration.webhookUrl)}>Copy</Button>
           </div>
         </Field>
       </div>
-      <Caption1>
-        Format callback gift: gifterName, gift, amount, formattedAmount, message, timestamp.
+      <Caption1 className="live-integration-note">
+        Untuk menampilkan hasil alert Tako saat live, tambahkan URL overlay dari Tako sebagai Browser Source di OBS. Link overlay hanya menampilkan alert; link tersebut tidak mengirim event gift ke dashboard Allert Live.
       </Caption1>
     </div>
     <div className="live-settings-footer"><div>
@@ -787,7 +803,13 @@ function OverlayView() {
       setAudioStatus('Suara alert aktif. Musik akan diputar setelah alert selesai dibacakan.');
       window.speechSynthesis?.getVoices();
     }}>{audioEnabled ? 'Suara alert aktif' : 'Aktifkan suara & musik'}</button>}
-    {error && <p className="live-overlay-source">{error}</p>}
+    {error && <div className="live-overlay-source">
+      <p>{error}</p>
+      {error.toLowerCase().includes('auth') && <div className="live-overlay-source-actions">
+        <a href={signInRoute}>Masuk</a>
+        <a href={createAccountRoute}>Buat akun</a>
+      </div>}
+    </div>}
     {!error && !publicData && <p className="live-overlay-source">Memuat tampilan publik…</p>}
     {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
     {audioStatus && <p className="live-overlay-audio-status" role="status">{audioStatus}</p>}

@@ -21,3 +21,19 @@ test('sends pause actions to the queue collection route', async () => {
     body: JSON.stringify({ action: 'pause' })
   }));
 });
+
+test('maps the current pending subscription id so checkout can resume it', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    subscriptionId: 'subscription-123',
+    plan: { id: 'monthly' },
+    status: 'pending',
+    startsAt: null,
+    expiresAt: null
+  }))));
+
+  await expect(api.getCurrentSubscription()).resolves.toMatchObject({
+    id: 'subscription-123',
+    plan: { id: 'monthly' },
+    status: 'pending'
+  });
+});
