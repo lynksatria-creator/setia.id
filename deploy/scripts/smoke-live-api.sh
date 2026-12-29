@@ -35,13 +35,16 @@ check GET /gifts/today 401
 check GET /gifts/history 401
 check POST /gifts/overlay-event 401 '{}'
 check GET /queue 401
+check PATCH /queue 401 '{}'
 check PATCH /queue/00000000-0000-4000-8000-000000000001 401 '{}'
 check GET /settings 401
 check PUT /settings 401 '{}'
+check POST /music/tracks 401 '{}'
 check POST /gifts/00000000-0000-4000-8000-000000000001/replay 401 '{}'
 check GET /super-admin/accounts?status=active 401
 check POST /super-admin/accounts/00000000-0000-4000-8000-000000000001/extend 401 '{}'
 check GET /public/overlay-link 401
 check GET /public/overlay/invalid-smoke-token 404
+check GET /public/overlay/invalid-smoke-token/music/00000000-0000-4000-8000-000000000001 404
 
-echo "LIVE API smoke checks passed for health and all 18 API routes."
+echo "LIVE API smoke checks passed for health and all tested API routes."

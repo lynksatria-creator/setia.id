@@ -27,6 +27,7 @@ interface AccountData {
 const dataByAccount = new Map<string, AccountData>();
 const publicOverlayTokens = new Map<string, string>();
 const accountsByPublicOverlayToken = new Map<string, string>();
+const audioTracks = new Map<string, { accountId: string; contentType: string; data: Buffer }>();
 function getAccountData(accountId: string): AccountData {
   let data = dataByAccount.get(accountId);
   if (!data) {
@@ -43,7 +44,8 @@ function getAccountData(accountId: string): AccountData {
           webhookUrl: '',
           apiUrl: '',
           apiKey: ''
-        }
+        },
+        alertMusic: { tracks: [], rules: [] }
       },
       queueItems: [],
       gifts: []
@@ -228,7 +230,7 @@ export const services: ServiceRegistry = {
     receive: async (accountId, input) => {
       const { gifts, queueItems } = getAccountData(accountId);
       const timestamp = input.timestamp ?? new Date().toISOString();
-      const gift: Gift = { id: newId('gift'), gifter: input.gifterName, gift: input.formattedAmount ?? 'Gift', amount: input.amount, timestamp, state: 'replay_available', message: input.message };
+      const gift: Gift = { id: newId('gift'), gifter: input.gifterName, gift: input.giftName ?? input.gift ?? input.formattedAmount ?? 'Gift', amount: input.amount, timestamp, state: 'replay_available', message: input.message };
       gifts.push(gift);
       queueItems.push({ id: newId('queue'), gifter: gift.gifter, gift: gift.gift, amount: gift.amount, time: new Date(timestamp).toLocaleTimeString('en-GB'), state: 'queued', text: gift.message });
       return gift;
@@ -266,6 +268,15 @@ export const services: ServiceRegistry = {
       return input;
     }
   },
+  audio: {
+    upload: async (accountId, input) => {
+      const data = Buffer.from(input.contentBase64, 'base64');
+      if (!data.length || data.length > 8 * 1024 * 1024) throw new AppError(400, 'BAD_REQUEST', 'Audio file must be smaller than 8 MB');
+      const id = randomUUID();
+      audioTracks.set(id, { accountId, contentType: input.contentType, data });
+      return { id, name: input.name, source: 'upload', contentType: input.contentType };
+    }
+  },
   publicOverlay: {
     getToken: async (accountId) => {
       let token = publicOverlayTokens.get(accountId);
@@ -283,8 +294,21 @@ export const services: ServiceRegistry = {
       return {
         gifts: [...data.gifts].reverse().slice(0, 20),
         wallpaperUrl: data.settings.overlay.wallpaperUrl,
-        publicMessage: data.settings.overlay.publicMessage
+        publicMessage: data.settings.overlay.publicMessage,
+        alertMusic: data.settings.alertMusic,
+        speech: {
+          voice: data.settings.voice,
+          rate: data.settings.speechRate,
+          volume: data.settings.volume,
+          paused: data.settings.incomingPaused
+        }
       };
+    },
+    getMusicTrack: async (token, trackId) => {
+      const accountId = accountsByPublicOverlayToken.get(token);
+      const track = audioTracks.get(trackId);
+      if (!accountId || !track || track.accountId !== accountId) throw new AppError(404, 'NOT_FOUND', 'Audio track was not found');
+      return { contentType: track.contentType, data: track.data };
     }
   },
   healthCheck: async () => ({ database: isDevelopment, storage: isDevelopment })

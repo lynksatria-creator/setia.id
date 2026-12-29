@@ -108,7 +108,18 @@
 .live-shell .fui-Input input { color: var(--live-text); }
 .live-switch-list { display: grid; gap: 12px; padding: 14px 0; border-top: 1px solid var(--live-border); border-bottom: 1px solid var(--live-border); }
 .live-switch-list .fui-Switch { color: #d8e0eb; }
+.live-switch-list .fui-Switch__label { color: var(--live-text); }
+.live-shell .fui-Switch__label { color: var(--live-text); }
 .live-settings-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.live-music-setup { display: grid; gap: 14px; padding: 18px; border: 1px solid var(--live-border); border-radius: 14px; background: linear-gradient(145deg, rgba(237,154,174,.07), rgba(216,188,134,.035)); }
+.live-music-setup h2, .live-register-promo h2 { margin: 0 0 5px; color: var(--live-text); font-size: 19px; }
+.live-music-setup p, .live-register-promo p { margin: 0; color: var(--live-muted); }
+.live-music-youtube { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 12px; align-items: end; }
+.live-music-youtube > a { grid-column: 1 / -1; width: fit-content; color: var(--live-teal); font-size: 12px; text-decoration: none; }
+.live-music-youtube > a:hover { text-decoration: underline; }
+.live-music-rules { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--live-border); }
+.live-music-rules > strong { color: var(--live-text); }
+.live-music-rule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .live-integration { display: grid; gap: 16px; padding: 18px; border: 1px solid var(--live-border); border-radius: 14px; background: linear-gradient(145deg, rgba(237,154,174,.055), rgba(216,188,134,.025)); }
 .live-integration h2 { margin: 0 0 5px; font-size: 18px; }
 .live-integration p { margin: 0; color: var(--live-muted); }
@@ -213,6 +224,18 @@
 .live-auth-switch, .live-auth-back { color: #9ca9bc; font-size: 12px; text-align: center; }
 .live-auth-switch a, .live-auth-back { color: #d8bc86; text-decoration: none; }
 .live-auth-back { display: block; }
+.live-register-promo { position: relative; display: grid; justify-items: start; gap: 10px; margin-top: 18px; padding: 24px; overflow: hidden; border: 1px solid rgba(237,154,174,.28); border-radius: 16px; background: linear-gradient(125deg, rgba(65,38,52,.96), rgba(35,26,34,.96)); box-shadow: 0 18px 45px rgba(0,0,0,.25); animation: register-invite-enter .65s cubic-bezier(.2,.8,.2,1) both; }
+.live-register-promo > *:not(.live-register-promo-orbit) { position: relative; z-index: 1; }
+.live-register-promo .live-section-kicker { margin: 0; color: var(--live-teal); }
+.live-register-promo h2 { max-width: 590px; font-size: clamp(21px, 3vw, 29px); }
+.live-register-promo p { max-width: 620px; }
+.live-register-promo-orbit { position: absolute; top: -65px; right: 9%; width: 180px; height: 180px; border: 1px solid rgba(237,154,174,.3); border-radius: 50%; box-shadow: 0 0 0 18px rgba(237,154,174,.055), 0 0 0 38px rgba(216,188,134,.035); animation: register-orbit 8s ease-in-out infinite; }
+@keyframes register-invite-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes register-orbit { 50% { transform: translateY(9px) scale(1.04); } }
+.live-overlay-audio-enable { position: fixed; z-index: 3; top: 14px; right: 14px; padding: 9px 13px; border: 1px solid rgba(237,154,174,.5); border-radius: 999px; color: #fffaf8; background: rgba(36,25,33,.9); cursor: pointer; }
+.live-overlay-audio-enable:hover { background: rgba(92,48,68,.95); }
+.live-overlay-audio-status { position: fixed; right: 14px; bottom: 12px; margin: 0; color: #fffaf8cc; font-size: 11px; text-shadow: 0 1px 6px #000; }
+.live-overlay-music-player { position: fixed; z-index: 2; right: 14px; bottom: 42px; width: min(320px, calc(100vw - 28px)); aspect-ratio: 16 / 9; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: #080708; }
 .live-overlay-link { display: block; margin-top: 5px; color: var(--live-teal); font-size: 12px; text-decoration: none; }
 .live-shell-overlay { min-height: 100vh; background: transparent; }
 body:has(.live-shell-overlay) { background: transparent !important; }
@@ -246,7 +269,7 @@ body:has(.live-shell-overlay) { background: transparent !important; }
   .live-kpis { grid-template-columns: 1fr; }
   .live-page-heading { align-items: flex-start; flex-direction: column; }
   .live-plans-grid { grid-template-columns: 1fr; }
-  .live-settings-grid, .live-admin-toolbar { grid-template-columns: 1fr; }
+  .live-settings-grid, .live-admin-toolbar, .live-music-youtube, .live-music-rule { grid-template-columns: 1fr; }
   .live-theme-grid { grid-template-columns: 1fr 1fr; }
   .live-settings-footer { align-items: flex-start; flex-direction: column; }
   .live-overlay-stage { align-items: flex-start; flex-wrap: wrap; padding: 18px; }

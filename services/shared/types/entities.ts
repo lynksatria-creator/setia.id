@@ -60,6 +60,23 @@ export interface CreatorSettings {
     apiUrl: string;
     apiKey: string;
   };
+  alertMusic: {
+    tracks: AlertMusicTrack[];
+    rules: AlertMusicRule[];
+  };
+}
+
+export interface AlertMusicTrack {
+  id: string;
+  name: string;
+  source: 'upload' | 'youtube';
+  url?: string;
+  contentType?: string;
+}
+
+export interface AlertMusicRule {
+  giftName: string;
+  trackId: string;
 }
 
 export interface QueueItem {

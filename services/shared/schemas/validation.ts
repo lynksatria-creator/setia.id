@@ -19,7 +19,25 @@ export const settingsSchema = z.object({
     webhookUrl: z.string().optional().default(''),
     apiUrl: z.string().max(5000).optional().default(''),
     apiKey: z.string().max(500).optional().default('')
-  }).optional()
+  }).optional(),
+  alertMusic: z.object({
+    tracks: z.array(z.object({
+      id: z.uuid(),
+      name: z.string().trim().min(1).max(120),
+      source: z.enum(['upload', 'youtube']),
+      url: z.union([z.url(), z.literal('')]).optional(),
+      contentType: z.string().max(100).optional()
+    })).max(30).default([]),
+    rules: z.array(z.object({
+      giftName: z.string().trim().min(1).max(120),
+      trackId: z.uuid()
+    })).max(30).default([])
+  }).optional().default({ tracks: [], rules: [] })
+});
+export const audioUploadSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  contentType: z.enum(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/webm']),
+  contentBase64: z.string().min(1).max(11_200_000)
 });
 export const queueActionSchema = z.object({
   action: z.enum(['pause', 'resume', 'repeat', 'skip', 'mark_read'])
@@ -32,6 +50,8 @@ export const checkoutSchema = z.object({
 });
 export const giftEventSchema = z.object({
   gifterName: z.string().trim().min(1).max(120),
+  giftName: z.string().trim().max(120).optional(),
+  gift: z.string().trim().max(120).optional(),
   message: z.string().max(500).default(''),
   amount: z.number().int().positive(),
   formattedAmount: z.string().max(40).optional(),
@@ -55,6 +75,7 @@ export const midtransNotificationSchema = z.object({
 export type OtpRequest = z.infer<typeof otpRequestSchema>;
 export type OtpVerify = z.infer<typeof otpVerifySchema>;
 export type CreatorSettingsInput = z.infer<typeof settingsSchema>;
+export type AudioUploadInput = z.infer<typeof audioUploadSchema>;
 export type QueueAction = z.infer<typeof queueActionSchema>;
 export type PlanSelection = z.infer<typeof planSelectionSchema>;
 export type CheckoutRequest = z.infer<typeof checkoutSchema>;

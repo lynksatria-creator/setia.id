@@ -1,5 +1,6 @@
 import type {
   AdminAccount,
+  AlertMusicTrack,
   ApiClient,
   CreatorSettings,
   GiftRecord,
@@ -14,6 +15,43 @@ import type {
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '/api/live';
 const sessionKey = 'setia-live-session';
+
+export function getLiveOverlayWebhookUrl(): string {
+  return new URL(`${baseUrl}/gifts/overlay-event`, window.location.origin).toString();
+}
+
+function getAudioContentType(file: File): string {
+  const supported = new Set(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/webm']);
+  if (supported.has(file.type)) return file.type;
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  const byExtension: Record<string, string> = {
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    mp4: 'audio/mp4',
+    aac: 'audio/aac',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    webm: 'audio/webm'
+  };
+  const contentType = extension ? byExtension[extension] : undefined;
+  if (!contentType) throw new Error('Pilih audio MP3, M4A, AAC, WAV, OGG, atau WebM.');
+  return contentType;
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('File audio tidak dapat dibaca.'));
+        return;
+      }
+      resolve(reader.result.split(',')[1] ?? '');
+    };
+    reader.onerror = () => reject(new Error('File audio tidak dapat dibaca.'));
+    reader.readAsDataURL(file);
+  });
+}
 
 const plans: Plan[] = [
   { id: 'free-trial', name: 'Free Trial', price: 0, durationLabel: '7 days', accessDescription: 'Activates immediately when selected' },
@@ -144,22 +182,34 @@ export const liveClient: ApiClient = {
     return result;
   },
   updateQueue: async (id, action: QueueAction) => {
-    const result = await request<{ item: QueueItem | null; queue: QueueItem[] }>(`/queue/${encodeURIComponent(id)}`, {
+    const route = action === 'pause' || action === 'resume'
+      ? '/queue'
+      : `/queue/${encodeURIComponent(id)}`;
+    const result = await request<{ item: QueueItem | null; queue: QueueItem[] }>(route, {
       method: 'PATCH',
       body: JSON.stringify({ action })
     });
     return result;
   },
+  uploadAlertMusic: async (file: File) => {
+    if (file.size > 8 * 1024 * 1024) throw new Error('Ukuran audio maksimum 8 MB.');
+    const contentType = getAudioContentType(file);
+    const contentBase64 = await readFileAsBase64(file);
+    const result = await request<{ track: AlertMusicTrack }>('/music/tracks', {
+      method: 'POST',
+      body: JSON.stringify({ name: file.name, contentType, contentBase64 })
+    });
+    return result.track;
+  },
   getSettings: async () => {
     const result = await request<{ settings: CreatorSettings }>('/settings');
     const settings = result.settings;
-    const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:7071/api';
     return {
       ...settings,
       integration: {
         enabled: settings.integration?.enabled ?? false,
         provider: settings.integration?.provider ?? 'Tako.id',
-        webhookUrl: settings.integration?.webhookUrl || `${apiBase}/gifts/overlay-event`,
+        webhookUrl: getLiveOverlayWebhookUrl(),
         apiUrl: settings.integration?.apiUrl ?? '',
         apiKey: settings.integration?.apiKey ?? ''
       }
@@ -179,9 +229,20 @@ export const liveClient: ApiClient = {
       gifts: Parameters<typeof mapGift>[0][];
       wallpaperUrl: string;
       publicMessage: string;
+      alertMusic?: CreatorSettings['alertMusic'];
+      speech?: { voice: string; rate: number; volume: number; paused: boolean };
     }>(`/public/overlay/${encodeURIComponent(token)}`);
-    return { ...result, gifts: result.gifts.map(mapGift) };
+    return {
+      ...result,
+      gifts: result.gifts.map(mapGift),
+      alertMusic: result.alertMusic ?? { tracks: [], rules: [] },
+      speech: result.speech ?? { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
+    };
   },
+  getPublicMusicUrl: (token, trackId) => new URL(
+    `${baseUrl}/public/overlay/${encodeURIComponent(token)}/music/${encodeURIComponent(trackId)}`,
+    window.location.origin
+  ).toString(),
   replayGift: (id) => request<{ alert: Parameters<typeof mapGift>[0] }>(`/gifts/${encodeURIComponent(id)}/replay`, {
     method: 'POST'
   }).then((result) => mapGift(result.alert)),

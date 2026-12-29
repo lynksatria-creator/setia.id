@@ -3500,6 +3500,35 @@ const InvitationHome = ({ path = '/undangan' }) => {
 function AppContent() {
   const path = useWindowPath().replace(/\/+$/, '') || '/';
   const isLiveAlertHost = window.location.hostname.toLowerCase() === 'allert.auroramedia.online';
+  useEffect(() => {
+    if (!isLiveAlertHost) return undefined;
+    const title = 'Allert Live | Gift Alert untuk Live Streaming';
+    const description = 'Kelola gift, alert suara, antrean, dan musik live streaming Anda di Allert Live.';
+    const previousTitle = document.title;
+    const favicon = document.querySelector('link[rel="icon"]');
+    const previousFavicon = favicon?.getAttribute('href');
+    const socialMetadata = [
+      { selector: 'meta[property="og:title"]', content: title },
+      { selector: 'meta[property="og:site_name"]', content: 'Allert Live' },
+      { selector: 'meta[property="og:description"]', content: description },
+      { selector: 'meta[name="twitter:title"]', content: title },
+      { selector: 'meta[name="twitter:description"]', content: description },
+    ].map(({ selector, content }) => {
+      const element = document.querySelector(selector);
+      const previousContent = element?.getAttribute('content');
+      element?.setAttribute('content', content);
+      return { element, previousContent };
+    });
+    document.title = title;
+    favicon?.setAttribute('href', '/allert-live-favicon.svg');
+    return () => {
+      document.title = previousTitle;
+      if (previousFavicon) favicon?.setAttribute('href', previousFavicon);
+      socialMetadata.forEach(({ element, previousContent }) => {
+        if (previousContent !== null && element) element.setAttribute('content', previousContent);
+      });
+    };
+  }, [isLiveAlertHost]);
   const adminScope = getAdminScope();
   const superAdminAuthenticated = adminScope === 'all';
   const canManageSite = (site) => superAdminAuthenticated || adminScope === site;

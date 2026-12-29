@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
   Avatar, Badge, Body1, Button, Card, CardHeader, Caption1, Field, FluentProvider, Input,
@@ -12,10 +12,10 @@ import {
   HomeRegular, MicRegular, PauseRegular, PlayRegular, SettingsRegular, SkipForward30Regular,
   VideoRegular
 } from '@fluentui/react-icons';
-import { api, signOutUser } from '../../../api';
+import { api, getLiveOverlayWebhookUrl, signOutUser } from '../../../api';
 import { readThemeBackground, saveThemeBackground, uploadedBackgroundKey } from '../themeStorage';
 import type {
-  AdminAccount, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
+  AdminAccount, AlertMusicRule, AlertMusicTrack, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
 } from '../../../api';
 import './live-dashboard.css';
 
@@ -174,6 +174,40 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
 
   useEffect(() => { void load(page); }, [page]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('order_id')) return;
+    let attempts = 0;
+    let active = true;
+    const refreshPaymentStatus = async () => {
+      try {
+        const current = await api.getCurrentSubscription();
+        if (!active) return;
+        setSubscription(current);
+        if (current.status === 'active') {
+          setNotice('Pembayaran berhasil diverifikasi. Paket Anda sudah aktif.');
+          window.clearInterval(timer);
+          return;
+        }
+        attempts += 1;
+        if (attempts >= 40) {
+          setNotice('Pembayaran sedang diverifikasi oleh Midtrans. Status paket akan diperbarui otomatis.');
+          window.clearInterval(timer);
+        }
+      } catch (caught) {
+        if (!active) return;
+        setError(caught instanceof Error ? caught.message : 'Status pembayaran belum dapat diperiksa.');
+        window.clearInterval(timer);
+      }
+    };
+    const timer = window.setInterval(() => void refreshPaymentStatus(), 3000);
+    void refreshPaymentStatus();
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   const navigate = (next: PageKey) => {
     setPage(next);
     window.history.pushState({}, '', routes[next]);
@@ -197,7 +231,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
       setSubscription(result.subscription);
       if (result.checkoutRequired) {
         const checkout = await api.createCheckout(result.subscription.id);
-        setNotice(`Checkout prepared (${checkout.transactionId}). Subscription access starts after verified payment.`);
+        window.location.assign(checkout.checkoutUrl);
       } else {
         setNotice('Your 7-day free trial is active. Enjoy your live session!');
       }
@@ -296,13 +330,25 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
             {loading ? (
               <div className="live-loading"><Skeleton><SkeletonItem /><SkeletonItem /><SkeletonItem /></Skeleton></div>
             ) : error ? (
-              <MessageBar intent="error"><MessageBarBody>{error}
-                <Button appearance="secondary" size="small" onClick={() => void load()}>Retry</Button>
-                {error.toLowerCase().includes('auth') && <Button appearance="primary" size="small" onClick={() => {
-                  window.history.pushState({}, '', signInRoute);
-                  window.dispatchEvent(new PopStateEvent('popstate'));
-                }}>Sign in</Button>}
-              </MessageBarBody></MessageBar>
+              <>
+                <MessageBar intent="error"><MessageBarBody>{error}
+                  <Button appearance="secondary" size="small" onClick={() => void load()}>Retry</Button>
+                  {error.toLowerCase().includes('auth') && <Button appearance="primary" size="small" onClick={() => {
+                    window.history.pushState({}, '', signInRoute);
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                  }}>Sign in</Button>}
+                </MessageBarBody></MessageBar>
+                {error.toLowerCase().includes('auth') && <section className="live-register-promo">
+                  <span className="live-register-promo-orbit" aria-hidden="true" />
+                  <Caption1 className="live-section-kicker">MULAI LIVE DENGAN LEBIH BERKESAN</Caption1>
+                  <h2>Setiap gift layak mendapat momen spesial.</h2>
+                  <p>Buat akun gratis, atur alert dan suara sesuai gayamu, lalu sambut setiap dukungan dengan lebih meriah.</p>
+                  <Button appearance="primary" onClick={() => {
+                    window.history.pushState({}, '', createAccountRoute);
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                  }}>Buat akun dan mulai</Button>
+                </section>}
+              </>
             ) : page === 'dashboard' ? (
               <>
                 <div className="live-kpis">
@@ -430,16 +476,55 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
   settings: CreatorSettings; setSettings: (settings: CreatorSettings) => void; muted: boolean;
   setMuted: (muted: boolean) => void; publicOverlayLink: string; onSave: () => void;
 }) {
-  const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:7071/api';
-  const integration = settings.integration ?? {
+  const [youtubeName, setYoutubeName] = useState('');
+  const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [musicError, setMusicError] = useState('');
+  const [uploadingMusic, setUploadingMusic] = useState(false);
+  const webhookUrl = getLiveOverlayWebhookUrl();
+  const integration = {
     enabled: false,
     provider: 'Tako.id',
-    webhookUrl: `${apiBase}/gifts/overlay-event`,
     apiUrl: '',
-    apiKey: ''
+    apiKey: '',
+    ...settings.integration,
+    webhookUrl
   };
   const setIntegration = (patch: Partial<NonNullable<CreatorSettings['integration']>>) => {
-    setSettings({ ...settings, integration: { ...integration, webhookUrl: `${apiBase}/gifts/overlay-event`, ...patch } });
+    setSettings({ ...settings, integration: { ...integration, ...patch, webhookUrl } });
+  };
+  const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
+  const setAlertMusic = (next: CreatorSettings['alertMusic']) => setSettings({ ...settings, alertMusic: next });
+  const addMusicRule = () => setAlertMusic({
+    ...alertMusic,
+    rules: [...alertMusic.rules, { giftName: '', trackId: alertMusic.tracks[0]?.id ?? '' }]
+  });
+  const updateMusicRule = (index: number, patch: Partial<AlertMusicRule>) => setAlertMusic({
+    ...alertMusic,
+    rules: alertMusic.rules.map((rule, ruleIndex) => ruleIndex === index ? { ...rule, ...patch } : rule)
+  });
+  const addYoutubeTrack = () => {
+    setMusicError('');
+    try {
+      const parsed = new URL(youtubeUrl.trim());
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      if (!['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'].includes(host)) {
+        throw new Error('Tempel link video YouTube yang valid.');
+      }
+      if (host === 'youtu.be' ? !parsed.pathname.slice(1) : !parsed.searchParams.get('v') && !parsed.pathname.startsWith('/embed/')) {
+        throw new Error('Link YouTube tidak berisi ID video.');
+      }
+      const track: AlertMusicTrack = {
+        id: crypto.randomUUID(),
+        name: youtubeName.trim() || 'Musik YouTube',
+        source: 'youtube',
+        url: parsed.toString()
+      };
+      setAlertMusic({ ...alertMusic, tracks: [...alertMusic.tracks, track] });
+      setYoutubeName('');
+      setYoutubeUrl('');
+    } catch (caught) {
+      setMusicError(caught instanceof Error ? caught.message : 'Link YouTube tidak valid.');
+    }
   };
 
   return <Card className="live-panel live-settings">
@@ -455,6 +540,59 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
       <Switch checked={muted} label="Mute speech only" onChange={(_, data) => setMuted(data.checked)} />
       <Switch checked={settings.overlay.mutedVisualAlerts} label="Show visual alerts while muted" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, mutedVisualAlerts: data.checked } })} />
     </div>
+    <section className="live-music-setup">
+      <div>
+        <Caption1 className="live-section-kicker">MUSIC AFTER ALERT</Caption1>
+        <h2>Musik setelah alert dibacakan</h2>
+        <p>Tambahkan lagu lalu pilih nama gift yang akan memutarnya. Audio tersimpan di akun Anda.</p>
+      </div>
+      <Field label="Upload audio" hint="MP3, M4A, AAC, WAV, OGG, atau WebM · maksimum 8 MB">
+        <Input type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,.mp3,.m4a,.aac,.wav,.ogg,.webm"
+          disabled={uploadingMusic}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return;
+            setMusicError('');
+            setUploadingMusic(true);
+            void api.uploadAlertMusic(file).then((track) => {
+              setAlertMusic({ ...alertMusic, tracks: [...alertMusic.tracks, track] });
+            }).catch((caught) => {
+              setMusicError(caught instanceof Error ? caught.message : 'Audio gagal diunggah.');
+            }).finally(() => {
+              setUploadingMusic(false);
+              input.value = '';
+            });
+          }} />
+      </Field>
+      <div className="live-music-youtube">
+        <Field label="Nama lagu YouTube"><Input value={youtubeName} placeholder="Contoh: Lagu kemenangan" onChange={(_, data) => setYoutubeName(data.value)} /></Field>
+        <Field label="Link YouTube"><Input type="url" value={youtubeUrl} placeholder="https://youtu.be/..." onChange={(_, data) => setYoutubeUrl(data.value)} /></Field>
+        <Button appearance="secondary" onClick={addYoutubeTrack}>Tambah link</Button>
+        <a href={`https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeName || 'musik alert')}`} target="_blank" rel="noreferrer">Cari lagu di YouTube ↗</a>
+      </div>
+      {musicError && <MessageBar intent="error"><MessageBarBody>{musicError}</MessageBarBody></MessageBar>}
+      {alertMusic.tracks.length > 0 && <div className="live-music-rules">
+        <strong>Musik untuk gift tertentu</strong>
+        {alertMusic.rules.map((rule, index) => <div className="live-music-rule" key={`${rule.trackId}-${index}`}>
+          <Field label="Nama gift">
+            <Input value={rule.giftName} placeholder="Contoh: Rose" onChange={(_, data) => updateMusicRule(index, { giftName: data.value })} />
+          </Field>
+          <Field label="Lagu">
+            <Select value={rule.trackId} onChange={(_, data) => updateMusicRule(index, { trackId: data.value })}>
+              {alertMusic.tracks.map((track) => <option key={track.id} value={track.id}>{track.name}</option>)}
+            </Select>
+          </Field>
+          <Button appearance="subtle" onClick={() => setAlertMusic({
+            ...alertMusic,
+            rules: alertMusic.rules.filter((_, ruleIndex) => ruleIndex !== index)
+          })}>Hapus</Button>
+        </div>)}
+        <Button appearance="secondary" onClick={addMusicRule}>Tambah pemicu gift</Button>
+      </div>}
+      {alertMusic.tracks.length === 0 && <p>Belum ada lagu. Upload audio atau tambahkan link YouTube, lalu atur pemicu gift.</p>}
+      <Caption1>Browser overlay meminta izin audio sekali. Musik YouTube diputar melalui player YouTube setelah suara alert selesai.</Caption1>
+    </section>
     <Field label="General-view wallpaper URL" hint="Optional image shown on the overlay between gift alerts">
       <Input type="url" value={settings.overlay.wallpaperUrl} placeholder="https://example.com/wallpaper.jpg" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, wallpaperUrl: data.value } })} />
     </Field>
@@ -479,8 +617,8 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
         </Field>
         <Field label="Callback / Redirect URL" hint="URL ini dikirimkan ke Tako untuk menerima event gift">
           <div className="live-copy-field">
-            <Input readOnly value={`${apiBase}/gifts/overlay-event`} />
-            <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(`${apiBase}/gifts/overlay-event`)}>Copy</Button>
+            <Input readOnly value={integration.webhookUrl} />
+            <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(integration.webhookUrl)}>Copy</Button>
           </div>
         </Field>
       </div>
@@ -562,9 +700,26 @@ function ThemePanel({ themeId, setTheme, customTheme, setCustomTheme, themeUploa
   </Card>;
 }
 
+function youtubeVideoId(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'youtu.be') return parsed.pathname.split('/').filter(Boolean)[0] ?? null;
+    return parsed.searchParams.get('v') ?? parsed.pathname.match(/^\/embed\/([^/]+)/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function OverlayView() {
-  const [publicData, setPublicData] = useState<{ gifts: GiftRecord[]; wallpaperUrl: string; publicMessage: string } | null>(null);
+  const [publicData, setPublicData] = useState<Awaited<ReturnType<typeof api.getPublicOverlayData>> | null>(null);
   const [error, setError] = useState('');
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [youtubeVideo, setYoutubeVideo] = useState('');
+  const [audioStatus, setAudioStatus] = useState('');
+  const seenGiftIds = useRef<Set<string> | null>(null);
+  const audioEnabledRef = useRef(false);
+  const youtubeFrame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let active = true;
     let token = new URLSearchParams(window.location.search).get('share') ?? '';
@@ -576,6 +731,42 @@ function OverlayView() {
         if (active) {
           setPublicData(result);
           setError('');
+          if (seenGiftIds.current === null) {
+            seenGiftIds.current = new Set(result.gifts.map((gift) => gift.id));
+          } else {
+            const unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
+            unseen.forEach((gift) => seenGiftIds.current?.add(gift.id));
+            if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
+              for (const gift of unseen.reverse()) {
+                const utterance = new SpeechSynthesisUtterance(
+                  `${gift.gifter} mengirim ${gift.gift}, senilai ${gift.amount.toLocaleString('id-ID')}. ${gift.message}`
+                );
+                utterance.lang = 'id-ID';
+                utterance.rate = result.speech.rate;
+                utterance.volume = Math.max(0, Math.min(1, result.speech.volume / 100));
+                const preferredVoice = window.speechSynthesis.getVoices().find((voice) =>
+                  voice.lang.toLowerCase().startsWith('id') &&
+                  voice.name.toLowerCase().includes(result.speech.voice.split(' ').pop()?.toLowerCase() ?? '')
+                );
+                utterance.voice = preferredVoice ?? window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('id')) ?? null;
+                utterance.onend = () => {
+                  const rule = result.alertMusic.rules.find((item) => item.giftName.trim().toLowerCase() === gift.gift.trim().toLowerCase());
+                  const track = rule && result.alertMusic.tracks.find((item) => item.id === rule.trackId);
+                  if (!track) return;
+                  if (track.source === 'youtube' && track.url) {
+                    const id = youtubeVideoId(track.url);
+                    if (id) setYoutubeVideo(id);
+                    else setAudioStatus('Link YouTube tidak dapat diputar.');
+                    return;
+                  }
+                  const player = new Audio(api.getPublicMusicUrl(token, track.id));
+                  player.volume = Math.max(0, Math.min(1, result.speech.volume / 100));
+                  void player.play().catch(() => setAudioStatus('Musik gagal diputar. Aktifkan suara pada halaman overlay.'));
+                };
+                window.speechSynthesis.speak(utterance);
+              }
+            }
+          }
         }
       } catch (caught) {
         if (active) setError(caught instanceof Error ? caught.message : 'Unable to load public gift messages.');
@@ -590,9 +781,25 @@ function OverlayView() {
   }, []);
 
   return <main className="live-overlay-document" style={publicData?.wallpaperUrl ? { backgroundImage: `linear-gradient(rgba(12,9,12,.45), rgba(12,9,12,.7)), url("${publicData.wallpaperUrl}")` } : undefined}>
+    {publicData && <button className="live-overlay-audio-enable" type="button" onClick={() => {
+      audioEnabledRef.current = true;
+      setAudioEnabled(true);
+      setAudioStatus('Suara alert aktif. Musik akan diputar setelah alert selesai dibacakan.');
+      window.speechSynthesis?.getVoices();
+    }}>{audioEnabled ? 'Suara alert aktif' : 'Aktifkan suara & musik'}</button>}
     {error && <p className="live-overlay-source">{error}</p>}
     {!error && !publicData && <p className="live-overlay-source">Memuat tampilan publik…</p>}
     {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
+    {audioStatus && <p className="live-overlay-audio-status" role="status">{audioStatus}</p>}
+    {youtubeVideo && <iframe
+      ref={youtubeFrame}
+      className="live-overlay-music-player"
+      title="Musik alert YouTube"
+      src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeVideo)}?autoplay=1&playsinline=1`}
+      allow="autoplay; encrypted-media; picture-in-picture"
+      referrerPolicy="strict-origin-when-cross-origin"
+      allowFullScreen
+    />}
     {publicData?.gifts.map((gift) => <article key={gift.id} className="live-alert-card" aria-label="Live gift alert">
       <span className="live-overlay-avatar" aria-hidden="true">{gift.gifter.slice(0, 1).toUpperCase()}</span>
       <div className="live-alert-content">

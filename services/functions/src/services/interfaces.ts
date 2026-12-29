@@ -1,5 +1,5 @@
 import type {
-  Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
+  Account, AlertMusicTrack, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
   SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId
 } from '../../../shared/types/entities.js';
 
@@ -21,7 +21,7 @@ export interface SubscriptionService {
 export interface GiftService {
   today(accountId: string): Promise<{ total: number; giftCount: number; gifts: Gift[] }>;
   history(accountId: string, limit: number, cursor?: string): Promise<{ gifts: Gift[]; nextCursor: string | null }>;
-  receive(accountId: string, input: { gifterName: string; message: string; amount: number; formattedAmount?: string; gifterPicture?: string; timestamp?: string }): Promise<Gift>;
+  receive(accountId: string, input: { gifterName: string; giftName?: string; gift?: string; message: string; amount: number; formattedAmount?: string; gifterPicture?: string; timestamp?: string }): Promise<Gift>;
   replay(accountId: string, id: string): Promise<{ alert: Gift }>;
 }
 
@@ -37,7 +37,18 @@ export interface SettingsService {
 
 export interface PublicOverlayService {
   getToken(accountId: string): Promise<string>;
-  getData(token: string): Promise<{ gifts: Gift[]; wallpaperUrl: string; publicMessage: string }>;
+  getData(token: string): Promise<{
+    gifts: Gift[];
+    wallpaperUrl: string;
+    publicMessage: string;
+    alertMusic: CreatorSettings['alertMusic'];
+    speech: { voice: string; rate: number; volume: number; paused: boolean };
+  }>;
+  getMusicTrack(token: string, trackId: string): Promise<{ contentType: string; data: Buffer }>;
+}
+
+export interface AudioService {
+  upload(accountId: string, input: { name: string; contentType: string; contentBase64: string }): Promise<AlertMusicTrack>;
 }
 
 export interface ServiceRegistry {
@@ -46,6 +57,7 @@ export interface ServiceRegistry {
   gifts: GiftService;
   queue: QueueService;
   settings: SettingsService;
+  audio: AudioService;
   publicOverlay: PublicOverlayService;
   healthCheck(): Promise<{ database: boolean; storage: boolean }>;
 }

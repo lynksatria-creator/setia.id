@@ -101,4 +101,34 @@ describe('development service registry', () => {
       gifts: [{ gifter: 'Public viewer', message: 'Hello from another device' }]
     });
   });
+
+  it('stores alert music per account and exposes only configured tracks through that account overlay', async () => {
+    const email = `music-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const trackBytes = Buffer.from('audio test');
+    const track = await getServices().audio.upload(user.id, {
+      name: 'Alert tone.mp3',
+      contentType: 'audio/mpeg',
+      contentBase64: trackBytes.toString('base64')
+    });
+    const settings = await getServices().settings.get(user.id);
+    await getServices().settings.update(user.id, {
+      ...settings,
+      alertMusic: {
+        tracks: [track],
+        rules: [{ giftName: 'Rose', trackId: track.id }]
+      }
+    });
+
+    const token = await getServices().publicOverlay.getToken(user.id);
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      alertMusic: { tracks: [track], rules: [{ giftName: 'Rose', trackId: track.id }] }
+    });
+    await expect(getServices().publicOverlay.getMusicTrack(token, track.id)).resolves.toEqual({
+      contentType: 'audio/mpeg',
+      data: trackBytes
+    });
+    await expect(getServices().publicOverlay.getMusicTrack(token, crypto.randomUUID())).rejects.toMatchObject({ statusCode: 404 });
+  });
 });

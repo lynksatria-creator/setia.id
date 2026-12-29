@@ -3,7 +3,7 @@ import { Pool, type PoolClient } from 'pg';
 import { AppError } from '../errors/AppError.js';
 import { config, isDevelopment } from '../config.js';
 import type {
-  Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
+  Account, AlertMusicTrack, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
   SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId
 } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
@@ -22,7 +22,8 @@ const defaultSettings: CreatorSettings = {
   speechRate: 1,
   incomingPaused: true,
   overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '' },
-  integration: { enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '', apiKey: '' }
+  integration: { enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '', apiKey: '' },
+  alertMusic: { tracks: [], rules: [] }
 };
 
 type Queryable = Pool | PoolClient;
@@ -74,6 +75,7 @@ function mapSettings(row: {
   overlay_position: 'top' | 'bottom'; muted_visual_alerts: boolean; wallpaper_url: string;
   public_message: string; integration_enabled: boolean; integration_provider: string;
   integration_webhook_url: string; integration_api_url: string; integration_api_key: string;
+  alert_music: CreatorSettings['alertMusic'];
 }): CreatorSettings {
   return {
     voice: row.voice,
@@ -92,7 +94,8 @@ function mapSettings(row: {
       webhookUrl: row.integration_webhook_url,
       apiUrl: row.integration_api_url,
       apiKey: row.integration_api_key
-    }
+    },
+    alertMusic: row.alert_music ?? { tracks: [], rules: [] }
   };
 }
 
@@ -123,8 +126,9 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
     `INSERT INTO creator_settings
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
-        integration_provider, integration_webhook_url, integration_api_url, integration_api_key)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
+        alert_music)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      ON CONFLICT (account_id) DO NOTHING`,
     [
       accountId, defaultSettings.voice, defaultSettings.volume, defaultSettings.speechRate,
@@ -132,7 +136,8 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
       defaultSettings.overlay.mutedVisualAlerts, defaultSettings.overlay.wallpaperUrl,
       defaultSettings.overlay.publicMessage, defaultSettings.integration!.enabled,
       defaultSettings.integration!.provider, defaultSettings.integration!.webhookUrl,
-      defaultSettings.integration!.apiUrl, defaultSettings.integration!.apiKey
+      defaultSettings.integration!.apiUrl, defaultSettings.integration!.apiKey,
+      JSON.stringify(defaultSettings.alertMusic)
     ]
   );
 }
@@ -142,7 +147,8 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
   const result = await db.query(
     `SELECT voice, volume, speech_rate, incoming_paused, overlay_position,
             muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
-            integration_provider, integration_webhook_url, integration_api_url, integration_api_key
+            integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
+            alert_music
      FROM creator_settings WHERE account_id = $1`,
     [accountId]
   );
@@ -151,13 +157,15 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
 
 async function saveSettings(db: Queryable, accountId: string, input: CreatorSettings): Promise<void> {
   const integration = input.integration ?? defaultSettings.integration!;
+  const alertMusic = input.alertMusic ?? defaultSettings.alertMusic;
   await db.query(
     `INSERT INTO creator_settings
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
+        alert_music,
         updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now())
      ON CONFLICT (account_id) DO UPDATE SET
        voice = EXCLUDED.voice, volume = EXCLUDED.volume, speech_rate = EXCLUDED.speech_rate,
        incoming_paused = EXCLUDED.incoming_paused, overlay_position = EXCLUDED.overlay_position,
@@ -166,12 +174,14 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
        integration_provider = EXCLUDED.integration_provider,
        integration_webhook_url = EXCLUDED.integration_webhook_url,
        integration_api_url = EXCLUDED.integration_api_url,
-       integration_api_key = EXCLUDED.integration_api_key, updated_at = now()`,
+       integration_api_key = EXCLUDED.integration_api_key,
+       alert_music = EXCLUDED.alert_music, updated_at = now()`,
     [
       accountId, input.voice, input.volume, input.speechRate, input.incomingPaused,
       input.overlay.position, input.overlay.mutedVisualAlerts, input.overlay.wallpaperUrl,
       input.overlay.publicMessage, integration.enabled, integration.provider,
-      integration.webhookUrl, integration.apiUrl, integration.apiKey
+      integration.webhookUrl, integration.apiUrl, integration.apiKey,
+      JSON.stringify(alertMusic)
     ]
   );
 }
@@ -518,7 +528,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         const gift = {
           id: newId('gift'),
           gifter: input.gifterName,
-          gift: input.formattedAmount ?? 'Gift',
+          gift: input.giftName ?? input.gift ?? input.formattedAmount ?? 'Gift',
           amount: input.amount,
           timestamp: timestamp.toISOString(),
           state: 'replay_available' as const,
@@ -617,6 +627,21 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         return fetchSettings(pool, accountId);
       }
     },
+    audio: {
+      upload: async (accountId, input) => {
+        const data = Buffer.from(input.contentBase64, 'base64');
+        if (!data.length || data.length > 8 * 1024 * 1024) {
+          throw new AppError(400, 'BAD_REQUEST', 'Audio file must be smaller than 8 MB');
+        }
+        const id = randomUUID();
+        await pool.query(
+          `INSERT INTO creator_audio_tracks (id, account_id, name, content_type, audio_data)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [id, accountId, input.name, input.contentType, data]
+        );
+        return { id, name: input.name, source: 'upload', contentType: input.contentType };
+      }
+    },
     publicOverlay: {
       getToken: async (accountId) => {
         const token = randomBytes(32).toString('base64url');
@@ -644,8 +669,26 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         return {
           gifts: gifts.rows.map(mapGift),
           wallpaperUrl: settings.overlay.wallpaperUrl,
-          publicMessage: settings.overlay.publicMessage
+          publicMessage: settings.overlay.publicMessage,
+          alertMusic: settings.alertMusic,
+          speech: {
+            voice: settings.voice,
+            rate: settings.speechRate,
+            volume: settings.volume,
+            paused: settings.incomingPaused
+          }
         };
+      },
+      getMusicTrack: async (token, trackId) => {
+        const result = await pool.query(
+          `SELECT t.content_type, t.audio_data
+           FROM creator_audio_tracks t
+           JOIN public_overlay_tokens o ON o.account_id = t.account_id
+           WHERE o.token = $1 AND t.id = $2`,
+          [token, trackId]
+        );
+        if (!result.rowCount) throw new AppError(404, 'NOT_FOUND', 'Audio track was not found');
+        return { contentType: result.rows[0].content_type as string, data: result.rows[0].audio_data as Buffer };
       }
     },
     healthCheck: async () => {

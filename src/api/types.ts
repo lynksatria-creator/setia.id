@@ -3,6 +3,19 @@ export type PlanId = 'free-trial' | 'monthly' | 'five-months' | 'annual';
 export type SubscriptionTerm = '1-month' | '5-months' | '1-year';
 export type QueueAction = 'pause' | 'resume' | 'skip' | 'repeat' | 'mark_read';
 
+export interface AlertMusicTrack {
+  id: string;
+  name: string;
+  source: 'upload' | 'youtube';
+  url?: string;
+  contentType?: string;
+}
+
+export interface AlertMusicRule {
+  giftName: string;
+  trackId: string;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -64,6 +77,10 @@ export interface CreatorSettings {
     apiUrl: string;
     apiKey: string;
   };
+  alertMusic: {
+    tracks: AlertMusicTrack[];
+    rules: AlertMusicRule[];
+  };
 }
 
 export interface TodayGifts {
@@ -121,9 +138,17 @@ export interface ApiClient {
   getQueue(): Promise<{ items: QueueItem[]; paused: boolean }>;
   updateQueue(id: string, action: QueueAction): Promise<{ item: QueueItem | null; queue: QueueItem[] }>;
   getSettings(): Promise<CreatorSettings>;
+  uploadAlertMusic(file: File): Promise<AlertMusicTrack>;
   updateSettings(settings: CreatorSettings): Promise<CreatorSettings>;
   getPublicOverlayLink(): Promise<string>;
-  getPublicOverlayData(token: string): Promise<{ gifts: GiftRecord[]; wallpaperUrl: string; publicMessage: string }>;
+  getPublicOverlayData(token: string): Promise<{
+    gifts: GiftRecord[];
+    wallpaperUrl: string;
+    publicMessage: string;
+    alertMusic: CreatorSettings['alertMusic'];
+    speech: { voice: string; rate: number; volume: number; paused: boolean };
+  }>;
+  getPublicMusicUrl(token: string, trackId: string): string;
   replayGift(id: string): Promise<GiftRecord>;
   getAdminAccounts(status?: 'active'): Promise<{ accounts: AdminAccount[]; nextCursor: string | null }>;
   extendAccount(id: string, input: { term: SubscriptionTerm; reason: string }): Promise<{ subscription: Subscription; auditEntry: AuditEntry }>;
