@@ -3,6 +3,7 @@ set -euo pipefail
 
 cd /opt/setia.id
 
+npm ci --prefix /opt/setia.id
 npm ci --prefix services/functions
 npm --prefix services/functions run build
 
