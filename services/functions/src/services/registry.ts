@@ -50,6 +50,7 @@ function getAccountData(accountId: string): AccountData {
           provider: 'Tako.id',
           webhookUrl: '',
           apiUrl: '',
+          overlayUrl: '',
           webhookToken: '',
           webhookTokenConfigured: false,
           clearWebhookToken: false
@@ -163,7 +164,7 @@ export const services: ServiceRegistry = {
       if (sub.status !== 'pending' || plans[sub.planId].free) throw new AppError(409, 'CONFLICT', 'Subscription is not awaiting payment');
       const existingCheckout = checkoutLinks.get(sub.id);
       if (existingCheckout) return existingCheckout;
-      const orderId = `setia-${sub.id}-${randomUUID()}`;
+      const orderId = `setia-${randomUUID()}`;
       if (isDevelopment) {
         const transactionId = newId('txn');
         checkoutTransactions.set(transactionId, { accountId: account.id, subscriptionId: sub.id, orderId });

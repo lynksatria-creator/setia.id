@@ -23,6 +23,17 @@ export const settingsSchema = z.object({
     provider: z.string().trim().max(100).default('Tako.id'),
     webhookUrl: z.string().optional().default(''),
     apiUrl: z.string().max(5000).optional().default(''),
+    overlayUrl: z.string().max(2000).optional().default('').refine((value) => {
+      if (!value) return true;
+      try {
+        const url = new URL(value);
+        return url.protocol === 'https:'
+          && ['tako.id', 'www.tako.id'].includes(url.hostname)
+          && /^\/(?:c\/[^/]+\/)?overlay\/alert\/?$/.test(url.pathname);
+      } catch {
+        return false;
+      }
+    }, 'Enter a valid HTTPS Tako alert overlay URL.'),
     webhookToken: z.string().max(500).optional().default(''),
     webhookTokenConfigured: z.boolean().optional().default(false),
     clearWebhookToken: z.boolean().optional().default(false)

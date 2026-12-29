@@ -83,6 +83,7 @@ export interface CreatorSettings {
     provider: string;
     webhookUrl: string;
     apiUrl: string;
+    overlayUrl: string;
     webhookToken: string;
     webhookTokenConfigured: boolean;
     clearWebhookToken: boolean;

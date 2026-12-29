@@ -40,11 +40,17 @@ describe('PostgreSQL service registry', () => {
           wallpaperUrl: 'https://example.com/wallpaper.jpg',
           publicMessage: 'Welcome',
           appearance: { width: 720, textSize: 24, style: 'glass' }
+        },
+        integration: {
+          ...currentSettings.integration!,
+          overlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key'
         }
       });
       expect((await services.settings.get(accountId)).overlay.appearance).toEqual({
         width: 720, textSize: 24, style: 'glass'
       });
+      expect((await services.settings.get(accountId)).integration?.overlayUrl)
+        .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
 
       const gift = await services.gifts.receive(accountId, {
         gifterName: 'Database tester',

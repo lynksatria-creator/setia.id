@@ -217,6 +217,7 @@ export const liveClient: ApiClient = {
         provider: settings.integration?.provider ?? 'Tako.id',
         webhookUrl: settings.integration?.webhookUrl ?? '',
         apiUrl: settings.integration?.apiUrl ?? '',
+        overlayUrl: settings.integration?.overlayUrl ?? '',
         webhookToken: settings.integration?.webhookToken ?? '',
         webhookTokenConfigured: settings.integration?.webhookTokenConfigured ?? false,
         clearWebhookToken: false

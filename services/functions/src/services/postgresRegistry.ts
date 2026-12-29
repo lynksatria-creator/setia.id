@@ -28,6 +28,7 @@ const defaultSettings: CreatorSettings = {
   },
   integration: {
     enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '',
+    overlayUrl: '',
     webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false
   },
   alertMusic: { tracks: [], rules: [] }
@@ -82,7 +83,8 @@ function mapSettings(row: {
   voice: string; volume: number; speech_rate: number; incoming_paused: boolean;
   overlay_position: 'top' | 'bottom'; muted_visual_alerts: boolean; wallpaper_url: string;
   public_message: string; integration_enabled: boolean; integration_provider: string;
-  integration_webhook_url: string; integration_api_url: string; integration_api_key: string;
+  integration_webhook_url: string; integration_api_url: string; integration_overlay_url: string;
+  integration_api_key: string;
   overlay_appearance: CreatorSettings['overlay']['appearance'];
   alert_music: CreatorSettings['alertMusic'];
 }): CreatorSettings {
@@ -103,6 +105,7 @@ function mapSettings(row: {
       provider: row.integration_provider,
       webhookUrl: row.integration_webhook_url,
       apiUrl: row.integration_api_url,
+      overlayUrl: row.integration_overlay_url,
       webhookToken: '',
       webhookTokenConfigured: Boolean(row.integration_api_key),
       clearWebhookToken: false
@@ -138,9 +141,9 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
     `INSERT INTO creator_settings
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
-        integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
+        integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
         alert_music, overlay_appearance)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      ON CONFLICT (account_id) DO NOTHING`,
     [
       accountId, defaultSettings.voice, defaultSettings.volume, defaultSettings.speechRate,
@@ -148,7 +151,8 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
       defaultSettings.overlay.mutedVisualAlerts, defaultSettings.overlay.wallpaperUrl,
       defaultSettings.overlay.publicMessage, defaultSettings.integration!.enabled,
       defaultSettings.integration!.provider, defaultSettings.integration!.webhookUrl,
-      defaultSettings.integration!.apiUrl, defaultSettings.integration!.webhookToken,
+      defaultSettings.integration!.apiUrl, defaultSettings.integration!.overlayUrl,
+      defaultSettings.integration!.webhookToken,
       JSON.stringify(defaultSettings.alertMusic), JSON.stringify(defaultSettings.overlay.appearance)
     ]
   );
@@ -159,7 +163,7 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
   const result = await db.query(
     `SELECT voice, volume, speech_rate, incoming_paused, overlay_position,
             muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
-            integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
+            integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
             alert_music, overlay_appearance
      FROM creator_settings WHERE account_id = $1`,
     [accountId]
@@ -175,10 +179,10 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
     `INSERT INTO creator_settings
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
-        integration_provider, integration_webhook_url, integration_api_url, integration_api_key,
+        integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
         alert_music, overlay_appearance,
         updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $18,
              CASE WHEN $17 THEN '' ELSE $14 END, $15, $16, now())
      ON CONFLICT (account_id) DO UPDATE SET
        voice = EXCLUDED.voice, volume = EXCLUDED.volume, speech_rate = EXCLUDED.speech_rate,
@@ -188,6 +192,7 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
        integration_provider = EXCLUDED.integration_provider,
        integration_webhook_url = EXCLUDED.integration_webhook_url,
        integration_api_url = EXCLUDED.integration_api_url,
+       integration_overlay_url = EXCLUDED.integration_overlay_url,
        integration_api_key = CASE
          WHEN $17 THEN ''
          WHEN $14 <> '' THEN $14
@@ -201,7 +206,8 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
       input.overlay.publicMessage, integration.enabled, integration.provider,
       integration.webhookUrl, integration.apiUrl,
       integration.clearWebhookToken ? '' : integration.webhookToken,
-      JSON.stringify(alertMusic), JSON.stringify(overlayAppearance), integration.clearWebhookToken
+      JSON.stringify(alertMusic), JSON.stringify(overlayAppearance), integration.clearWebhookToken,
+      integration.overlayUrl
     ]
   );
 }
@@ -392,7 +398,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         if (checkoutUrl && transactionId && existingOrderId) {
           return { checkoutUrl, transactionId, orderId: existingOrderId };
         }
-        const orderId = `setia-${subscription.id}-${randomUUID()}`;
+        const orderId = `setia-${randomUUID()}`;
         if (isDevelopment) {
           const newTransactionId = newId('txn');
           const localCheckoutUrl = `http://localhost:7071/api/payments/development-checkout/${newTransactionId}`;

@@ -37,6 +37,7 @@ describe('development service registry', () => {
       status: 'pending'
     });
     const checkout = await getServices().subscriptions.checkout(user, paid.subscription.id);
+    expect(checkout.orderId.length).toBeLessThanOrEqual(50);
     await expect(getServices().subscriptions.checkout(user, paid.subscription.id)).resolves.toEqual(checkout);
     await expect(getServices().subscriptions.notify({
       order_id: checkout.orderId, status_code: '200', gross_amount: '90000',

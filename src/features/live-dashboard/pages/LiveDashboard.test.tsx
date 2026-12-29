@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import LiveDashboard from './LiveDashboard';
 
 afterEach(() => {
@@ -78,6 +78,45 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   });
 });
 
+test('retries checkout for the pending subscription instead of only reloading plans', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify({
+    id: '00000000-0000-4000-8000-000000000001',
+    email: 'creator@example.com',
+    role: 'creator'
+  }));
+  let checkoutRequests = 0;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({
+        subscriptionId: 'subscription-123', plan: { id: 'monthly' }, status: 'pending',
+        startsAt: null, expiresAt: null
+      }));
+    }
+    if (path === '/api/live/payments/midtrans/checkout' && init?.method === 'POST') {
+      checkoutRequests += 1;
+      return new Response(JSON.stringify({
+        error: { message: 'Could not create payment checkout' }
+      }), { status: 502 });
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="plans" />);
+
+  (await screen.findAllByRole('button', { name: 'Continue to payment' }))[0].click();
+  const retryButton = await screen.findByRole('button', { name: 'Retry checkout' });
+  retryButton.click();
+
+  await waitFor(() => expect(checkoutRequests).toBe(2));
+});
+
 test('shows the account-specific webhook URL and masked Tako token setting', async () => {
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'user' };
   window.localStorage.setItem('setia-live-session', 'session-token');
@@ -102,6 +141,7 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
           provider: 'Tako.id',
           webhookUrl: '',
           apiUrl: '',
+          overlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key',
           webhookToken: '',
           webhookTokenConfigured: true,
           clearWebhookToken: false
@@ -118,6 +158,7 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   await waitFor(() => {
     expect(screen.getByLabelText('Token webhook Tako')).toBeDefined();
     expect(screen.getByLabelText('URL webhook Allert Live')).toBeDefined();
+    expect(screen.getByLabelText('Link overlay alert Tako')).toBeDefined();
     expect(screen.getByLabelText('Lebar kartu alert')).toBeDefined();
     expect(screen.getByLabelText('Ukuran teks alert')).toBeDefined();
     expect(screen.getByLabelText('Gaya kartu alert')).toBeDefined();
@@ -126,4 +167,61 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
   expect((screen.getByLabelText('URL webhook Allert Live') as HTMLInputElement).value)
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);
+  expect(screen.getByRole('link', { name: 'Buka overlay Tako ↗' }).getAttribute('href'))
+    .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Hapus link overlay Tako' }));
+  await waitFor(() => {
+    expect((screen.getByLabelText('Link overlay alert Tako') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('link', { name: 'Buka overlay Tako ↗' })).toBeNull();
+  });
+});
+
+test('shows only one alert card at a time on the overlay', async () => {
+  const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'creator' };
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify(user));
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/settings') {
+      return new Response(JSON.stringify({ settings: {
+        voice: 'Indonesian Clara',
+        volume: 78,
+        speechRate: 1,
+        incomingPaused: false,
+        overlay: {
+          position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
+          appearance: { width: 560, textSize: 20, style: 'elegant' }
+        },
+        integration: { enabled: false, overlayUrl: '' },
+        alertMusic: { tracks: [], rules: [] }
+      } }));
+    }
+    if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'public-overlay-token' }));
+    if (path === '/api/live/public/overlay/public-overlay-token') {
+      return new Response(JSON.stringify({
+        gifts: [
+          { id: 'queue-play:newest', gifter: 'Newest viewer', gift: 'Rose', amount: 10, timestamp: '2026-12-30T00:00:02.000Z', state: 'replay_available', message: '', overlayVisible: true },
+          { id: 'queue-play:older', gifter: 'Older viewer', gift: 'Rose', amount: 10, timestamp: '2026-12-30T00:00:01.000Z', state: 'replay_available', message: '', overlayVisible: true }
+        ],
+        wallpaperUrl: '',
+        publicMessage: '',
+        overlay: { position: 'bottom', mutedVisualAlerts: true, appearance: { width: 560, textSize: 20, style: 'elegant' } },
+        alertMusic: { tracks: [], rules: [] },
+        speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
+      }));
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="overlay" />);
+
+  await waitFor(() => {
+    expect(screen.getAllByLabelText('Live gift alert')).toHaveLength(1);
+    expect(screen.getAllByLabelText('Live gift alert')[0].textContent).toContain('Newest viewer');
+    expect(screen.getAllByLabelText('Live gift alert')[0].textContent).not.toContain('Older viewer');
+  });
 });

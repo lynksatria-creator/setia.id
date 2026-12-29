@@ -161,6 +161,8 @@
 .live-shell .live-integration .fui-Switch,
 .live-shell .live-integration .fui-Switch__label { color: var(--live-text) !important; }
 .live-copy-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.live-tako-overlay-link { width: fit-content; color: var(--live-teal); font-size: 12px; text-decoration: none; }
+.live-tako-overlay-link:hover { text-decoration: underline; }
 .live-shell .live-link-paste { width: 100%; min-height: 104px; resize: vertical; padding: 11px 12px; border: 1px solid var(--live-border); border-radius: 8px; outline: none; color: var(--live-text) !important; background: #20191f !important; font: inherit; line-height: 1.5; }
 .live-shell .live-link-paste::placeholder { color: #cbbdc4 !important; opacity: 1; }
 .live-integration-note { line-height: 1.65; }

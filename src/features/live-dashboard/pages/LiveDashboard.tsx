@@ -77,6 +77,17 @@ const createAccountRoute = `${liveRoutePrefix}/create-account`;
 const money = (amount: number) => `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Pending payment';
 
+function getTakoOverlayUrl(value: string): string {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' || !['tako.id', 'www.tako.id'].includes(url.hostname)
+      || !/^\/(?:c\/[^/]+\/)?overlay\/alert\/?$/.test(url.pathname)) return '';
+    return url.toString();
+  } catch {
+    return '';
+  }
+}
+
 export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPage?: PageKey }) {
   const [page, setPage] = useState<PageKey>(initialPage);
   const [themeId, setThemeId] = useState<LiveThemeId>(loadStoredTheme);
@@ -89,6 +100,8 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   const [settings, setSettings] = useState<CreatorSettings | null>(null);
   const [publicOverlayLink, setPublicOverlayLink] = useState('');
   const [subscription, setSubscription] = useState<Awaited<ReturnType<typeof api.getCurrentSubscription>> | null>(null);
+  const [checkoutRetrySubscriptionId, setCheckoutRetrySubscriptionId] = useState<string | null>(null);
+  const [retryingCheckout, setRetryingCheckout] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [accounts, setAccounts] = useState<AdminAccount[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
@@ -285,7 +298,27 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
     }
   };
 
+  const retryCheckout = async () => {
+    if (!checkoutRetrySubscriptionId) {
+      await load();
+      return;
+    }
+    setRetryingCheckout(true);
+    setError('');
+    try {
+      const checkout = await api.createCheckout(checkoutRetrySubscriptionId);
+      setCheckoutRetrySubscriptionId(null);
+      window.location.assign(checkout.checkoutUrl);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to create payment checkout.');
+    } finally {
+      setRetryingCheckout(false);
+    }
+  };
+
   const selectPlan = async (planId: PlanId) => {
+    setCheckoutRetrySubscriptionId(null);
+    setError('');
     try {
       const pendingPlan = subscription?.status === 'pending' &&
         subscription.plan.id === planId &&
@@ -297,7 +330,9 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
         : await api.selectPlan(planId);
       setSubscription(result.subscription);
       if (result.checkoutRequired) {
+        setCheckoutRetrySubscriptionId(result.subscription.id);
         const checkout = await api.createCheckout(result.subscription.id);
+        setCheckoutRetrySubscriptionId(null);
         window.location.assign(checkout.checkoutUrl);
       } else {
         setNotice('Your 7-day free trial is active. Enjoy your live session!');
@@ -399,7 +434,10 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
             ) : error ? (
               <>
                 <MessageBar intent="error"><MessageBarBody>{error}
-                  <Button appearance="secondary" size="small" onClick={() => void load()}>Retry</Button>
+                  <Button appearance="secondary" size="small" disabled={retryingCheckout}
+                    onClick={() => void retryCheckout()}>
+                    {retryingCheckout ? 'Retrying checkout…' : checkoutRetrySubscriptionId ? 'Retry checkout' : 'Retry'}
+                  </Button>
                   {error.toLowerCase().includes('auth') && <Button appearance="primary" size="small" onClick={() => {
                     window.history.pushState({}, '', signInRoute);
                     window.dispatchEvent(new PopStateEvent('popstate'));
@@ -608,6 +646,7 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
     enabled: false,
     provider: 'Tako.id',
     apiUrl: '',
+    overlayUrl: '',
     webhookToken: '',
     webhookTokenConfigured: false,
     clearWebhookToken: false,
@@ -619,6 +658,7 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
   };
   const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
   const takoOverlayInWallpaper = /https?:\/\/(?:www\.)?tako\.id\/(?:c\/[^/]+\/)?overlay\/alert(?:[/?#]|$)/i.test(settings.overlay.wallpaperUrl);
+  const takoOverlayUrl = getTakoOverlayUrl(integration.overlayUrl);
   const overlayAppearance = settings.overlay.appearance ?? { width: 560, textSize: 20, style: 'elegant' as const };
   const setAlertMusic = (next: CreatorSettings['alertMusic']) => setSettings({ ...settings, alertMusic: next });
   const setOverlayAppearance = (patch: Partial<CreatorSettings['overlay']['appearance']>) => setSettings({
@@ -796,6 +836,17 @@ function SettingsPanel({ settings, setSettings, muted, setMuted, publicOverlayLi
             <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(integration.webhookUrl)}>Copy</Button>
           </div>
         </Field>
+        <Field label="Link overlay alert Tako" hint="Simpan link overlay Tako di sini agar mudah dibuka atau disalin.">
+          <div className="live-copy-field">
+            <Input aria-label="Link overlay alert Tako" type="url" value={integration.overlayUrl}
+              placeholder="Tempel link overlay alert Tako"
+              onChange={(_, data) => setIntegration({ overlayUrl: data.value })} />
+            {takoOverlayUrl && <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(takoOverlayUrl)}>Copy</Button>}
+          </div>
+          {integration.overlayUrl.trim() && <Button appearance="subtle" aria-label="Hapus link overlay Tako"
+            onClick={() => setIntegration({ overlayUrl: '' })}>Hapus link</Button>}
+          {takoOverlayUrl && <a className="live-tako-overlay-link" href={takoOverlayUrl} target="_blank" rel="noreferrer">Buka overlay Tako ↗</a>}
+        </Field>
         <Field label="Token webhook Tako" hint="Gunakan token yang sama di pengaturan webhook Tako. Token tidak akan ditampilkan kembali setelah disimpan.">
           <div className="live-copy-field">
             <Input
@@ -915,14 +966,16 @@ function OverlayView() {
     let active = true;
     let token = new URLSearchParams(window.location.search).get('share') ?? '';
     const showAlerts = (alerts: GiftRecord[]) => {
-      setVisibleGifts((current) => [...current, ...alerts].slice(-3));
-      for (const gift of alerts) {
-        const timer = window.setTimeout(() => {
-          setVisibleGifts((current) => current.filter((item) => item.id !== gift.id));
-          overlayTimers.current.delete(gift.id);
-        }, 8000);
-        overlayTimers.current.set(gift.id, timer);
-      }
+      const gift = alerts[0];
+      if (!gift) return;
+      overlayTimers.current.forEach((timeout) => window.clearTimeout(timeout));
+      overlayTimers.current.clear();
+      setVisibleGifts([gift]);
+      const timer = window.setTimeout(() => {
+        setVisibleGifts([]);
+        overlayTimers.current.delete(gift.id);
+      }, 8000);
+      overlayTimers.current.set(gift.id, timer);
     };
     const load = async () => {
       try {
