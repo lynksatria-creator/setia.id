@@ -633,4 +633,12 @@ jobs:
             -o UserKnownHostsFile="$known_hosts_file" \
             -i "$key_file" \
             "$VPS_USER@$VPS_HOST" \
-            'systemctl enable --now setia-live-functions.service && systemctl restart setia-live-functions.service && curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:7071/api/health && bash /opt/setia.id/deploy/scripts/smoke-live-api.sh && bash /opt/setia.id/deploy/scripts/smoke-live-api.sh https://allert.auroramedia.online/api/live'
+            'systemctl enable --now setia-live-functions.service && systemctl restart setia-live-functions.service
+            if ! curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:7071/api/health; then
+              echo "LIVE Functions health check failed; collecting service diagnostics."
+              systemctl --no-pager --full status setia-live-functions.service || true
+              journalctl --no-pager --unit setia-live-functions.service --lines 100 || true
+              exit 1
+            fi
+            bash /opt/setia.id/deploy/scripts/smoke-live-api.sh
+            bash /opt/setia.id/deploy/scripts/smoke-live-api.sh https://allert.auroramedia.online/api/live'
