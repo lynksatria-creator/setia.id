@@ -91,6 +91,8 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   expect(screen.getAllByText('queued').length).toBeGreaterThan(0);
   expect((screen.getByTitle('Pratinjau overlay alert Tako') as HTMLIFrameElement).src)
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
+  expect((screen.getByTitle('Pratinjau Running Text Tako') as HTMLIFrameElement).src)
+    .toBe('https://tako.id/c/Nengsyelfioktora/overlay/running-text');
   expect(screen.getByText(/Untuk menyinkronkan gift baru ke riwayat dan antrean Allert/)).toBeDefined();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
@@ -106,6 +108,77 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
     expect(requests).toContainEqual({ path: '/api/live/queue/test-alert', method: 'POST' });
     expect(screen.getByText('Tes alert dikirim ke overlay tanpa menambah riwayat atau total gift.')).toBeDefined();
   });
+});
+
+test('previews local video and alert sources in the control studio', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify({
+    id: '00000000-0000-4000-8000-000000000001',
+    email: 'creator@example.com',
+    role: 'creator'
+  }));
+  const settings = {
+    voice: 'Indonesian Clara',
+    volume: 75,
+    speechRate: 1,
+    incomingPaused: false,
+    overlay: {
+      position: 'bottom',
+      mutedVisualAlerts: true,
+      wallpaperUrl: '',
+      publicMessage: '',
+      appearance: { width: 560, textSize: 20, style: 'elegant' }
+    },
+    integration: { enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '', overlayUrl: '',
+      webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false, overlayTokenConfigured: false },
+    alertMusic: { tracks: [], rules: [] }
+  };
+  const settingsUpdates: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/settings') {
+      if (init?.method === 'PUT') {
+        const nextSettings = JSON.parse(String(init.body)) as Record<string, unknown>;
+        settingsUpdates.push(nextSettings);
+        return new Response(JSON.stringify({ settings: nextSettings }));
+      }
+      return new Response(JSON.stringify({ settings }));
+    }
+    if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'studio-overlay-token' }));
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+  const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:studio-video');
+
+  render(<LiveDashboard initialPage="studio" />);
+
+  expect(await screen.findByRole('heading', { name: 'Studio kontrol' })).toBeDefined();
+  fireEvent.click(screen.getByRole('switch', { name: 'Suara pembacaan alert aktif' }));
+  await waitFor(() => {
+    expect((screen.getByRole('switch', { name: 'Suara pembacaan alert aktif' }) as HTMLInputElement).checked).toBe(false);
+  });
+  expect(settingsUpdates).toHaveLength(1);
+  expect(settingsUpdates[0].incomingPaused).toBe(true);
+
+  fireEvent.change(screen.getByLabelText('Animasi pratinjau'), { target: { value: 'pulse' } });
+  expect(document.querySelector('.live-shell')?.className).toContain('live-animation-pulse');
+  fireEvent.change(screen.getByLabelText('Pilih video'), {
+    target: { files: [new File(['video'], 'intro.mp4', { type: 'video/mp4' })] }
+  });
+  expect(await screen.findAllByText('intro.mp4')).toHaveLength(2);
+  expect(createObjectUrl).toHaveBeenCalledOnce();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Alert Allert' }));
+  expect(await screen.findByTitle('Pratinjau alert Allert')).toBeDefined();
+  expect(screen.getByText(/hanya dipratinjau di dashboard/)).toBeDefined();
+  createObjectUrl.mockRestore();
 });
 
 test('retries checkout for the pending subscription instead of only reloading plans', async () => {

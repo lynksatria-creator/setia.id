@@ -14,6 +14,8 @@ import {
 } from '@fluentui/react-icons';
 import { api, getLiveOverlayWebhookUrl, getTakoOverlayEventUrl, signOutUser } from '../../../api';
 import { readThemeBackground, saveThemeBackground, uploadedBackgroundKey } from '../themeStorage';
+import StudioPanel from './StudioPanel';
+import { takoLiveOverlays, takoRunningTextUrl } from '../takoOverlays';
 import type {
   AdminAccount, AlertMusicRule, AlertMusicTrack, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
 } from '../../../api';
@@ -26,7 +28,7 @@ const brandRamp: BrandVariants = {
 };
 const theme = createLightTheme(brandRamp);
 
-export type PageKey = 'dashboard' | 'plans' | 'history' | 'settings' | 'theme' | 'overlay' | 'admin';
+export type PageKey = 'dashboard' | 'plans' | 'history' | 'settings' | 'theme' | 'overlay' | 'studio' | 'admin';
 type LiveThemeId = 'rose-elegant' | 'midnight-blue' | 'emerald' | 'sunset' | 'monochrome' | 'custom';
 type LiveAnimation = 'none' | 'fade' | 'float' | 'pulse';
 interface CustomTheme {
@@ -70,29 +72,13 @@ const routes: Record<PageKey, string> = {
   settings: `${liveRoutePrefix}/settings`,
   theme: `${liveRoutePrefix}/theme`,
   overlay: `${liveRoutePrefix}/overlay`,
+  studio: `${liveRoutePrefix}/studio`,
   admin: `${liveRoutePrefix}/admin/subscriptions`
 };
 const signInRoute = `${liveRoutePrefix}/login`;
 const createAccountRoute = `${liveRoutePrefix}/create-account`;
 const money = (amount: number) => `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Pending payment';
-const takoLiveOverlays = [
-  { label: 'Kontrol Overlay', url: 'https://tako.id/c/Nengsyelfioktora/overlay-control' },
-  { label: 'Alert', url: 'https://tako.id/c/Nengsyelfioktora/overlay/alert' },
-  { label: 'Media Share', url: 'https://tako.id/c/Nengsyelfioktora/overlay/mediashare' },
-  { label: 'Alert + Media Share', url: 'https://tako.id/c/Nengsyelfioktora/overlay/alert-mediashare' },
-  { label: 'VIP Queue Baru', url: 'https://tako.id/c/Nengsyelfioktora/overlay/vipqueue' },
-  { label: 'Soundboard', url: 'https://tako.id/c/Nengsyelfioktora/overlay/soundboard' },
-  { label: 'Song Share Baru', url: 'https://tako.id/c/Nengsyelfioktora/overlay/songshare' },
-  { label: 'Leaderboard', url: 'https://tako.id/c/Nengsyelfioktora/overlay/leaderboard' },
-  { label: 'QR Code', url: 'https://tako.id/c/Nengsyelfioktora/overlay/qr-code' },
-  { label: 'Timer', url: 'https://tako.id/c/Nengsyelfioktora/overlay/timer' },
-  { label: 'Milestone', url: 'https://tako.id/c/Nengsyelfioktora/overlay/milestone' },
-  { label: 'Polling', url: 'https://tako.id/c/Nengsyelfioktora/overlay/polling' },
-  { label: 'Running Text', url: 'https://tako.id/c/Nengsyelfioktora/overlay/running-text' },
-  { label: 'Gacha', url: 'https://tako.id/c/Nengsyelfioktora/overlay/gacha' }
-];
-
 function getTakoOverlayUrl(value: string): string {
   try {
     const url = new URL(value.trim());
@@ -234,7 +220,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
         setSettings(currentSettings);
       } else if (target === 'history') {
         setGifts((await api.getGiftHistory()).gifts);
-      } else if (target === 'settings' || target === 'overlay') {
+      } else if (target === 'settings' || target === 'overlay' || target === 'studio') {
         const [currentSettings, shareLink] = await Promise.all([api.getSettings(), api.getPublicOverlayLink()]);
         setSettings(currentSettings);
         setPublicOverlayLink(shareLink);
@@ -433,6 +419,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
 
   const navItems = [
     { key: 'dashboard' as const, label: 'Live Dashboard', icon: <HomeRegular /> },
+    { key: 'studio' as const, label: 'Studio Kontrol', icon: <VideoRegular /> },
     { key: 'plans' as const, label: 'Plans & billing', icon: <CalendarRegular /> },
     { key: 'history' as const, label: 'Gift History', icon: <HistoryRegular /> },
     { key: 'settings' as const, label: 'Speech & Overlay', icon: <SettingsRegular /> },
@@ -442,7 +429,8 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   ];
   const pageTitle: Record<PageKey, string> = {
     dashboard: 'Live Dashboard', plans: 'Choose your plan', history: 'Gift History',
-    settings: 'Speech & Overlay Settings', theme: 'Pengaturan Tema', overlay: 'Transparent Overlay', admin: 'Active subscriptions'
+    settings: 'Speech & Overlay Settings', theme: 'Pengaturan Tema', overlay: 'Transparent Overlay',
+    studio: 'Studio Kontrol', admin: 'Active subscriptions'
   };
   const total = useMemo(() => gifts.reduce((sum, gift) => sum + gift.amount, 0), [gifts]);
   const takoOverlayPreviewUrl = getTakoOverlayUrl(settings?.integration?.overlayUrl ?? '');
@@ -589,6 +577,21 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                     : <EmptyState title="Link overlay Tako belum diatur" body="Tambahkan link overlay alert Tako di Speech & Overlay Settings untuk menampilkannya di sini." />}
                   <p className="live-tako-preview-note">Pratinjau ini hanya menampilkan visual Tako. Untuk menyinkronkan gift baru ke riwayat dan antrean Allert, buat kode integrasi pada Pengaturan lalu pasang snippet Custom HTML di overlay alert Tako.</p>
                 </Card>
+                <Card className="live-panel live-tako-preview">
+                  <CardHeader
+                    header={<div><Caption1 className="live-section-kicker">TAKO / RUNNING TEXT</Caption1><h2>Teks berjalan</h2></div>}
+                    action={<a className="live-tako-overlay-link" href={takoRunningTextUrl} target="_blank" rel="noreferrer">Buka di Tako ↗</a>}
+                  />
+                  <div className="live-tako-preview-frame">
+                    <iframe
+                      src={takoRunningTextUrl}
+                      title="Pratinjau Running Text Tako"
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                  <p className="live-tako-preview-note">Pratinjau ini menampilkan overlay Running Text akun Tako Anda. Untuk menampilkannya saat live, tambahkan URL ini sebagai Browser Source di LIVE Studio.</p>
+                </Card>
               </>
             ) : page === 'plans' ? (
               plans.length ? <section className="live-plans-grid">
@@ -606,7 +609,22 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                 <CardHeader header={<div><Caption1 className="live-section-kicker">GIFT ARCHIVE</Caption1><h2>Recent gifts</h2></div>} action={<Button appearance="secondary" onClick={() => void load()}>Refresh</Button>} />
                 {gifts.length ? <GiftTable gifts={gifts} onReplay={replayGift} onToggleOverlay={setGiftOverlayVisibility} /> : <EmptyState title="No gifts yet" body="When your live receives gifts, they will be saved here." />}
               </Card>
-            ) : page === 'settings' ? settings ? (
+            ) : page === 'studio' ? (
+              settings ? (
+                <StudioPanel
+                  settings={settings}
+                  publicOverlayLink={publicOverlayLink}
+                  animation={customTheme.animation}
+                  onAnimationChange={(animation) => setCustomThemeValue({ animation })}
+                  onSaveSettings={async (nextSettings) => {
+                    const saved = await api.updateSettings(nextSettings);
+                    setSettings(saved);
+                    setNotice('Kontrol suara alert berhasil disimpan.');
+                  }}
+                />
+              ) : <EmptyState title="Pengaturan studio belum tersedia" body="Muat ulang atau pastikan Anda sudah masuk ke akun." action={() => void load()} actionLabel="Muat ulang" />
+            )
+            : page === 'settings' ? settings ? (
               <SettingsPanel
                 settings={settings}
                 setSettings={setSettings}

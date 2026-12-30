@@ -3544,6 +3544,7 @@ function AppContent() {
   if (path === '/plans' || path === '/live/plans') return <LiveDashboard initialPage="plans" />;
   if (path === '/history' || path === '/live/history') return <LiveDashboard initialPage="history" />;
   if (path === '/settings' || path === '/live/settings') return <LiveDashboard initialPage="settings" />;
+  if (path === '/studio' || path === '/live/studio') return <LiveDashboard initialPage="studio" />;
   if (path === '/theme' || path === '/live/theme') return <LiveDashboard initialPage="theme" />;
   if (path === '/overlay' || path === '/live/overlay') return <LiveDashboard initialPage="overlay" />;
   if (path === '/admin/subscriptions' || path === '/live/admin/subscriptions') return <LiveDashboard initialPage="admin" />;
