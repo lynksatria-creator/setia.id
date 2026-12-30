@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { settingsSchema, studioVideoUploadSchema, takoPaymentCallbackSchema } from '../../shared/schemas/validation.js';
+import { settingsSchema, studioOverlaySceneSchema, studioVideoUploadSchema, takoPaymentCallbackSchema } from '../../shared/schemas/validation.js';
 
 const settings = {
   voice: 'Indonesian Clara',
@@ -82,5 +82,29 @@ test('accepts only supported video content types and valid base64 uploads', () =
     name: 'intro.mp4',
     contentType: 'video/mp4',
     contentBase64: 'not base64!'
+  }).success).toBe(false);
+});
+
+test('validates transparent overlay scene sources and defaults safely', () => {
+  expect(studioOverlaySceneSchema.parse({})).toEqual({
+    enabled: false,
+    sources: [],
+    animation: 'none',
+    audioEnabled: false,
+    videoVolume: 70
+  });
+  expect(studioOverlaySceneSchema.safeParse({
+    enabled: true,
+    sources: [{ id: crypto.randomUUID(), type: 'camera', enabled: true }],
+    animation: 'fade',
+    audioEnabled: false,
+    videoVolume: 70
+  }).success).toBe(false);
+  expect(studioOverlaySceneSchema.safeParse({
+    enabled: true,
+    sources: [{ id: crypto.randomUUID(), type: 'video', videoId: 'not-a-uuid', enabled: true }],
+    animation: 'fade',
+    audioEnabled: false,
+    videoVolume: 70
   }).success).toBe(false);
 });

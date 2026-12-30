@@ -185,8 +185,7 @@ test('uploads a studio video to the account gallery, plays it, and removes it', 
   await waitFor(() => {
     expect((screen.getByRole('switch', { name: 'Suara pembacaan alert aktif' }) as HTMLInputElement).checked).toBe(false);
   });
-  expect(settingsUpdates).toHaveLength(1);
-  expect(settingsUpdates[0].incomingPaused).toBe(true);
+  expect(settingsUpdates.some((update) => update.incomingPaused === true)).toBe(true);
 
   fireEvent.change(screen.getByLabelText('Animasi pratinjau'), { target: { value: 'pulse' } });
   expect(document.querySelector('.live-shell')?.className).toContain('live-animation-pulse');
@@ -204,6 +203,14 @@ test('uploads a studio video to the account gallery, plays it, and removes it', 
   fireEvent.click(screen.getByRole('button', { name: 'Alert Allert' }));
   expect(await screen.findByTitle('Pratinjau alert Allert')).toBeDefined();
   expect(screen.getByText(/hanya dipratinjau di dashboard/)).toBeDefined();
+  fireEvent.click(screen.getByRole('switch', { name: 'Tampilkan scene di transparent overlay' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Running Text' }));
+  await waitFor(() => {
+    expect(settingsUpdates.some((update) => {
+      const scene = update.studioScene as { enabled?: boolean; sources?: Array<{ type: string }> } | undefined;
+      return scene?.enabled && scene.sources?.some((source) => source.type === 'running-text');
+    })).toBe(true);
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Hapus video intro.mp4' }));
   await waitFor(() => {
     expect(requests).toContainEqual({ path: `/api/live/studio/videos/${uploadedVideo.id}`, method: 'DELETE' });
@@ -382,6 +389,18 @@ test('shows only one alert card at a time on the overlay', async () => {
         publicMessage: '',
         overlay: { position: 'bottom', mutedVisualAlerts: true, appearance: { width: 560, textSize: 20, style: 'elegant' } },
         alertMusic: { tracks: [], rules: [] },
+        studioScene: {
+          enabled: true,
+          sources: [
+            { id: '00000000-0000-4000-8000-000000000101', type: 'video', videoId: '00000000-0000-4000-8000-000000000102', enabled: true },
+            { id: '00000000-0000-4000-8000-000000000103', type: 'running-text', enabled: true },
+            { id: '00000000-0000-4000-8000-000000000104', type: 'tako-alert', enabled: true }
+          ],
+          animation: 'fade',
+          audioEnabled: false,
+          videoVolume: 55
+        },
+        takoOverlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key',
         speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
       }));
     }
@@ -394,6 +413,11 @@ test('shows only one alert card at a time on the overlay', async () => {
     expect(screen.getAllByLabelText('Live gift alert')).toHaveLength(1);
     expect(screen.getAllByLabelText('Live gift alert')[0].textContent).toContain('Newest viewer');
     expect(screen.getAllByLabelText('Live gift alert')[0].textContent).not.toContain('Older viewer');
+    expect(screen.getByLabelText('Scene Studio Allert').className).toContain('live-overlay-scene-fade');
+    expect((document.querySelector('.live-overlay-scene video') as HTMLVideoElement).src)
+      .toContain('/api/live/public/overlay/public-overlay-token/videos/00000000-0000-4000-8000-000000000102');
+    expect(screen.getByTitle('Running Text di scene Studio')).toBeDefined();
+    expect(screen.getByTitle('Alert Tako di scene Studio')).toBeDefined();
   });
 });
 

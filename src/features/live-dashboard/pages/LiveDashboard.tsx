@@ -614,7 +614,6 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                 <StudioPanel
                   settings={settings}
                   publicOverlayLink={publicOverlayLink}
-                  animation={customTheme.animation}
                   onAnimationChange={(animation) => setCustomThemeValue({ animation })}
                   onSaveSettings={async (nextSettings) => {
                     const saved = await api.updateSettings(nextSettings);
@@ -1152,6 +1151,7 @@ function playNotificationChime(context: AudioContext, volume: number): void {
 function OverlayView() {
   const [publicData, setPublicData] = useState<Awaited<ReturnType<typeof api.getPublicOverlayData>> | null>(null);
   const [visibleGifts, setVisibleGifts] = useState<GiftRecord[]>([]);
+  const [overlayToken, setOverlayToken] = useState('');
   const [error, setError] = useState('');
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [youtubeVideo, setYoutubeVideo] = useState('');
@@ -1185,6 +1185,7 @@ function OverlayView() {
         if (!token) throw new Error('Public overlay link is missing.');
         const result = await api.getPublicOverlayData(token);
         if (active) {
+          setOverlayToken(token);
           setPublicData(result);
           setError('');
           let unseen: GiftRecord[] = [];
@@ -1335,6 +1336,36 @@ function OverlayView() {
       </div>}
     </div>}
     {!error && !publicData && <p className="live-overlay-source">Memuat tampilan publik…</p>}
+    {publicData?.studioScene.enabled && overlayToken && <div
+      className={`live-overlay-scene live-overlay-scene-${publicData.studioScene.animation}`}
+      aria-label="Scene Studio Allert"
+    >
+      {publicData.studioScene.sources.filter((source) => source.enabled).map((source) => {
+        if (source.type === 'video') {
+          return <article className="live-overlay-scene-source" key={source.id}>
+            <video
+              src={api.getPublicStudioVideoUrl(overlayToken, source.videoId)}
+              autoPlay
+              loop
+              playsInline
+              muted={!audioEnabled || !publicData.studioScene.audioEnabled}
+              volume={publicData.studioScene.videoVolume / 100}
+              aria-label="Video dari scene Studio"
+            />
+          </article>;
+        }
+        if (source.type === 'tako-alert') {
+          return publicData.takoOverlayUrl
+            ? <article className="live-overlay-scene-source" key={source.id}>
+              <iframe src={publicData.takoOverlayUrl} title="Alert Tako di scene Studio" referrerPolicy="no-referrer" />
+            </article>
+            : null;
+        }
+        return <article className="live-overlay-scene-source" key={source.id}>
+          <iframe src={takoRunningTextUrl} title="Running Text di scene Studio" referrerPolicy="no-referrer" />
+        </article>;
+      })}
+    </div>}
     {publicData?.speech.paused && <p className="live-overlay-audio-status" role="status">Pembacaan pesan dijeda. Tekan Resume pada dashboard untuk melanjutkan.</p>}
     {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
     {audioStatus && <p className="live-overlay-audio-status" role="status">{audioStatus}</p>}

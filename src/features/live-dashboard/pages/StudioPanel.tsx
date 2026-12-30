@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, CardHeader, Caption1, Select, Switch } from '@fluentui/react-components';
 import { api } from '../../../api';
-import type { CreatorSettings, StudioVideoClip } from '../../../api';
+import type { CreatorSettings, StudioOverlayScene, StudioOverlaySource, StudioVideoClip } from '../../../api';
 import { takoRunningTextUrl } from '../takoOverlays';
 import './studio-panel.css';
 
@@ -21,7 +21,6 @@ interface StudioSource {
 interface StudioPanelProps {
   settings: CreatorSettings;
   publicOverlayLink: string;
-  animation: StudioAnimation;
   onAnimationChange: (animation: StudioAnimation) => void;
   onSaveSettings: (settings: CreatorSettings) => Promise<void>;
 }
@@ -35,6 +34,30 @@ const sourceNames: Record<StudioSourceType, string> = {
   'tako-alert': 'Alert Tako',
   'running-text': 'Running Text Tako'
 };
+
+function toOverlaySources(sources: StudioSource[]): StudioOverlaySource[] {
+  return sources.flatMap((source) => {
+    if (source.type === 'video' && source.videoId) {
+      return [{ id: source.id, type: 'video' as const, videoId: source.videoId, enabled: source.enabled }];
+    }
+    if (source.type === 'tako-alert' || source.type === 'running-text') {
+      return [{ id: source.id, type: source.type, enabled: source.enabled }];
+    }
+    return [];
+  });
+}
+
+function studioSceneSignature(scene: StudioOverlayScene): string {
+  return JSON.stringify({
+    enabled: scene.enabled,
+    sources: scene.sources.map((source) => source.type === 'video'
+      ? { id: source.id, type: source.type, videoId: source.videoId, enabled: source.enabled }
+      : { id: source.id, type: source.type, enabled: source.enabled }),
+    animation: scene.animation,
+    audioEnabled: scene.audioEnabled,
+    videoVolume: scene.videoVolume
+  });
+}
 
 function StreamPreview({ stream, muted, onError }: { stream: MediaStream; muted: boolean; onError: (message: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -51,26 +74,66 @@ function StreamPreview({ stream, muted, onError }: { stream: MediaStream; muted:
 }
 
 export default function StudioPanel({
-  settings, publicOverlayLink, animation, onAnimationChange, onSaveSettings
+  settings, publicOverlayLink, onAnimationChange, onSaveSettings
 }: StudioPanelProps) {
-  const [sources, setSources] = useState<StudioSource[]>([]);
-  const [audioEnabled, setAudioEnabled] = useState(false);
-  const [videoVolume, setVideoVolume] = useState(70);
+  const savedScene = settings.studioScene ?? {
+    enabled: false, sources: [], animation: 'none' as const, audioEnabled: false, videoVolume: 70
+  };
+  const savedVideoSources = savedScene.sources.filter((source) => source.type === 'video');
+  const [sources, setSources] = useState<StudioSource[]>(() => savedScene.sources
+    .filter((source) => source.type !== 'video')
+    .map((source) => ({ id: source.id, type: source.type, label: sourceNames[source.type], enabled: source.enabled })));
+  const [sceneEnabled, setSceneEnabled] = useState(savedScene.enabled);
+  const [sceneAnimation, setSceneAnimation] = useState(savedScene.animation);
+  const [audioEnabled, setAudioEnabled] = useState(savedScene.audioEnabled);
+  const [videoVolume, setVideoVolume] = useState(savedScene.videoVolume);
+  const [sceneHydrated, setSceneHydrated] = useState(savedVideoSources.length === 0);
   const [videos, setVideos] = useState<StudioVideoClip[]>([]);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [error, setError] = useState('');
   const videoStorageBytes = videos.reduce((total, video) => total + video.sizeBytes, 0);
   const fileInput = useRef<HTMLInputElement>(null);
   const sourcesRef = useRef(sources);
+  const lastSceneSave = useRef('');
 
   useEffect(() => { sourcesRef.current = sources; }, [sources]);
   useEffect(() => {
     let active = true;
-    void api.getStudioVideos().then((items) => {
-      if (active) setVideos(items);
-    }).catch((caught) => {
-      if (active) setError(caught instanceof Error ? caught.message : 'Galeri video gagal dimuat.');
-    });
+    void (async () => {
+      try {
+        const items = await api.getStudioVideos();
+        if (!active) return;
+        setVideos(items);
+        const restoredSources = (await Promise.all(savedVideoSources.map(async (source) => {
+          const video = items.find((item) => item.id === source.videoId);
+          if (!video) return null;
+          try {
+            const blob = await api.getStudioVideo(video.id);
+            return {
+              id: source.id,
+              type: 'video' as const,
+              label: video.name,
+              enabled: source.enabled,
+              objectUrl: URL.createObjectURL(blob),
+              videoId: video.id
+            };
+          } catch (caught) {
+            if (active) setError(caught instanceof Error ? caught.message : `Video "${video.name}" gagal dimuat.`);
+            return null;
+          }
+        }))).filter((source): source is StudioSource => source !== null);
+        if (!active) {
+          restoredSources.forEach((source) => {
+            if (source.objectUrl) URL.revokeObjectURL(source.objectUrl);
+          });
+          return;
+        }
+        setSources((current) => [...current, ...restoredSources]);
+        setSceneHydrated(true);
+      } catch (caught) {
+        if (active) setError(caught instanceof Error ? caught.message : 'Galeri video gagal dimuat.');
+      }
+    })();
     return () => { active = false; };
   }, []);
   useEffect(() => () => {
@@ -79,6 +142,25 @@ export default function StudioPanel({
       if (source.objectUrl) URL.revokeObjectURL(source.objectUrl);
     });
   }, []);
+
+  const scene: StudioOverlayScene = {
+    enabled: sceneEnabled,
+    sources: toOverlaySources(sources),
+    animation: sceneAnimation,
+    audioEnabled,
+    videoVolume
+  };
+  const sceneSignature = studioSceneSignature(scene);
+  useEffect(() => {
+    if (!sceneHydrated || sceneSignature === studioSceneSignature(settings.studioScene) || lastSceneSave.current === sceneSignature) return;
+    const timer = window.setTimeout(() => {
+      lastSceneSave.current = sceneSignature;
+      void onSaveSettings({ ...settings, studioScene: scene }).catch((caught) => {
+        setError(caught instanceof Error ? caught.message : 'Scene overlay gagal disimpan.');
+      });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [sceneHydrated, sceneSignature, settings, onSaveSettings]);
 
   const releaseSource = (source: StudioSource) => {
     source.stream?.getTracks().forEach((track) => track.stop());
@@ -197,7 +279,7 @@ export default function StudioPanel({
         <div>
           <Caption1 className="live-section-kicker">ALLERT / CONTROL STUDIO</Caption1>
           <h2>Studio kontrol</h2>
-          <p>Atur sumber lokal dan pratinjau alert. Halaman ini tidak mengirim siaran langsung.</p>
+          <p>Atur sumber dan pratinjau; sumber pilihan dapat ditampilkan di transparent overlay untuk siaran.</p>
         </div>
         <Badge appearance="tint" color="informative">PREVIEW</Badge>
       </section>
@@ -220,7 +302,7 @@ export default function StudioPanel({
           />
           <Switch
             checked={audioEnabled}
-            label="Audio video lokal aktif"
+            label="Audio video aktif di pratinjau dan overlay"
             onChange={(_, data) => setAudioEnabled(data.checked)}
           />
           <label className="studio-volume">
@@ -234,8 +316,9 @@ export default function StudioPanel({
           <Caption1 className="live-section-kicker">ANIMASI ALERT</Caption1>
           <label className="studio-animation-field">
             Animasi pratinjau
-          <Select value={animation} onChange={(_, data) => {
+          <Select value={sceneAnimation} onChange={(_, data) => {
             if (data.value === 'none' || data.value === 'fade' || data.value === 'float' || data.value === 'pulse') {
+              setSceneAnimation(data.value);
               onAnimationChange(data.value);
             }
           }}>
@@ -245,7 +328,7 @@ export default function StudioPanel({
               <option value="pulse">Pulse</option>
             </Select>
           </label>
-          <p>Animasi mengubah pratinjau lokal ini; audio alert disimpan ke pengaturan akun.</p>
+          <p>Animasi scene dan volume video ikut diterapkan ke transparent overlay.</p>
         </Card>
       </section>
 
@@ -253,7 +336,7 @@ export default function StudioPanel({
         <Card className="studio-scene">
           <CardHeader header={<div><Caption1 className="live-section-kicker">SCENE PREVIEW</Caption1><h2>Pratinjau</h2></div>}
             action={<Badge appearance="tint" color="warning">{sources.filter((source) => source.enabled).length} sumber aktif</Badge>} />
-          <div className={`studio-stage live-animation-${animation}`} aria-label="Pratinjau scene">
+          <div className={`studio-stage live-animation-${sceneAnimation}`} aria-label="Pratinjau scene">
             {sources.filter((source) => source.enabled).length === 0
               ? <div className="studio-stage-empty"><strong>Scene masih kosong</strong><span>Tambahkan video, kamera, layar, audio, atau widget overlay.</span></div>
               : sources.filter((source) => source.enabled).map((source) => (
@@ -276,6 +359,15 @@ export default function StudioPanel({
                               : <span className="studio-source-empty">Atur link overlay di Pengaturan untuk menampilkan sumber ini.</span>}
                 </article>
               ))}
+          </div>
+          <div className="studio-overlay-publish">
+            <Switch
+              checked={sceneEnabled}
+              label="Tampilkan scene di transparent overlay"
+              onChange={(_, data) => setSceneEnabled(data.checked)}
+            />
+            <p>Video upload dan widget Tako/Running Text yang aktif akan tampil di overlay Allert. Alert gift Allert tetap tampil seperti biasa. Kamera, layar, dan mikrofon tidak dibagikan.</p>
+            <a href={publicOverlayLink} target="_blank" rel="noreferrer">Buka transparent overlay</a>
           </div>
         </Card>
 
@@ -327,7 +419,7 @@ export default function StudioPanel({
                 </li>
               ))}
             </ul>}
-          <p className="studio-disclaimer">Video yang diunggah tersimpan di akun dan dapat diputar manual di pratinjau Allert. Video tidak otomatis dipicu oleh gift atau dikirim ke siaran. Kamera, layar, dan mikrofon tetap hanya dipratinjau di dashboard.</p>
+          <p className="studio-disclaimer">Video tersimpan di akun dan diputar manual. Jika scene diaktifkan, video dan widget Tako/Running Text yang aktif ikut tampil di transparent overlay. Scene tidak otomatis dipicu gift; kamera, layar, dan mikrofon hanya dipratinjau di dashboard.</p>
         </Card>
       </section>
     </div>

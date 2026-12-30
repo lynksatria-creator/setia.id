@@ -237,6 +237,33 @@ describe('development service registry', () => {
     await expect(getServices().videos.read(first.user.id, clip.id)).resolves.toEqual({ clip, data: videoBytes });
     await expect(getServices().videos.read(second.user.id, clip.id)).rejects.toMatchObject({ statusCode: 404 });
     await expect(getServices().videos.remove(second.user.id, clip.id)).rejects.toMatchObject({ statusCode: 404 });
+    const token = await getServices().publicOverlay.getToken(first.user.id);
+    const settings = await getServices().settings.get(first.user.id);
+    const publishedSettings = await getServices().settings.update(first.user.id, {
+      ...settings,
+      studioScene: {
+        enabled: true,
+        sources: [{ id: crypto.randomUUID(), type: 'video', videoId: clip.id, enabled: true }],
+        animation: 'fade',
+        audioEnabled: false,
+        videoVolume: 70
+      }
+    });
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      studioScene: publishedSettings.studioScene
+    });
+    await expect(getServices().publicOverlay.getStudioVideo(token, clip.id)).resolves.toEqual({
+      contentType: 'video/mp4',
+      data: videoBytes
+    });
+    await expect(getServices().publicOverlay.getStudioVideo(
+      await getServices().publicOverlay.getToken(second.user.id), clip.id
+    )).rejects.toMatchObject({ statusCode: 404 });
+    await getServices().settings.update(first.user.id, {
+      ...publishedSettings,
+      studioScene: { ...publishedSettings.studioScene, enabled: false }
+    });
+    await expect(getServices().publicOverlay.getStudioVideo(token, clip.id)).rejects.toMatchObject({ statusCode: 404 });
     await getServices().videos.remove(first.user.id, clip.id);
     await expect(getServices().videos.read(first.user.id, clip.id)).rejects.toMatchObject({ statusCode: 404 });
   });

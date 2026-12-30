@@ -11,6 +11,25 @@ export const passwordLoginSchema = z.object({
   email: z.email(),
   password: z.string().min(1).max(128)
 });
+export const studioOverlaySceneSchema = z.object({
+  enabled: z.boolean().default(false),
+  sources: z.array(z.discriminatedUnion('type', [
+    z.object({
+      id: z.uuid(),
+      type: z.literal('video'),
+      videoId: z.uuid(),
+      enabled: z.boolean()
+    }),
+    z.object({
+      id: z.uuid(),
+      type: z.enum(['tako-alert', 'running-text']),
+      enabled: z.boolean()
+    })
+  ])).max(20).default([]),
+  animation: z.enum(['none', 'fade', 'float', 'pulse']).default('none'),
+  audioEnabled: z.boolean().default(false),
+  videoVolume: z.number().int().min(0).max(100).default(70)
+});
 export const settingsSchema = z.object({
   voice: z.string().min(1),
   volume: z.number().min(0).max(100),
@@ -60,7 +79,14 @@ export const settingsSchema = z.object({
       giftName: z.string().trim().min(1).max(120),
       trackId: z.uuid()
     })).max(30).default([])
-  }).optional().default({ tracks: [], rules: [] })
+  }).optional().default({ tracks: [], rules: [] }),
+  studioScene: studioOverlaySceneSchema.optional().default({
+    enabled: false,
+    sources: [],
+    animation: 'none',
+    audioEnabled: false,
+    videoVolume: 70
+  })
 });
 export const audioUploadSchema = z.object({
   name: z.string().trim().min(1).max(120),

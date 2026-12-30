@@ -41,7 +41,8 @@ const defaultSettings: CreatorSettings = {
     webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false,
     overlayTokenConfigured: false
   },
-  alertMusic: { tracks: [], rules: [] }
+  alertMusic: { tracks: [], rules: [] },
+  studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
 };
 
 type Queryable = Pool | PoolClient;
@@ -115,6 +116,7 @@ function mapSettings(row: {
   integration_api_key: string; integration_overlay_token_hash: string | null;
   overlay_appearance: CreatorSettings['overlay']['appearance'];
   alert_music: CreatorSettings['alertMusic'];
+  studio_scene: CreatorSettings['studioScene'];
 }): CreatorSettings {
   return {
     voice: row.voice,
@@ -139,7 +141,8 @@ function mapSettings(row: {
       clearWebhookToken: false,
       overlayTokenConfigured: Boolean(row.integration_overlay_token_hash)
     },
-    alertMusic: row.alert_music ?? { tracks: [], rules: [] }
+    alertMusic: row.alert_music ?? { tracks: [], rules: [] },
+    studioScene: row.studio_scene ?? defaultSettings.studioScene
   };
 }
 
@@ -172,8 +175,8 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
         integration_overlay_token_hash,
-        alert_music, overlay_appearance)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL, $16, $17)
+        alert_music, overlay_appearance, studio_scene)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL, $16, $17, $18)
      ON CONFLICT (account_id) DO NOTHING`,
     [
       accountId, defaultSettings.voice, defaultSettings.volume, defaultSettings.speechRate,
@@ -183,7 +186,8 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
       defaultSettings.integration!.provider, defaultSettings.integration!.webhookUrl,
       defaultSettings.integration!.apiUrl, defaultSettings.integration!.overlayUrl,
       defaultSettings.integration!.webhookToken,
-      JSON.stringify(defaultSettings.alertMusic), JSON.stringify(defaultSettings.overlay.appearance)
+      JSON.stringify(defaultSettings.alertMusic), JSON.stringify(defaultSettings.overlay.appearance),
+      JSON.stringify(defaultSettings.studioScene)
     ]
   );
 }
@@ -194,7 +198,7 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
     `SELECT voice, volume, speech_rate, incoming_paused, overlay_position,
             muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
             integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
-            integration_overlay_token_hash, alert_music, overlay_appearance
+            integration_overlay_token_hash, alert_music, overlay_appearance, studio_scene
      FROM creator_settings WHERE account_id = $1`,
     [accountId]
   );
@@ -204,16 +208,17 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
 async function saveSettings(db: Queryable, accountId: string, input: CreatorSettings): Promise<void> {
   const integration = input.integration ?? defaultSettings.integration!;
   const alertMusic = input.alertMusic ?? defaultSettings.alertMusic;
+  const studioScene = input.studioScene ?? defaultSettings.studioScene;
   const overlayAppearance = input.overlay.appearance ?? defaultSettings.overlay.appearance;
   await db.query(
     `INSERT INTO creator_settings
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
-        alert_music, overlay_appearance,
+        alert_music, overlay_appearance, studio_scene,
         updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $18,
-             CASE WHEN $17 THEN '' ELSE $14 END, $15, $16, now())
+             CASE WHEN $17 THEN '' ELSE $14 END, $15, $16, $19, now())
      ON CONFLICT (account_id) DO UPDATE SET
        voice = EXCLUDED.voice, volume = EXCLUDED.volume, speech_rate = EXCLUDED.speech_rate,
        incoming_paused = EXCLUDED.incoming_paused, overlay_position = EXCLUDED.overlay_position,
@@ -229,6 +234,7 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
          ELSE creator_settings.integration_api_key
        END,
        alert_music = EXCLUDED.alert_music, overlay_appearance = EXCLUDED.overlay_appearance,
+       studio_scene = EXCLUDED.studio_scene,
        updated_at = now()`,
     [
       accountId, input.voice, input.volume, input.speechRate, input.incomingPaused,
@@ -237,7 +243,7 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
       integration.webhookUrl, integration.apiUrl,
       integration.clearWebhookToken ? '' : integration.webhookToken,
       JSON.stringify(alertMusic), JSON.stringify(overlayAppearance), integration.clearWebhookToken,
-      integration.overlayUrl
+      integration.overlayUrl, JSON.stringify(studioScene)
     ]
   );
 }
@@ -1055,6 +1061,11 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           publicMessage: settings.overlay.publicMessage,
           overlay: settings.overlay,
           alertMusic: settings.alertMusic,
+          studioScene: settings.studioScene,
+          takoOverlayUrl: settings.studioScene.enabled
+            && settings.studioScene.sources.some((source) => source.type === 'tako-alert' && source.enabled)
+            ? settings.integration?.overlayUrl ?? ''
+            : '',
           speech: {
             voice: settings.voice,
             rate: settings.speechRate,
@@ -1062,6 +1073,26 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
             paused: settings.incomingPaused
           }
         };
+      },
+      getStudioVideo: async (token, videoId) => {
+        const tokenResult = await pool.query(
+          'SELECT account_id FROM public_overlay_tokens WHERE token = $1',
+          [token]
+        );
+        if (!tokenResult.rowCount) throw new AppError(404, 'NOT_FOUND', 'Public overlay link was not found');
+        const accountId = tokenResult.rows[0].account_id as string;
+        const settings = await fetchSettings(pool, accountId);
+        const published = settings.studioScene.enabled
+          && settings.studioScene.sources.some((source) =>
+            source.type === 'video' && source.videoId === videoId && source.enabled
+          );
+        if (!published) throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
+        const result = await pool.query<{ content_type: StudioVideoClip['contentType']; video_data: Buffer }>(
+          'SELECT content_type, video_data FROM creator_video_clips WHERE id = $1 AND account_id = $2',
+          [videoId, accountId]
+        );
+        if (!result.rowCount) throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
+        return { contentType: result.rows[0].content_type, data: result.rows[0].video_data };
       },
       markGiftSpoken: async (token, giftId) => {
         const accountResult = await pool.query<{ account_id: string }>(

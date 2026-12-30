@@ -70,7 +70,8 @@ function getAccountData(accountId: string): AccountData {
           clearWebhookToken: false,
           overlayTokenConfigured: false
         },
-        alertMusic: { tracks: [], rules: [] }
+        alertMusic: { tracks: [], rules: [] },
+        studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
       },
       queueItems: [],
       gifts: [],
@@ -559,6 +560,11 @@ export const services: ServiceRegistry = {
         publicMessage: data.settings.overlay.publicMessage,
         overlay: data.settings.overlay,
         alertMusic: data.settings.alertMusic,
+        studioScene: data.settings.studioScene,
+        takoOverlayUrl: data.settings.studioScene.enabled
+          && data.settings.studioScene.sources.some((source) => source.type === 'tako-alert' && source.enabled)
+          ? data.settings.integration?.overlayUrl ?? ''
+          : '',
         speech: {
           voice: data.settings.voice,
           rate: data.settings.speechRate,
@@ -584,6 +590,19 @@ export const services: ServiceRegistry = {
       const track = audioTracks.get(trackId);
       if (!accountId || !track || track.accountId !== accountId) throw new AppError(404, 'NOT_FOUND', 'Audio track was not found');
       return { contentType: track.contentType, data: track.data };
+    },
+    getStudioVideo: async (token, videoId) => {
+      const accountId = accountsByPublicOverlayToken.get(token);
+      const studioVideo = studioVideos.get(videoId);
+      const data = accountId ? getAccountData(accountId) : undefined;
+      const published = data?.settings.studioScene.enabled
+        && data.settings.studioScene.sources.some((source) =>
+          source.type === 'video' && source.videoId === videoId && source.enabled
+        );
+      if (!accountId || !studioVideo || studioVideo.accountId !== accountId || !published) {
+        throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
+      }
+      return { contentType: studioVideo.clip.contentType, data: studioVideo.data };
     }
   },
   healthCheck: async () => ({ database: isDevelopment, storage: isDevelopment })

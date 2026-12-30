@@ -14,6 +14,11 @@ test('builds an account-specific Tako overlay event URL', () => {
   expect(getTakoOverlayEventUrl('acct_123')).toBe(`${window.location.origin}/api/live/integrations/tako/overlay-event/acct_123`);
 });
 
+test('builds a public video URL scoped to the account overlay token', () => {
+  expect(api.getPublicStudioVideoUrl('overlay-token', 'video-123'))
+    .toBe(`${window.location.origin}/api/live/public/overlay/overlay-token/videos/video-123`);
+});
+
 test('creates a dedicated Tako overlay token for the signed-in account', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ token: 'account-overlay-token' })));
   vi.stubGlobal('fetch', fetchMock);
@@ -35,6 +40,29 @@ test('marks a public overlay gift as spoken through its account share token', as
     '/api/live/public/overlay/overlay-token/gifts/gift-123/spoken',
     expect.objectContaining({ method: 'POST' })
   );
+});
+
+test('maps published studio scene settings from public overlay data', async () => {
+  const scene = {
+    enabled: true,
+    sources: [{ id: 'source-1', type: 'running-text', enabled: true }],
+    animation: 'fade',
+    audioEnabled: false,
+    videoVolume: 45
+  };
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    gifts: [],
+    wallpaperUrl: '',
+    publicMessage: '',
+    overlay: { position: 'bottom', mutedVisualAlerts: true },
+    studioScene: scene,
+    takoOverlayUrl: 'https://tako.id/overlay/alert?overlay_key=test'
+  }))));
+
+  await expect(api.getPublicOverlayData('overlay-token')).resolves.toMatchObject({
+    studioScene: scene,
+    takoOverlayUrl: 'https://tako.id/overlay/alert?overlay_key=test'
+  });
 });
 
 test('preserves persisted speech status when mapping gift history', async () => {

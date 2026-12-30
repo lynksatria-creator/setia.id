@@ -9,6 +9,7 @@ import type {
   QueueAction,
   QueueItem,
   StudioVideoClip,
+  StudioOverlayScene,
   Subscription,
   SubscriptionTerm,
   User
@@ -288,6 +289,13 @@ export const liveClient: ApiClient = {
     const settings = result.settings;
     return {
       ...settings,
+      studioScene: settings.studioScene ?? {
+        enabled: false,
+        sources: [],
+        animation: 'none',
+        audioEnabled: false,
+        videoVolume: 70
+      },
       integration: {
         enabled: settings.integration?.enabled ?? false,
         provider: settings.integration?.provider ?? 'Tako.id',
@@ -321,15 +329,29 @@ export const liveClient: ApiClient = {
       publicMessage: string;
       overlay: CreatorSettings['overlay'];
       alertMusic?: CreatorSettings['alertMusic'];
+      studioScene?: StudioOverlayScene;
+      takoOverlayUrl?: string;
       speech?: { voice: string; rate: number; volume: number; paused: boolean };
     }>(`/public/overlay/${encodeURIComponent(token)}`);
     return {
       ...result,
       gifts: result.gifts.map(mapGift),
       alertMusic: result.alertMusic ?? { tracks: [], rules: [] },
+      studioScene: result.studioScene ?? {
+        enabled: false,
+        sources: [],
+        animation: 'none',
+        audioEnabled: false,
+        videoVolume: 70
+      },
+      takoOverlayUrl: result.takoOverlayUrl ?? '',
       speech: result.speech ?? { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
     };
   },
+  getPublicStudioVideoUrl: (token, videoId) => new URL(
+    `${baseUrl}/public/overlay/${encodeURIComponent(token)}/videos/${encodeURIComponent(videoId)}`,
+    window.location.origin
+  ).toString(),
   markPublicOverlayGiftSpoken: (token, giftId) => request<{ updated: boolean }>(
     `/public/overlay/${encodeURIComponent(token)}/gifts/${encodeURIComponent(giftId)}/spoken`,
     { method: 'POST' }

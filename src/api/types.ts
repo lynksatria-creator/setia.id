@@ -24,6 +24,18 @@ export interface StudioVideoClip {
   createdAt: string;
 }
 
+export type StudioOverlaySource =
+  | { id: string; type: 'video'; videoId: string; enabled: boolean }
+  | { id: string; type: 'tako-alert' | 'running-text'; enabled: boolean };
+
+export interface StudioOverlayScene {
+  enabled: boolean;
+  sources: StudioOverlaySource[];
+  animation: 'none' | 'fade' | 'float' | 'pulse';
+  audioEnabled: boolean;
+  videoVolume: number;
+}
+
 export interface OverlayAppearance {
   width: number;
   textSize: number;
@@ -103,6 +115,7 @@ export interface CreatorSettings {
     tracks: AlertMusicTrack[];
     rules: AlertMusicRule[];
   };
+  studioScene: StudioOverlayScene;
 }
 
 export interface TodayGifts {
@@ -178,8 +191,11 @@ export interface ApiClient {
     publicMessage: string;
     overlay: CreatorSettings['overlay'];
     alertMusic: CreatorSettings['alertMusic'];
+    studioScene: StudioOverlayScene;
+    takoOverlayUrl: string;
     speech: { voice: string; rate: number; volume: number; paused: boolean };
   }>;
+  getPublicStudioVideoUrl(token: string, videoId: string): string;
   markPublicOverlayGiftSpoken(token: string, giftId: string): Promise<{ updated: boolean }>;
   getPublicMusicUrl(token: string, trackId: string): string;
   replayGift(id: string): Promise<GiftRecord>;

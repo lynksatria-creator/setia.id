@@ -16,6 +16,11 @@
 .studio-source-preview { position: relative; min-width: 0; min-height: 150px; overflow: hidden; border: 1px solid #ffffff24; border-radius: 8px; background: #07090c; }
 .studio-source-preview header { position: absolute; z-index: 1; top: 7px; left: 7px; max-width: calc(100% - 14px); padding: 3px 7px; overflow: hidden; border-radius: 5px; color: #fff; background: #080a0dcc; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .studio-source-preview video, .studio-source-preview iframe { display: block; width: 100%; height: 100%; min-height: 150px; border: 0; object-fit: contain; background: transparent; }
+.studio-overlay-publish { display: grid; gap: 5px; padding: 11px; border: 1px solid var(--live-border); border-radius: 9px; background: #ffffff04; }
+.studio-overlay-publish .fui-Switch__label { color: var(--live-text) !important; }
+.studio-overlay-publish p { margin: 0; color: var(--live-muted); font-size: 11px; line-height: 1.55; }
+.studio-overlay-publish a { width: fit-content; color: var(--live-teal); font-size: 11px; text-decoration: none; }
+.studio-overlay-publish a:hover { text-decoration: underline; }
 .studio-source-empty { display: grid; min-height: 150px; place-items: center; padding: 20px; color: var(--live-muted); font-size: 12px; text-align: center; }
 .studio-audio-source { min-height: 150px; display: grid; justify-items: center; align-content: center; gap: 7px; color: var(--live-muted); font-size: 11px; }
 .studio-audio-source strong { color: var(--live-text); font-size: 14px; }

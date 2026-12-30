@@ -71,6 +71,19 @@ export interface CreatorSettings {
     tracks: AlertMusicTrack[];
     rules: AlertMusicRule[];
   };
+  studioScene: StudioOverlayScene;
+}
+
+export type StudioOverlaySource =
+  | { id: string; type: 'video'; videoId: string; enabled: boolean }
+  | { id: string; type: 'tako-alert' | 'running-text'; enabled: boolean };
+
+export interface StudioOverlayScene {
+  enabled: boolean;
+  sources: StudioOverlaySource[];
+  animation: 'none' | 'fade' | 'float' | 'pulse';
+  audioEnabled: boolean;
+  videoVolume: number;
 }
 
 export interface OverlayAppearance {
