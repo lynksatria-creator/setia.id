@@ -37,6 +37,7 @@ interface AccountData {
   overlayReplayCounts: Map<string, number>;
   manualOverlayEvents: Gift[];
   takoOverlayTokenHash: string | null;
+  queueGiftIds: Map<string, string>;
 }
 const dataByAccount = new Map<string, AccountData>();
 const publicOverlayTokens = new Map<string, string>();
@@ -72,7 +73,8 @@ function getAccountData(accountId: string): AccountData {
       gifts: [],
       overlayReplayCounts: new Map(),
       manualOverlayEvents: [],
-      takoOverlayTokenHash: null
+      takoOverlayTokenHash: null,
+      queueGiftIds: new Map()
     };
     dataByAccount.set(accountId, data);
   }
@@ -339,16 +341,31 @@ export const services: ServiceRegistry = {
     receive: async (accountId, input) => {
       const { gifts, queueItems } = getAccountData(accountId);
       const timestamp = input.timestamp ?? new Date().toISOString();
-      const gift: Gift = { id: newId('gift'), gifter: input.gifterName, gift: input.giftName ?? input.gift ?? input.formattedAmount ?? 'Gift', amount: input.amount, timestamp, state: 'replay_available', message: input.message, overlayVisible: true };
+      const gift: Gift = {
+        id: newId('gift'), gifter: input.gifterName,
+        gift: input.giftName ?? input.gift ?? input.formattedAmount ?? 'Gift',
+        amount: input.amount, timestamp, state: 'replay_available',
+        speechState: 'queued', message: input.message, overlayVisible: true
+      };
       gifts.push(gift);
-      queueItems.push({ id: newId('queue'), gifter: gift.gifter, gift: gift.gift, amount: gift.amount, time: new Date(timestamp).toLocaleTimeString('en-GB'), state: 'queued', text: gift.message });
+      const queueItem = {
+        id: newId('queue'), gifter: gift.gifter, gift: gift.gift, amount: gift.amount,
+        time: new Date(timestamp).toLocaleTimeString('en-GB'),
+        state: 'queued' as const, text: gift.message
+      };
+      queueItems.push(queueItem);
+      getAccountData(accountId).queueGiftIds.set(queueItem.id, gift.id);
       return gift;
     },
     replay: async (accountId, id) => {
-      const { gifts, overlayReplayCounts } = getAccountData(accountId);
+      const { gifts, overlayReplayCounts, queueItems, queueGiftIds } = getAccountData(accountId);
       const gift = gifts.find((item) => item.id === id);
       if (!gift) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
       gift.overlayVisible = true;
+      gift.speechState = 'queued';
+      for (const queueItem of queueItems) {
+        if (queueGiftIds.get(queueItem.id) === id) queueItem.state = 'queued';
+      }
       overlayReplayCounts.set(id, (overlayReplayCounts.get(id) ?? 0) + 1);
       return { alert: gift };
     },
@@ -376,7 +393,12 @@ export const services: ServiceRegistry = {
       if (!item) throw new AppError(404, 'NOT_FOUND', 'Queue item was not found');
       if (action === 'skip') queueItems.splice(queueItems.indexOf(item), 1);
       if (action === 'repeat') queueItems.push({ ...item, id: newId('queue'), state: 'queued' });
-      if (action === 'mark_read') item.state = 'played';
+      if (action === 'mark_read') {
+        item.state = 'played';
+        const giftId = getAccountData(accountId).queueGiftIds.get(item.id);
+        const gift = getAccountData(accountId).gifts.find((entry) => entry.id === giftId);
+        if (gift) gift.speechState = 'played';
+      }
       return { item, queue: [...queueItems] };
     },
     playToOverlay: async (accountId, id) => {
@@ -391,6 +413,7 @@ export const services: ServiceRegistry = {
         amount: item.amount,
         timestamp,
         state: 'replay_available',
+        speechState: 'queued',
         message: item.text,
         overlayVisible: true
       };
@@ -407,6 +430,7 @@ export const services: ServiceRegistry = {
         amount: 0,
         timestamp: new Date().toISOString(),
         state: 'replay_available',
+        speechState: 'queued',
         message: 'Alert percobaan',
         overlayVisible: true
       };
@@ -484,7 +508,11 @@ export const services: ServiceRegistry = {
       return {
         gifts: [
           ...[...data.gifts].filter((gift) => gift.overlayVisible)
-            .map((gift) => ({ ...gift, id: `${gift.id}:${data.overlayReplayCounts.get(gift.id) ?? 0}` })),
+            .map((gift) => ({
+              ...gift,
+              id: `${gift.id}:${data.overlayReplayCounts.get(gift.id) ?? 0}`,
+              speechId: gift.id
+            })),
           ...recentManualEvents
         ].sort((first, second) => second.timestamp.localeCompare(first.timestamp)).slice(0, 20),
         wallpaperUrl: data.settings.overlay.wallpaperUrl,
@@ -498,6 +526,18 @@ export const services: ServiceRegistry = {
           paused: data.settings.incomingPaused
         }
       };
+    },
+    markGiftSpoken: async (token, giftId) => {
+      const accountId = accountsByPublicOverlayToken.get(token);
+      if (!accountId) throw new AppError(404, 'NOT_FOUND', 'Public overlay link was not found');
+      const data = getAccountData(accountId);
+      const gift = data.gifts.find((item) => item.id === giftId);
+      if (!gift || !['queued', 'speaking'].includes(gift.speechState)) return false;
+      gift.speechState = 'played';
+      for (const queueItem of data.queueItems) {
+        if (data.queueGiftIds.get(queueItem.id) === giftId) queueItem.state = 'played';
+      }
+      return true;
     },
     getMusicTrack: async (token, trackId) => {
       const accountId = accountsByPublicOverlayToken.get(token);

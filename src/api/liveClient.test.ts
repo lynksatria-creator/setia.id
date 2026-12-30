@@ -26,6 +26,37 @@ test('creates a dedicated Tako overlay token for the signed-in account', async (
   }));
 });
 
+test('marks a public overlay gift as spoken through its account share token', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ updated: true })));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(api.markPublicOverlayGiftSpoken('overlay-token', 'gift-123')).resolves.toEqual({ updated: true });
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/live/public/overlay/overlay-token/gifts/gift-123/spoken',
+    expect.objectContaining({ method: 'POST' })
+  );
+});
+
+test('preserves persisted speech status when mapping gift history', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    gifts: [{
+      id: 'gift-123',
+      gifter: 'Viewer',
+      gift: 'Rose',
+      amount: 10,
+      timestamp: '2026-12-29T16:00:00.000Z',
+      state: 'replay_available',
+      speechState: 'played',
+      message: 'Thank you'
+    }],
+    nextCursor: null
+  }))));
+
+  await expect(api.getGiftHistory()).resolves.toMatchObject({
+    gifts: [{ id: 'gift-123', speechState: 'played' }]
+  });
+});
+
 test('registers and signs in with a password while storing the authenticated creator session', async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ expiresInSeconds: 600, delivery: 'email' })))

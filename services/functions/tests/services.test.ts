@@ -295,4 +295,32 @@ describe('development service registry', () => {
     await expect(getServices().queue.list('another-account')).resolves.toMatchObject({ items: [] });
     expect(event.gifter).toBe('Tako viewer');
   });
+
+  it('marks a gift as played only after the overlay finishes speaking it', async () => {
+    const { user } = await createVerifiedAccount(`spoken-${crypto.randomUUID()}@example.com`);
+    const gift = await getServices().gifts.receive(user.id, {
+      gifterName: 'Viewer',
+      giftName: 'Rose',
+      amount: 5,
+      message: 'Thank you'
+    });
+    const token = await getServices().publicOverlay.getToken(user.id);
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      gifts: [expect.objectContaining({ speechId: gift.id, speechState: 'queued' })]
+    });
+
+    await expect(getServices().publicOverlay.markGiftSpoken(token, gift.id)).resolves.toBe(true);
+    await expect(getServices().publicOverlay.markGiftSpoken(token, gift.id)).resolves.toBe(false);
+    await expect(getServices().gifts.history(user.id, 10)).resolves.toMatchObject({
+      gifts: [expect.objectContaining({ id: gift.id, speechState: 'played' })]
+    });
+    await expect(getServices().queue.list(user.id)).resolves.toMatchObject({
+      items: [expect.objectContaining({ state: 'played' })]
+    });
+
+    await getServices().gifts.replay(user.id, gift.id);
+    await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({
+      gifts: [expect.objectContaining({ speechState: 'queued' })]
+    });
+  });
 });

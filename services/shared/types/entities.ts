@@ -104,11 +104,13 @@ export interface QueueItem {
 
 export interface Gift {
   id: string;
+  speechId?: string;
   gifter: string;
   gift: string;
   amount: number;
   timestamp: string;
   state: 'replay_available' | 'marked_read';
+  speechState: QueueItem['state'];
   message: string;
   overlayVisible: boolean;
 }

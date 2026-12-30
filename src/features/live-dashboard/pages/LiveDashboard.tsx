@@ -123,15 +123,7 @@ function createTakoOverlayHtml(endpoint: string, token: string): string {
   const rawAmount = read('.allert-amount').replace(/[^\\d]/g, '');
   const parsedAmount = Number(rawAmount);
   const rawTimestamp = Date.parse(read('.allert-timestamp'));
-  const event: {
-    gifterName: string;
-    giftName: string;
-    message: string;
-    amount: number;
-    formattedAmount: string | undefined;
-    timestamp: string;
-    gifterPicture?: string;
-  } = {
+  const event = {
     gifterName: read('.allert-gifter-name') || 'Tako supporter',
     giftName: 'Tako alert',
     message: read('.allert-message'),
@@ -595,7 +587,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                       />
                     </div>
                     : <EmptyState title="Link overlay Tako belum diatur" body="Tambahkan link overlay alert Tako di Speech & Overlay Settings untuk menampilkannya di sini." />}
-                  <p className="live-tako-preview-note">Ini hanya pratinjau visual dari overlay Tako. Riwayat, total, dan antrean hadiah Allert tidak disinkronkan dari halaman ini.</p>
+                  <p className="live-tako-preview-note">Pratinjau ini hanya menampilkan visual Tako. Untuk menyinkronkan gift baru ke riwayat dan antrean Allert, buat kode integrasi pada Pengaturan lalu pasang snippet Custom HTML di overlay alert Tako.</p>
                 </Card>
               </>
             ) : page === 'plans' ? (
@@ -690,7 +682,7 @@ function GiftTable({ gifts, compact = false, onReplay, onToggleOverlay }: {
             <TableHeaderCell>Gift</TableHeaderCell>
             <TableHeaderCell>Amount</TableHeaderCell>
             <TableHeaderCell>{compact ? 'Time' : 'Timestamp'}</TableHeaderCell>
-            <TableHeaderCell>{compact ? 'Speech' : 'State'}</TableHeaderCell>
+            <TableHeaderCell>Speech</TableHeaderCell>
             {hasActions && !compact && <TableHeaderCell>Overlay actions</TableHeaderCell>}
           </TableRow>
         </TableHeader>
@@ -713,7 +705,9 @@ function GiftTable({ gifts, compact = false, onReplay, onToggleOverlay }: {
               <TableCell>{compact ? gift.timestamp.slice(-8) : gift.timestamp}</TableCell>
               <TableCell>
                 <Badge appearance="tint" color={gift.speechState === 'speaking' ? 'success' : gift.speechState === 'queued' ? 'warning' : 'informative'}>
-                  {compact ? gift.speechState : gift.state === 'replay_available' ? 'Replay available' : 'Marked read'}
+                  {gift.speechState === 'speaking' ? 'Sedang dibacakan'
+                    : gift.speechState === 'queued' ? 'Belum dibacakan'
+                      : 'Sudah dibacakan'}
                 </Badge>
               </TableCell>
               {hasActions && !compact && (
@@ -1146,6 +1140,9 @@ function OverlayView() {
   const [audioStatus, setAudioStatus] = useState('');
   const seenGiftIds = useRef<Set<string> | null>(null);
   const overlayTimers = useRef(new Map<string, number>());
+  const speechInFlight = useRef(new Set<string>());
+  const completedSpeechIds = useRef(new Set<string>());
+  const pauseCancelledSpeechIds = useRef(new Set<string>());
   const audioEnabledRef = useRef(false);
   const audioContext = useRef<AudioContext | null>(null);
   const youtubeFrame = useRef<HTMLIFrameElement>(null);
@@ -1172,6 +1169,7 @@ function OverlayView() {
         if (active) {
           setPublicData(result);
           setError('');
+          let unseen: GiftRecord[] = [];
           if (seenGiftIds.current === null) {
             seenGiftIds.current = new Set(result.gifts.map((gift) => gift.id));
             const initialManualAlerts = result.gifts.filter((gift) =>
@@ -1181,7 +1179,7 @@ function OverlayView() {
               showAlerts(initialManualAlerts);
             }
           } else {
-            const unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
+            unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
             unseen.forEach((gift) => seenGiftIds.current?.add(gift.id));
             if ((!result.speech.paused || result.overlay.mutedVisualAlerts) && unseen.length) showAlerts(unseen);
             if (audioEnabledRef.current && audioContext.current) {
@@ -1192,38 +1190,64 @@ function OverlayView() {
                   .catch(() => setAudioStatus('Nada notifikasi gagal diputar. Klik tes suara pada overlay untuk mengaktifkan audio.'));
               });
             }
-            if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
-              for (const gift of unseen.reverse()) {
-                const utterance = new SpeechSynthesisUtterance(
-                  gift.id.startsWith('queue-test:')
-                    ? 'Ini adalah tes alert.'
-                    : `${gift.gifter} mengirim ${gift.gift}, senilai ${gift.amount.toLocaleString('id-ID')}. ${gift.message}`
-                );
-                utterance.lang = 'id-ID';
-                utterance.rate = result.speech.rate;
-                utterance.volume = Math.max(0, Math.min(1, result.speech.volume / 100));
-                const preferredVoice = window.speechSynthesis.getVoices().find((voice) =>
-                  voice.lang.toLowerCase().startsWith('id') &&
-                  voice.name.toLowerCase().includes(result.speech.voice.split(' ').pop()?.toLowerCase() ?? '')
-                );
-                utterance.voice = preferredVoice ?? window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('id')) ?? null;
-                utterance.onerror = () => setAudioStatus('Pesan gagal dibacakan. Periksa izin audio dan suara pada browser overlay.');
-                utterance.onend = () => {
-                  const rule = result.alertMusic.rules.find((item) => item.giftName.trim().toLowerCase() === gift.gift.trim().toLowerCase());
-                  const track = rule && result.alertMusic.tracks.find((item) => item.id === rule.trackId);
-                  if (!track) return;
-                  if (track.source === 'youtube' && track.url) {
-                    const id = youtubeVideoId(track.url);
-                    if (id) setYoutubeVideo(id);
-                    else setAudioStatus('Link YouTube tidak dapat diputar.');
-                    return;
-                  }
-                  const player = new Audio(api.getPublicMusicUrl(token, track.id));
-                  player.volume = Math.max(0, Math.min(1, result.speech.volume / 100));
-                  void player.play().catch(() => setAudioStatus('Musik gagal diputar. Aktifkan suara pada halaman overlay.'));
-                };
-                window.speechSynthesis.speak(utterance);
-              }
+          }
+
+          if (result.speech.paused && speechInFlight.current.size && 'speechSynthesis' in window) {
+            speechInFlight.current.forEach((id) => pauseCancelledSpeechIds.current.add(id));
+            window.speechSynthesis.cancel();
+            speechInFlight.current.clear();
+          }
+
+          if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
+            const queuedSpeech = result.gifts.filter((gift) => {
+              const id = gift.speechId ?? gift.id;
+              return gift.speechState === 'queued'
+                && !speechInFlight.current.has(id)
+                && !completedSpeechIds.current.has(id);
+            });
+            for (const gift of queuedSpeech.reverse()) {
+              const speechId = gift.speechId ?? gift.id;
+              speechInFlight.current.add(speechId);
+              const utterance = new SpeechSynthesisUtterance(
+                gift.id.startsWith('queue-test:')
+                  ? 'Ini adalah tes alert.'
+                  : `${gift.gifter} mengirim ${gift.gift}, senilai ${gift.amount.toLocaleString('id-ID')}. ${gift.message}`
+              );
+              utterance.lang = 'id-ID';
+              utterance.rate = result.speech.rate;
+              utterance.volume = Math.max(0, Math.min(1, result.speech.volume / 100));
+              const preferredVoice = window.speechSynthesis.getVoices().find((voice) =>
+                voice.lang.toLowerCase().startsWith('id') &&
+                voice.name.toLowerCase().includes(result.speech.voice.split(' ').pop()?.toLowerCase() ?? '')
+              );
+              utterance.voice = preferredVoice ?? window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('id')) ?? null;
+              utterance.onerror = () => {
+                if (pauseCancelledSpeechIds.current.delete(speechId)) return;
+                setAudioStatus('Pesan gagal dibacakan. Periksa izin audio dan suara pada browser overlay.');
+              };
+              utterance.onend = () => {
+                if (pauseCancelledSpeechIds.current.delete(speechId)) return;
+                speechInFlight.current.delete(speechId);
+                completedSpeechIds.current.add(speechId);
+                if (gift.speechId) {
+                  void api.markPublicOverlayGiftSpoken(token, gift.speechId).catch(() => {
+                    setAudioStatus('Pesan sudah dibacakan, tetapi status riwayat belum tersimpan. Periksa koneksi lalu muat ulang overlay.');
+                  });
+                }
+                const rule = result.alertMusic.rules.find((item) => item.giftName.trim().toLowerCase() === gift.gift.trim().toLowerCase());
+                const track = rule && result.alertMusic.tracks.find((item) => item.id === rule.trackId);
+                if (!track) return;
+                if (track.source === 'youtube' && track.url) {
+                  const id = youtubeVideoId(track.url);
+                  if (id) setYoutubeVideo(id);
+                  else setAudioStatus('Link YouTube tidak dapat diputar.');
+                  return;
+                }
+                const player = new Audio(api.getPublicMusicUrl(token, track.id));
+                player.volume = Math.max(0, Math.min(1, result.speech.volume / 100));
+                void player.play().catch(() => setAudioStatus('Musik gagal diputar. Aktifkan suara pada halaman overlay.'));
+              };
+              window.speechSynthesis.speak(utterance);
             }
           }
         }
@@ -1238,6 +1262,8 @@ function OverlayView() {
       window.clearInterval(timer);
       overlayTimers.current.forEach((timeout) => window.clearTimeout(timeout));
       overlayTimers.current.clear();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      speechInFlight.current.clear();
       if (audioContext.current && audioContext.current.state !== 'closed') {
         void audioContext.current.close();
         audioContext.current = null;

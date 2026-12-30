@@ -116,19 +116,21 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 function mapGift(gift: {
   id: string;
+  speechId?: string;
   gifter: string;
   gift: string;
   amount: number;
   timestamp: string;
   state: 'replay_available' | 'marked_read';
+  speechState?: 'queued' | 'speaking' | 'played';
   message: string;
   overlayVisible?: boolean;
 }): GiftRecord {
   return {
     ...gift,
     overlayVisible: gift.overlayVisible ?? true,
-    timestamp: new Date(gift.timestamp).toLocaleString('id-ID'),
-    speechState: gift.state === 'marked_read' ? 'played' : 'queued'
+    speechState: gift.speechState ?? (gift.state === 'marked_read' ? 'played' : 'queued'),
+    timestamp: new Date(gift.timestamp).toLocaleString('id-ID')
   };
 }
 
@@ -289,6 +291,10 @@ export const liveClient: ApiClient = {
       speech: result.speech ?? { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
     };
   },
+  markPublicOverlayGiftSpoken: (token, giftId) => request<{ updated: boolean }>(
+    `/public/overlay/${encodeURIComponent(token)}/gifts/${encodeURIComponent(giftId)}/spoken`,
+    { method: 'POST' }
+  ),
   getPublicMusicUrl: (token, trackId) => new URL(
     `${baseUrl}/public/overlay/${encodeURIComponent(token)}/music/${encodeURIComponent(trackId)}`,
     window.location.origin

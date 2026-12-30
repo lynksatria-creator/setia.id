@@ -47,6 +47,7 @@ export interface Subscription {
 
 export interface GiftRecord {
   id: string;
+  speechId?: string;
   gifter: string;
   gift: string;
   amount: number;
@@ -167,6 +168,7 @@ export interface ApiClient {
     alertMusic: CreatorSettings['alertMusic'];
     speech: { voice: string; rate: number; volume: number; paused: boolean };
   }>;
+  markPublicOverlayGiftSpoken(token: string, giftId: string): Promise<{ updated: boolean }>;
   getPublicMusicUrl(token: string, trackId: string): string;
   replayGift(id: string): Promise<GiftRecord>;
   setGiftOverlayVisibility(id: string, visible: boolean): Promise<GiftRecord>;

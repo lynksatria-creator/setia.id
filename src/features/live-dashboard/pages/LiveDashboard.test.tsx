@@ -91,7 +91,7 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   expect(screen.getAllByText('queued').length).toBeGreaterThan(0);
   expect((screen.getByTitle('Pratinjau overlay alert Tako') as HTMLIFrameElement).src)
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
-  expect(screen.getByText(/Riwayat, total, dan antrean hadiah Allert tidak disinkronkan/)).toBeDefined();
+  expect(screen.getByText(/Untuk menyinkronkan gift baru ke riwayat dan antrean Allert/)).toBeDefined();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDefined();
@@ -231,6 +231,9 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   expect(generatedCode.value).toContain('{{gifterPicture}}');
   expect(generatedCode.value).toContain('{{timestamp}}');
   expect(generatedCode.value).toContain('/api/live/integrations/tako/overlay-event/00000000-0000-4000-8000-000000000001');
+  const generatedScript = generatedCode.value.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  expect(generatedScript).toBeTruthy();
+  expect(() => new Function(generatedScript!)).not.toThrow();
 
   fireEvent.click(screen.getByRole('button', { name: 'Hapus link overlay Tako' }));
   await waitFor(() => {
@@ -344,6 +347,7 @@ test('tests the notification chime and speech, then reads new overlay messages',
     volume = 1;
     voice: SpeechSynthesisVoice | null = null;
     onerror: (() => void) | null = null;
+    onend: (() => void) | null = null;
     constructor(public text: string) {}
   }
   const speech = {
@@ -372,6 +376,7 @@ test('tests the notification chime and speech, then reads new overlay messages',
     resume: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockResolvedValue(undefined)
   };
+  const spokenRequests: string[] = [];
   vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
   vi.stubGlobal('speechSynthesis', speech);
   vi.stubGlobal('AudioContext', vi.fn(function mockAudioContext() { return audio; }));
@@ -408,6 +413,10 @@ test('tests the notification chime and speech, then reads new overlay messages',
         speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
       }));
     }
+    if (path === '/api/live/public/overlay/audio-test-token/gifts/incoming-gift-1/spoken') {
+      spokenRequests.push(path);
+      return new Response(JSON.stringify({ updated: true }));
+    }
     return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
   }));
 
@@ -419,7 +428,7 @@ test('tests the notification chime and speech, then reads new overlay messages',
   await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(1));
 
   gifts = [{
-    id: 'incoming-gift-1', gifter: 'Penonton', gift: 'Rose', amount: 10,
+    id: 'incoming-gift-1:0', speechId: 'incoming-gift-1', gifter: 'Penonton', gift: 'Rose', amount: 10,
     timestamp: '2026-12-30T07:00:00.000Z', state: 'replay_available', message: 'Semangat live!',
     overlayVisible: true
   }];
@@ -430,4 +439,38 @@ test('tests the notification chime and speech, then reads new overlay messages',
     text: 'Penonton mengirim Rose, senilai 10. Semangat live!'
   })));
   await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(2));
+  const incomingUtterance = speech.speak.mock.calls
+    .map(([utterance]) => utterance as MockUtterance)
+    .find((utterance) => utterance.text.startsWith('Penonton mengirim'));
+  expect(incomingUtterance?.onend).toBeTypeOf('function');
+  act(() => incomingUtterance?.onend?.());
+  await waitFor(() => expect(spokenRequests).toContain('/api/live/public/overlay/audio-test-token/gifts/incoming-gift-1/spoken'));
+});
+
+test('shows spoken state on gift history instead of the replay display state', async () => {
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify({
+    id: '00000000-0000-4000-8000-000000000001',
+    email: 'creator@example.com',
+    role: 'creator'
+  }));
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/gifts/history') {
+      return new Response(JSON.stringify({ gifts: [
+        { id: 'gift-queued', gifter: 'Waiting viewer', gift: 'Rose', amount: 5, timestamp: '2026-12-30T08:00:00.000Z', state: 'replay_available', speechState: 'queued', message: '', overlayVisible: true },
+        { id: 'gift-played', gifter: 'Heard viewer', gift: 'Heart', amount: 10, timestamp: '2026-12-30T08:01:00.000Z', state: 'replay_available', speechState: 'played', message: '', overlayVisible: true }
+      ], nextCursor: null }));
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="history" />);
+
+  expect(await screen.findByText('Belum dibacakan')).toBeDefined();
+  expect(screen.getByText('Sudah dibacakan')).toBeDefined();
+  expect(screen.getByRole('columnheader', { name: 'Speech' })).toBeDefined();
 });

@@ -72,11 +72,13 @@ function mapSubscription(row: {
 function mapGift(row: {
   id: string; gifter: string; gift: string; amount: number; timestamp: DbDate;
   state: Gift['state']; message: string; overlay_visible?: boolean;
+  speech_state?: Gift['speechState']; speech_id?: string | null;
 }): Gift {
   return {
     id: row.id, gifter: row.gifter, gift: row.gift, amount: Number(row.amount),
     timestamp: iso(row.timestamp)!, state: row.state, message: row.message,
-    overlayVisible: row.overlay_visible ?? true
+    overlayVisible: row.overlay_visible ?? true, speechState: row.speech_state ?? 'played',
+    ...(row.speech_id ? { speechId: row.speech_id } : {})
   };
 }
 
@@ -662,7 +664,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           [accountId]
         );
         const result = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible FROM gifts
+          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state FROM gifts
            WHERE account_id = $1 AND timestamp >= date_trunc('day', now())
            ORDER BY timestamp DESC, id DESC LIMIT 20`,
           [accountId]
@@ -675,7 +677,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
       },
       history: async (accountId, limit, cursor) => {
         const result = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible FROM gifts
+          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state FROM gifts
            WHERE account_id = $1
              AND ($2::text IS NULL OR (timestamp, id) < (
                SELECT timestamp, id FROM gifts WHERE id = $2 AND account_id = $1
@@ -699,30 +701,36 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           amount: input.amount,
           timestamp: timestamp.toISOString(),
           state: 'replay_available' as const,
+          speechState: 'queued' as const,
           message: input.message,
           overlayVisible: true
         };
         await client.query(
-          `INSERT INTO gifts (id, account_id, gifter, gift, amount, timestamp, state, message, overlay_visible)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true)`,
+          `INSERT INTO gifts (id, account_id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, 'queued')`,
           [gift.id, accountId, gift.gifter, gift.gift, gift.amount, timestamp, gift.state, gift.message]
         );
         await client.query(
-          `INSERT INTO queue_items (id, account_id, gifter, gift, amount, time, state, text)
-           VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7)`,
-          [newId('queue'), accountId, gift.gifter, gift.gift, gift.amount, timestamp.toLocaleTimeString('en-GB'), gift.message]
+          `INSERT INTO queue_items (id, account_id, gift_id, gifter, gift, amount, time, state, text)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'queued', $8)`,
+          [newId('queue'), accountId, gift.id, gift.gifter, gift.gift, gift.amount, timestamp.toLocaleTimeString('en-GB'), gift.message]
         );
         return gift;
       }),
       replay: async (accountId, id) => {
         const alert = await transaction(pool, async (client) => {
           const updated = await client.query(
-            `UPDATE gifts SET overlay_visible = true
+            `UPDATE gifts SET overlay_visible = true, speech_state = 'queued'
              WHERE id = $1 AND account_id = $2
-             RETURNING id, gifter, gift, amount, timestamp, state, message, overlay_visible`,
+             RETURNING id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state`,
             [id, accountId]
           );
           if (!updated.rowCount) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
+          await client.query(
+            `UPDATE queue_items SET state = 'queued', updated_at = now()
+             WHERE gift_id = $1 AND account_id = $2`,
+            [id, accountId]
+          );
           await client.query(
             `INSERT INTO replay_metadata (gift_id, replay_count, last_replayed_at)
              VALUES ($1, 1, now())
@@ -738,7 +746,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         const updated = await client.query(
           `UPDATE gifts SET overlay_visible = $3
            WHERE id = $1 AND account_id = $2
-           RETURNING id, gifter, gift, amount, timestamp, state, message, overlay_visible`,
+           RETURNING id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state`,
           [id, accountId, visible]
         );
         if (!updated.rowCount) throw new AppError(404, 'NOT_FOUND', 'Gift was not found');
@@ -800,6 +808,12 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
             [id, accountId]
           );
           item = mapQueueItem(updated.rows[0]);
+          await client.query(
+            `UPDATE gifts SET speech_state = 'played'
+             WHERE id = (SELECT gift_id FROM queue_items WHERE id = $1 AND account_id = $2)
+               AND account_id = $2`,
+            [id, accountId]
+          );
         } else {
           await client.query('DELETE FROM queue_items WHERE id = $1 AND account_id = $2', [id, accountId]);
         }
@@ -825,6 +839,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           amount: Number(item.amount),
           timestamp: new Date().toISOString(),
           state: 'replay_available',
+          speechState: 'queued',
           message: item.text,
           overlayVisible: true
         };
@@ -848,6 +863,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           amount: 0,
           timestamp: new Date().toISOString(),
           state: 'replay_available',
+          speechState: 'queued',
           message: 'Alert percobaan',
           overlayVisible: true
         };
@@ -940,16 +956,18 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         const accountId = tokenResult.rows[0].account_id as string;
         const settings = await fetchSettings(pool, accountId);
         const gifts = await pool.query(
-          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible
+          `SELECT id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state, speech_id
            FROM (
              SELECT g.id || ':' || COALESCE(r.replay_count, 0)::text AS id,
-                    g.gifter, g.gift, g.amount, g.timestamp, g.state, g.message, g.overlay_visible
+                    g.id AS speech_id, g.gifter, g.gift, g.amount, g.timestamp, g.state,
+                    g.message, g.overlay_visible, g.speech_state
              FROM gifts g
              LEFT JOIN replay_metadata r ON r.gift_id = g.id
              WHERE g.account_id = $1 AND g.overlay_visible = true
              UNION ALL
-             SELECT id, gifter, gift, amount, created_at AS timestamp,
-                    'replay_available'::text AS state, message, true AS overlay_visible
+             SELECT id, NULL::text AS speech_id, gifter, gift, amount, created_at AS timestamp,
+                    'replay_available'::text AS state, message, true AS overlay_visible,
+                    'queued'::text AS speech_state
              FROM overlay_manual_events
              WHERE account_id = $1 AND created_at >= now() - interval '1 minute'
            ) overlay_alerts
@@ -969,6 +987,29 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
             paused: settings.incomingPaused
           }
         };
+      },
+      markGiftSpoken: async (token, giftId) => {
+        const accountResult = await pool.query<{ account_id: string }>(
+          'SELECT account_id FROM public_overlay_tokens WHERE token = $1',
+          [token]
+        );
+        if (!accountResult.rowCount) throw new AppError(404, 'NOT_FOUND', 'Public overlay link was not found');
+        const accountId = accountResult.rows[0].account_id;
+        return transaction(pool, async (client) => {
+          const updated = await client.query(
+            `UPDATE gifts SET speech_state = 'played'
+             WHERE id = $1 AND account_id = $2 AND speech_state IN ('queued', 'speaking')
+             RETURNING id`,
+            [giftId, accountId]
+          );
+          if (!updated.rowCount) return false;
+          await client.query(
+            `UPDATE queue_items SET state = 'played', updated_at = now()
+             WHERE gift_id = $1 AND account_id = $2 AND state <> 'played'`,
+            [giftId, accountId]
+          );
+          return true;
+        });
       },
       getMusicTrack: async (token, trackId) => {
         const result = await pool.query(

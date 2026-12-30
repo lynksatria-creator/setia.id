@@ -53,6 +53,7 @@ export interface PublicOverlayService {
     alertMusic: CreatorSettings['alertMusic'];
     speech: { voice: string; rate: number; volume: number; paused: boolean };
   }>;
+  markGiftSpoken(token: string, giftId: string): Promise<boolean>;
   getMusicTrack(token: string, trackId: string): Promise<{ contentType: string; data: Buffer }>;
 }
 
