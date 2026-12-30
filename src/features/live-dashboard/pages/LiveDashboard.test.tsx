@@ -86,6 +86,9 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   render(<LiveDashboard initialPage="dashboard" />);
 
   const playButton = await screen.findByRole('button', { name: 'Putar alert Overlay tester di overlay' });
+  expect(screen.getByRole('heading', { name: 'Incoming queue' })).toBeDefined();
+  expect(screen.getByText('Thank you')).toBeDefined();
+  expect(screen.getAllByText('queued').length).toBeGreaterThan(0);
   expect((screen.getByTitle('Pratinjau overlay alert Tako') as HTMLIFrameElement).src)
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
   expect(screen.getByText(/Riwayat, total, dan antrean hadiah Allert tidak disinkronkan/)).toBeDefined();

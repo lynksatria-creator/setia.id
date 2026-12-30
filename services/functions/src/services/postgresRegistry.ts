@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
+import { hashPassword, verifyPassword } from './passwords.js';
 import { isUuidAccountId, verifyTakoSignature } from './takoWebhook.js';
 
 const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
@@ -47,8 +48,8 @@ function newId(prefix: string): string {
   return `${prefix}_${randomUUID()}`;
 }
 
-function mapAccount(row: { id: string; email: string; created_at: DbDate; role: Account['role'] }): Account {
-  return { id: row.id, email: row.email, createdAt: iso(row.created_at)!, role: row.role };
+function mapAccount(row: { id: string; email: string; display_name?: string; created_at: DbDate; role: Account['role'] }): Account {
+  return { id: row.id, name: row.display_name ?? '', email: row.email, createdAt: iso(row.created_at)!, role: row.role };
 }
 
 function mapSubscription(row: {
@@ -212,6 +213,34 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
   );
 }
 
+async function issueOtp(client: PoolClient, email: string, purpose: 'login' | 'registration') {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [email]);
+  const previous = await client.query(
+    'SELECT attempt_count, window_started_at FROM otp_records WHERE email = $1 FOR UPDATE',
+    [email]
+  );
+  const previousRow = previous.rows[0] as { attempt_count: number; window_started_at: DbDate } | undefined;
+  const windowStartedAt = previousRow ? Date.parse(iso(previousRow.window_started_at)!) : 0;
+  const withinWindow = previousRow && Date.now() - windowStartedAt < 60_000;
+  if (withinWindow && Number(previousRow.attempt_count) >= config.otpRateLimit) {
+    throw new AppError(429, 'RATE_LIMITED', 'Too many OTP requests. Try again later.');
+  }
+
+  const { code, delivery } = await deliverOtp(email);
+  const attemptCount = withinWindow ? Number(previousRow.attempt_count) + 1 : 1;
+  const nextWindowStart = withinWindow ? iso(previousRow.window_started_at) : new Date().toISOString();
+  await client.query(
+    `INSERT INTO otp_records (email, code_hash, expires_at, attempt_count, window_started_at, purpose)
+     VALUES ($1, $2, now() + ($3 * interval '1 second'), $4, $5, $6)
+     ON CONFLICT (email) DO UPDATE SET
+       code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at,
+       attempt_count = EXCLUDED.attempt_count, window_started_at = EXCLUDED.window_started_at,
+       purpose = EXCLUDED.purpose, created_at = now()`,
+    [email, createHash('sha256').update(code).digest('hex'), config.otpTtlSeconds, attemptCount, nextWindowStart, purpose]
+  );
+  return { expiresInSeconds: config.otpTtlSeconds, delivery };
+}
+
 function addMonths(date: Date, months: number): Date {
   const result = new Date(date);
   result.setMonth(result.getMonth() + months);
@@ -244,43 +273,97 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
 
   const services: ServiceRegistry = {
     auth: {
+      register: async (name, email, password) => {
+        const normalized = email.trim().toLowerCase();
+        const passwordHash = await hashPassword(password);
+        return transaction(pool, async (client) => {
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [normalized]);
+          const existing = await client.query('SELECT 1 FROM accounts WHERE email = $1', [normalized]);
+          if (existing.rowCount) throw new AppError(409, 'CONFLICT', 'An account with this email already exists');
+          await client.query('DELETE FROM pending_registrations WHERE expires_at <= now()');
+          const result = await issueOtp(client, normalized, 'registration');
+          await client.query(
+            `INSERT INTO pending_registrations (email, display_name, password_hash, expires_at)
+             VALUES ($1, $2, $3, now() + ($4 * interval '1 second'))
+             ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name,
+               password_hash = EXCLUDED.password_hash, expires_at = EXCLUDED.expires_at, created_at = now()`,
+            [normalized, name.trim(), passwordHash, config.otpTtlSeconds]
+          );
+          return result;
+        });
+      },
+      login: async (email, password) => {
+        const normalized = email.trim().toLowerCase();
+        const result = await transaction(pool, async (client) => {
+          const accountResult = await client.query(
+            `SELECT id, display_name, email, role, password_hash, email_verified_at,
+                    password_failed_attempts, password_locked_until
+             FROM accounts WHERE email = $1 FOR UPDATE`,
+            [normalized]
+          );
+          const row = accountResult.rows[0] as {
+            id: string; display_name: string; email: string; role: Account['role'];
+            password_hash: string | null; email_verified_at: DbDate;
+            password_failed_attempts: number; password_locked_until: DbDate;
+          } | undefined;
+          if (!row || !row.email_verified_at) return { kind: 'invalid' as const };
+          if (row.password_locked_until && Date.parse(iso(row.password_locked_until)!) > Date.now()) {
+            return { kind: 'rate_limited' as const };
+          }
+          if (!await verifyPassword(password, row.password_hash)) {
+            const attempts = Number(row.password_failed_attempts) + 1;
+            const locked = attempts >= 5;
+            await client.query(
+              `UPDATE accounts
+               SET password_failed_attempts = $2,
+                   password_locked_until = CASE WHEN $3 THEN now() + interval '15 minutes' ELSE NULL END
+               WHERE id = $1`,
+              [row.id, locked ? 5 : attempts, locked]
+            );
+            if (locked) return { kind: 'rate_limited' as const };
+            return { kind: 'invalid' as const };
+          }
+          await client.query(
+            'UPDATE accounts SET password_failed_attempts = 0, password_locked_until = NULL WHERE id = $1',
+            [row.id]
+          );
+          const session = randomBytes(32).toString('base64url');
+          await client.query(
+            'INSERT INTO auth_sessions (token_hash, account_id) VALUES ($1, $2)',
+            [createHash('sha256').update(session).digest('hex'), row.id]
+          );
+          return {
+            kind: 'ok' as const,
+            session,
+            user: { id: row.id, name: row.display_name, email: row.email, role: row.role }
+          };
+        });
+        if (result.kind === 'rate_limited') {
+          throw new AppError(429, 'RATE_LIMITED', 'Too many failed login attempts. Try again later.');
+        }
+        if (result.kind === 'invalid') {
+          throw new AppError(401, 'UNAUTHORIZED', 'Email or password is incorrect');
+        }
+        return { session: result.session, user: result.user };
+      },
       requestOtp: async (email) => {
         const normalized = email.trim().toLowerCase();
         return transaction(pool, async (client) => {
-          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [normalized]);
-          const previous = await client.query(
-            'SELECT attempt_count, window_started_at FROM otp_records WHERE email = $1 FOR UPDATE',
+          const pending = await client.query(
+            'SELECT 1 FROM pending_registrations WHERE email = $1 AND expires_at > now()',
             [normalized]
           );
-          const previousRow = previous.rows[0] as { attempt_count: number; window_started_at: DbDate } | undefined;
-          const windowStartedAt = previousRow ? Date.parse(iso(previousRow.window_started_at)!) : 0;
-          const withinWindow = previousRow && Date.now() - windowStartedAt < 60_000;
-          if (withinWindow && Number(previousRow.attempt_count) >= config.otpRateLimit) {
-            throw new AppError(429, 'RATE_LIMITED', 'Too many OTP requests. Try again later.');
-          }
-
-          const { code, delivery } = await deliverOtp(normalized);
-          const attemptCount = withinWindow ? Number(previousRow.attempt_count) + 1 : 1;
-          const nextWindowStart = withinWindow ? iso(previousRow.window_started_at) : new Date().toISOString();
-          await client.query(
-            `INSERT INTO otp_records (email, code_hash, expires_at, attempt_count, window_started_at)
-             VALUES ($1, $2, now() + ($3 * interval '1 second'), $4, $5)
-             ON CONFLICT (email) DO UPDATE SET
-               code_hash = EXCLUDED.code_hash, expires_at = EXCLUDED.expires_at,
-               attempt_count = EXCLUDED.attempt_count, window_started_at = EXCLUDED.window_started_at,
-               created_at = now()`,
-            [normalized, createHash('sha256').update(code).digest('hex'), config.otpTtlSeconds, attemptCount, nextWindowStart]
-          );
-          return { expiresInSeconds: config.otpTtlSeconds, delivery };
+          return issueOtp(client, normalized, pending.rowCount ? 'registration' : 'login');
         });
       },
       verifyOtp: async (email, code) => transaction(pool, async (client) => {
         const normalized = email.trim().toLowerCase();
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [normalized]);
         const otp = await client.query(
-          'SELECT code_hash, expires_at FROM otp_records WHERE email = $1 FOR UPDATE',
+          'SELECT code_hash, expires_at, purpose FROM otp_records WHERE email = $1 FOR UPDATE',
           [normalized]
         );
-        const otpRow = otp.rows[0] as { code_hash: string; expires_at: DbDate } | undefined;
+        const otpRow = otp.rows[0] as { code_hash: string; expires_at: DbDate; purpose: 'login' | 'registration' } | undefined;
         if (!otpRow || Date.parse(iso(otpRow.expires_at)!) < Date.now()) {
           throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
         }
@@ -290,34 +373,51 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
         }
 
+        let account: Account;
+        if (otpRow.purpose === 'registration') {
+          const pendingResult = await client.query(
+            `SELECT display_name, password_hash FROM pending_registrations
+             WHERE email = $1 AND expires_at > now() FOR UPDATE`,
+            [normalized]
+          );
+          const pending = pendingResult.rows[0] as { display_name: string; password_hash: string } | undefined;
+          if (!pending) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
+          const role = normalized === config.superAdminEmail ? 'super_admin' : 'user';
+          const accountResult = await client.query(
+            `INSERT INTO accounts (id, display_name, email, password_hash, role, email_verified_at)
+             VALUES ($1, $2, $3, $4, $5, now())
+             RETURNING id, display_name, email, role, created_at`,
+            [randomUUID(), pending.display_name, normalized, pending.password_hash, role]
+          );
+          account = mapAccount(accountResult.rows[0]);
+          await client.query('DELETE FROM pending_registrations WHERE email = $1', [normalized]);
+        } else {
+          const accountResult = await client.query(
+            `SELECT id, display_name, email, role, created_at FROM accounts WHERE email = $1`,
+            [normalized]
+          );
+          if (!accountResult.rowCount) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
+          account = mapAccount(accountResult.rows[0]);
+        }
         await client.query('DELETE FROM otp_records WHERE email = $1', [normalized]);
-        const role = normalized === config.superAdminEmail ? 'super_admin' : 'user';
-        const accountResult = await client.query(
-          `INSERT INTO accounts (id, email, role) VALUES ($1, $2, $3)
-           ON CONFLICT (email) DO UPDATE SET
-             role = CASE WHEN EXCLUDED.role = 'super_admin' THEN EXCLUDED.role ELSE accounts.role END
-           RETURNING id, email, role, created_at`,
-          [randomUUID(), normalized, role]
-        );
-        const account = mapAccount(accountResult.rows[0]);
         const session = randomBytes(32).toString('base64url');
         await client.query(
           'INSERT INTO auth_sessions (token_hash, account_id) VALUES ($1, $2)',
           [createHash('sha256').update(session).digest('hex'), account.id]
         );
-        return { session, user: { id: account.id, email: account.email, role: account.role } };
+        return { session, user: { id: account.id, name: account.name, email: account.email, role: account.role } };
       }),
       authenticate: async (token) => {
         if (!token) throw new AppError(401, 'UNAUTHORIZED', 'Authentication is required');
         const result = await pool.query(
-          `SELECT a.id, a.email, a.role FROM auth_sessions s
+          `SELECT a.id, a.display_name, a.email, a.role FROM auth_sessions s
            JOIN accounts a ON a.id = s.account_id
            WHERE s.token_hash = $1`,
           [createHash('sha256').update(token).digest('hex')]
         );
-        const account = result.rows[0] as { id: string; email: string; role: Account['role'] } | undefined;
+        const account = result.rows[0] as { id: string; display_name: string; email: string; role: Account['role'] } | undefined;
         if (!account) throw new AppError(401, 'UNAUTHORIZED', 'Authentication is required');
-        return { id: account.id, email: account.email, role: account.role };
+        return { id: account.id, name: account.display_name, email: account.email, role: account.role };
       }
     },
     subscriptions: {
@@ -484,7 +584,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
       },
       listActive: async () => {
         const result = await pool.query(
-          `SELECT a.id AS account_id, a.email, a.created_at AS account_created_at, a.role,
+          `SELECT a.id AS account_id, a.display_name, a.email, a.created_at AS account_created_at, a.role,
                   s.id, s.account_id AS subscription_account_id, s.plan_id, s.status,
                   s.starts_at, s.expires_at, s.created_at
            FROM subscriptions s JOIN accounts a ON a.id = s.account_id
@@ -493,7 +593,7 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         );
         return {
           accounts: result.rows.map((row) => ({
-            account: mapAccount({ id: row.account_id, email: row.email, created_at: row.account_created_at, role: row.role }),
+            account: mapAccount({ id: row.account_id, display_name: row.display_name, email: row.email, created_at: row.account_created_at, role: row.role }),
             subscription: mapSubscription({
               id: row.id, account_id: row.subscription_account_id, plan_id: row.plan_id,
               status: row.status, starts_at: row.starts_at, expires_at: row.expires_at, created_at: row.created_at

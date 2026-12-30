@@ -5,11 +5,17 @@ TypeScript Azure Functions v4 API. The service builds from this directory with
 Core Tools using `npm start`.
 
 Without `DATABASE_URL`, development mode initializes in-memory, account-scoped
-services. Without SMTP configuration, `POST /api/auth/otp/request` does not send
-an email: it uses the development code `123456`, logs it to the local Functions
-console, and returns `delivery: "development-console"`. The frontend identifies
-this mode instead of claiming an email was sent. In-memory sessions and data
-are lost when the process restarts. No accounts or other seed data are created.
+services. Registration uses `POST /api/auth/register` with a name, email, and
+password; the account is created only after `POST /api/auth/otp/verify`
+confirms the email. Sign-in uses `POST /api/auth/login`; existing accounts can
+also use the email OTP flow. Passwords are stored as scrypt hashes, and five
+failed password attempts temporarily lock sign-in for that account.
+
+Without SMTP configuration, OTP requests use the development code `123456`,
+log it to the local Functions console, and return
+`delivery: "development-console"`. The frontend identifies this mode instead
+of claiming an email was sent. In-memory sessions and data are lost when the
+process restarts. No accounts or other seed data are created.
 
 Set `DATABASE_URL` to use PostgreSQL-backed accounts, sessions, subscriptions,
 settings, gifts, queues, and overlay links. Apply schema migrations with

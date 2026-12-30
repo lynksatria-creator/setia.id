@@ -24,6 +24,7 @@ export interface OverlayAppearance {
 
 export interface User {
   id: string;
+  name: string;
   email: string;
   role: 'creator' | 'super_admin';
 }
@@ -136,6 +137,8 @@ export interface OverlayEvent {
 export interface ApiClient {
   health(): Promise<{ status: string; services: Record<string, string> }>;
   getCurrentUser(): Promise<User | null>;
+  register(name: string, email: string, password: string): Promise<{ expiresInSeconds: number; delivery: 'email' | 'development-console' }>;
+  login(email: string, password: string): Promise<{ session: string; user: User }>;
   requestOtp(email: string): Promise<{ expiresInSeconds: number; delivery: 'email' | 'development-console' }>;
   verifyOtp(email: string, code: string): Promise<{ session: string; user: User }>;
   getPlans(): Promise<Plan[]>;

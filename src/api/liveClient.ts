@@ -74,7 +74,25 @@ function getSession(): string | null {
 
 function getStoredUser(): User | null {
   const raw = window.localStorage.getItem('setia-live-user');
-  return raw ? JSON.parse(raw) as User : null;
+  if (!raw) return null;
+  const user = JSON.parse(raw) as { id: string; name?: string; email: string; role: 'user' | 'creator' | 'super_admin' };
+  return mapUser(user);
+}
+
+function mapUser(user: { id: string; name?: string; email: string; role: 'user' | 'creator' | 'super_admin' }): User {
+  return {
+    id: user.id,
+    name: user.name ?? '',
+    email: user.email,
+    role: user.role === 'super_admin' ? 'super_admin' : 'creator'
+  };
+}
+
+function storeAuthSession(result: { session: string; user: { id: string; name?: string; email: string; role: 'user' | 'super_admin' } }) {
+  const user = mapUser(result.user);
+  window.localStorage.setItem(sessionKey, result.session);
+  window.localStorage.setItem('setia-live-user', JSON.stringify(user));
+  return { session: result.session, user };
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -113,15 +131,24 @@ function mapGift(gift: {
 export const liveClient: ApiClient = {
   health: () => request('/health'),
   getCurrentUser: async () => getStoredUser(),
+  register: async (name, email, password) => request('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify({ name, email, password })
+  }),
+  login: async (email, password) => {
+    const result = await request<{ session: string; user: { id: string; name?: string; email: string; role: 'user' | 'super_admin' } }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    });
+    return storeAuthSession(result);
+  },
   requestOtp: async (email) => request('/auth/otp/request', { method: 'POST', body: JSON.stringify({ email }) }),
   verifyOtp: async (email, code) => {
-    const result = await request<{ session: string; user: User }>('/auth/otp/verify', {
+    const result = await request<{ session: string; user: { id: string; name?: string; email: string; role: 'user' | 'super_admin' } }>('/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify({ email, code })
     });
-    window.localStorage.setItem(sessionKey, result.session);
-    window.localStorage.setItem('setia-live-user', JSON.stringify(result.user));
-    return result;
+    return storeAuthSession(result);
   },
   getPlans: async () => plans,
   selectPlan: async (planId) => {

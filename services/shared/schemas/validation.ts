@@ -2,6 +2,15 @@ import { z } from 'zod';
 
 export const otpRequestSchema = z.object({ email: z.email() });
 export const otpVerifySchema = z.object({ email: z.email(), code: z.string().min(4).max(8) });
+export const registrationSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.email(),
+  password: z.string().min(8).max(128)
+});
+export const passwordLoginSchema = z.object({
+  email: z.email(),
+  password: z.string().min(1).max(128)
+});
 export const settingsSchema = z.object({
   voice: z.string().min(1),
   volume: z.number().min(0).max(100),
@@ -106,6 +115,8 @@ export const midtransNotificationSchema = z.object({
 
 export type OtpRequest = z.infer<typeof otpRequestSchema>;
 export type OtpVerify = z.infer<typeof otpVerifySchema>;
+export type Registration = z.infer<typeof registrationSchema>;
+export type PasswordLogin = z.infer<typeof passwordLoginSchema>;
 export type CreatorSettingsInput = z.infer<typeof settingsSchema>;
 export type AudioUploadInput = z.infer<typeof audioUploadSchema>;
 export type QueueAction = z.infer<typeof queueActionSchema>;

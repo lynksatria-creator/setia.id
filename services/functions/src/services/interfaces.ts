@@ -4,6 +4,8 @@ import type {
 } from '../../../shared/types/entities.js';
 
 export interface AuthService {
+  register(name: string, email: string, password: string): Promise<{ expiresInSeconds: number; delivery: 'email' | 'development-console' }>;
+  login(email: string, password: string): Promise<{ session: string; user: SessionUser }>;
   requestOtp(email: string): Promise<{ expiresInSeconds: number; delivery: 'email' | 'development-console' }>;
   verifyOtp(email: string, code: string): Promise<{ session: string; user: SessionUser }>;
   authenticate(token: string | undefined): Promise<SessionUser>;

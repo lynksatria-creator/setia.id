@@ -2,25 +2,51 @@ import { describe, expect, it } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { getServices } from '../src/services/registry.js';
 
+async function createVerifiedAccount(email: string) {
+  await getServices().auth.register('Test creator', email, 'correct-horse-battery');
+  return getServices().auth.verifyOtp(email, '123456');
+}
+
 describe('development service registry', () => {
-  it('creates a session after OTP verification and keeps the code out of the request response', async () => {
+  it('registers with a verified email and supports password and OTP sign-in', async () => {
     const email = `test-${crypto.randomUUID()}@example.com`;
-    await expect(getServices().auth.requestOtp(email)).resolves.toEqual({
+    await expect(getServices().auth.register('Test creator', email, 'correct-horse-battery')).resolves.toEqual({
       expiresInSeconds: 600,
       delivery: 'development-console'
     });
 
     const result = await getServices().auth.verifyOtp(email, '123456');
     expect(result.session).toBeTruthy();
-    expect(result.user.email).toBe(email);
+    expect(result.user).toMatchObject({ name: 'Test creator', email });
     await expect(getServices().auth.authenticate(result.session)).resolves.toEqual(result.user);
     await expect(getServices().auth.verifyOtp(email, '123456')).rejects.toMatchObject({ statusCode: 401 });
+    await expect(getServices().auth.login(email, 'correct-horse-battery')).resolves.toMatchObject({ user: result.user });
+    await expect(getServices().auth.login(email, 'incorrect-password')).rejects.toMatchObject({ statusCode: 401 });
+    await getServices().auth.requestOtp(email);
+    await expect(getServices().auth.verifyOtp(email, '123456')).resolves.toMatchObject({ user: result.user });
+    await expect(getServices().auth.register('Another creator', email, 'another-password'))
+      .rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('does not create accounts through OTP sign-in for an unregistered email', async () => {
+    const email = `unregistered-${crypto.randomUUID()}@example.com`;
+    await getServices().auth.requestOtp(email);
+    await expect(getServices().auth.verifyOtp(email, '123456')).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it('temporarily blocks password login after repeated failures', async () => {
+    const email = `locked-${crypto.randomUUID()}@example.com`;
+    await createVerifiedAccount(email);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await expect(getServices().auth.login(email, 'incorrect-password')).rejects.toMatchObject({ statusCode: 401 });
+    }
+    await expect(getServices().auth.login(email, 'incorrect-password')).rejects.toMatchObject({ statusCode: 429 });
+    await expect(getServices().auth.login(email, 'correct-horse-battery')).rejects.toMatchObject({ statusCode: 429 });
   });
 
   it('activates a free trial immediately and a paid subscription only after a verified notification', async () => {
     const email = `subscriber-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(email);
-    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const { user } = await createVerifiedAccount(email);
 
     const freeTrial = await getServices().subscriptions.select(user, 'free_trial');
     expect(freeTrial.checkoutRequired).toBe(false);
@@ -63,10 +89,8 @@ describe('development service registry', () => {
   it('keeps gift and settings data isolated between authenticated accounts', async () => {
     const firstEmail = `first-${crypto.randomUUID()}@example.com`;
     const secondEmail = `second-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(firstEmail);
-    await getServices().auth.requestOtp(secondEmail);
-    const first = await getServices().auth.verifyOtp(firstEmail, '123456');
-    const second = await getServices().auth.verifyOtp(secondEmail, '123456');
+    const first = await createVerifiedAccount(firstEmail);
+    const second = await createVerifiedAccount(secondEmail);
 
     const gift = await getServices().gifts.receive(first.user.id, {
       gifterName: 'Creator fan', amount: 10, message: 'Hello'
@@ -82,8 +106,7 @@ describe('development service registry', () => {
 
   it('shares the account public gift view across separate sessions', async () => {
     const email = `public-view-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(email);
-    const firstDevice = await getServices().auth.verifyOtp(email, '123456');
+    const firstDevice = await createVerifiedAccount(email);
     await getServices().auth.requestOtp(email);
     const secondDevice = await getServices().auth.verifyOtp(email, '123456');
 
@@ -124,8 +147,7 @@ describe('development service registry', () => {
 
   it('plays a selected queue item on the overlay without adding another gift record', async () => {
     const email = `queue-overlay-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(email);
-    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const { user } = await createVerifiedAccount(email);
     const gift = await getServices().gifts.receive(user.id, {
       gifterName: 'Overlay tester',
       giftName: 'Rose',
@@ -152,8 +174,7 @@ describe('development service registry', () => {
 
   it('sends an overlay test alert without adding a gift to history or totals', async () => {
     const email = `queue-test-overlay-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(email);
-    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const { user } = await createVerifiedAccount(email);
     const token = await getServices().publicOverlay.getToken(user.id);
 
     const testAlert = await getServices().queue.testToOverlay(user.id);
@@ -173,8 +194,7 @@ describe('development service registry', () => {
 
   it('stores alert music per account and exposes only configured tracks through that account overlay', async () => {
     const email = `music-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(email);
-    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const { user } = await createVerifiedAccount(email);
     const trackBytes = Buffer.from('audio test');
     const track = await getServices().audio.upload(user.id, {
       name: 'Alert tone.mp3',
@@ -203,8 +223,7 @@ describe('development service registry', () => {
 
   it('keeps Tako webhook tokens private and validates signatures only while enabled', async () => {
     const email = `tako-${crypto.randomUUID()}@example.com`;
-    await getServices().auth.requestOtp(email);
-    const { user } = await getServices().auth.verifyOtp(email, '123456');
+    const { user } = await createVerifiedAccount(email);
     const secret = `webhook-${crypto.randomUUID()}`;
     const body = JSON.stringify({ gifterName: 'Tako viewer', amount: 3 });
     const signature = createHmac('sha256', secret).update(body).digest('hex');

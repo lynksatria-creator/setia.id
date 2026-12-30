@@ -4,7 +4,7 @@ Platform undangan digital yang dibangun dengan React dan Vite.
 
 ## Setia LIVE Gift Alert
 
-Dashboard LIVE tersedia lokal di `/live` dan target production di `https://allert.auroramedia.online`. API memakai PostgreSQL ketika `DATABASE_URL` disetel; jalankan migrasi melalui `npm --prefix services/functions run migrate` sebelum memulai Functions. Development tanpa database memakai data sementara di memori dan OTP `123456`; jangan gunakan mode development untuk akun atau transaksi nyata. Production memerlukan secret SMTP dan konfigurasi Midtrans yang valid.
+Dashboard LIVE tersedia lokal di `/live` dan target production di `https://allert.auroramedia.online`. Registrasi meminta nama, email, kata sandi, dan verifikasi OTP; login kata sandi tersedia setelah email diverifikasi. API memakai PostgreSQL ketika `DATABASE_URL` disetel; jalankan migrasi melalui `npm --prefix services/functions run migrate` sebelum memulai Functions. Development tanpa database memakai data sementara di memori dan OTP `123456`; jangan gunakan mode development untuk akun atau transaksi nyata. Production memerlukan secret SMTP dan konfigurasi Midtrans yang valid.
 
 Jangan membaca halaman publik Tako atau menganggap callback pembayaran API Key sebagai feed hadiah masuk kreator. Callback API Key hanya terkait pembayaran yang dibuat melalui key tersebut; riwayat dan total gift menerima event hanya melalui endpoint integrasi yang telah diotorisasi. Jangan simpan kredensial di frontend atau repository.
 

@@ -4,6 +4,7 @@ import { config, isDevelopment } from '../config.js';
 import type { Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscription, SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
+import { hashPassword, verifyPassword } from './passwords.js';
 import { createPostgresServices } from './postgresRegistry.js';
 import { verifyTakoSignature } from './takoWebhook.js';
 
@@ -15,7 +16,10 @@ const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
 };
 const accounts = new Map<string, Account>();
 const tokens = new Map<string, SessionUser>();
-const otpCodes = new Map<string, { code: string; expiresAt: number; count: number; windowStart: number }>();
+const otpCodes = new Map<string, { code: string; expiresAt: number; count: number; windowStart: number; purpose: 'login' | 'registration' }>();
+const pendingRegistrations = new Map<string, { name: string; passwordHash: string; expiresAt: number }>();
+const passwordHashes = new Map<string, string>();
+const passwordLoginFailures = new Map<string, { attempts: number; lockedUntil: number }>();
 const subscriptions: Subscription[] = [];
 const auditEntries: SubscriptionAuditEntry[] = [];
 const notifications = new Set<string>();
@@ -86,14 +90,30 @@ function addMonths(date: Date, months: number): Date {
   return result;
 }
 function newId(prefix: string): string { return `${prefix}_${randomUUID()}`; }
-function makeAccount(email: string): Account {
+function makeAccount(email: string, name: string): Account {
   const existing = [...accounts.values()].find((item) => item.email === email);
   if (existing) return existing;
-  const account: Account = { id: newId('acct'), email, createdAt: new Date().toISOString(), role: email === config.superAdminEmail ? 'super_admin' : 'user' };
+  const account: Account = { id: newId('acct'), name, email, createdAt: new Date().toISOString(), role: email === config.superAdminEmail ? 'super_admin' : 'user' };
   accounts.set(account.id, account);
   return account;
 }
-function sessionUser(account: Account): SessionUser { return { id: account.id, email: account.email, role: account.role }; }
+function sessionUser(account: Account): SessionUser { return { id: account.id, name: account.name, email: account.email, role: account.role }; }
+async function issueOtp(email: string, purpose: 'login' | 'registration') {
+  const now = Date.now();
+  const previous = otpCodes.get(email);
+  if (previous && now - previous.windowStart < 60_000 && previous.count >= config.otpRateLimit) {
+    throw new AppError(429, 'RATE_LIMITED', 'Too many OTP requests. Try again later.');
+  }
+  const { code, delivery } = await deliverOtp(email);
+  otpCodes.set(email, {
+    code,
+    expiresAt: now + config.otpTtlSeconds * 1000,
+    count: previous && now - previous.windowStart < 60_000 ? previous.count + 1 : 1,
+    windowStart: previous && now - previous.windowStart < 60_000 ? previous.windowStart : now,
+    purpose
+  });
+  return { expiresInSeconds: config.otpTtlSeconds, delivery };
+}
 function requireAccountSubscription(accountId: string, subscriptionId: string): Subscription {
   const subscription = subscriptions.find((item) => item.id === subscriptionId && item.accountId === accountId);
   if (!subscription) throw new AppError(404, 'NOT_FOUND', 'Subscription was not found');
@@ -102,23 +122,66 @@ function requireAccountSubscription(accountId: string, subscriptionId: string): 
 
 export const services: ServiceRegistry = {
   auth: {
+    register: async (name, email, password) => {
+      const normalized = email.trim().toLowerCase();
+      if ([...accounts.values()].some((item) => item.email === normalized)) {
+        throw new AppError(409, 'CONFLICT', 'An account with this email already exists');
+      }
+      const passwordHash = await hashPassword(password);
+      const result = await issueOtp(normalized, 'registration');
+      pendingRegistrations.set(normalized, {
+        name: name.trim(),
+        passwordHash,
+        expiresAt: Date.now() + config.otpTtlSeconds * 1000
+      });
+      return result;
+    },
+    login: async (email, password) => {
+      const normalized = email.trim().toLowerCase();
+      const account = [...accounts.values()].find((item) => item.email === normalized);
+      const now = Date.now();
+      const failures = passwordLoginFailures.get(normalized);
+      if (failures && failures.lockedUntil > now) {
+        throw new AppError(429, 'RATE_LIMITED', 'Too many failed login attempts. Try again later.');
+      }
+      if (!account || !await verifyPassword(password, passwordHashes.get(account.id))) {
+        const attempts = (failures?.attempts ?? 0) + 1;
+        passwordLoginFailures.set(normalized, {
+          attempts,
+          lockedUntil: attempts >= 5 ? now + 15 * 60_000 : 0
+        });
+        if (attempts >= 5) {
+          throw new AppError(429, 'RATE_LIMITED', 'Too many failed login attempts. Try again later.');
+        }
+        throw new AppError(401, 'UNAUTHORIZED', 'Email or password is incorrect');
+      }
+      passwordLoginFailures.delete(normalized);
+      const user = sessionUser(account);
+      const session = randomBytes(32).toString('base64url');
+      tokens.set(session, user);
+      return { session, user };
+    },
     requestOtp: async (email) => {
       const normalized = email.trim().toLowerCase();
-      const now = Date.now();
-      const previous = otpCodes.get(normalized);
-      if (previous && now - previous.windowStart < 60_000 && previous.count >= config.otpRateLimit) {
-        throw new AppError(429, 'RATE_LIMITED', 'Too many OTP requests. Try again later.');
-      }
-      const { code, delivery } = await deliverOtp(normalized);
-      otpCodes.set(normalized, { code, expiresAt: now + config.otpTtlSeconds * 1000, count: previous && now - previous.windowStart < 60_000 ? previous.count + 1 : 1, windowStart: previous && now - previous.windowStart < 60_000 ? previous.windowStart : now });
-      return { expiresInSeconds: config.otpTtlSeconds, delivery };
+      const purpose = pendingRegistrations.has(normalized) ? 'registration' : 'login';
+      return issueOtp(normalized, purpose);
     },
     verifyOtp: async (email, code) => {
       const normalized = email.trim().toLowerCase();
       const entry = otpCodes.get(normalized);
       if (!entry || entry.expiresAt < Date.now() || entry.code !== code) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
+      let account: Account | undefined;
+      if (entry.purpose === 'registration') {
+        const pending = pendingRegistrations.get(normalized);
+        if (!pending || pending.expiresAt < Date.now()) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
+        account = makeAccount(normalized, pending.name);
+        passwordHashes.set(account.id, pending.passwordHash);
+        pendingRegistrations.delete(normalized);
+      } else {
+        account = [...accounts.values()].find((item) => item.email === normalized);
+        if (!account) throw new AppError(401, 'UNAUTHORIZED', 'Invalid or expired verification code');
+      }
       otpCodes.delete(normalized);
-      const account = makeAccount(normalized);
       const user = sessionUser(account);
       const session = randomBytes(32).toString('base64url');
       tokens.set(session, user);

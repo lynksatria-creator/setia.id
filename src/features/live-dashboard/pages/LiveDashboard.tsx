@@ -429,7 +429,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
             <Badge appearance="tint" color={user ? 'success' : 'warning'}>{user ? 'Signed in' : 'Guest'}</Badge>
             <Menu>
               <MenuTrigger disableButtonEnhancement>
-                <MenuButton icon={<Avatar name={user?.email ?? 'Guest'} size={30} />}>{user?.email ?? 'Guest creator'}</MenuButton>
+                <MenuButton icon={<Avatar name={user?.name || user?.email || 'Guest'} size={30} />}>{user?.name || user?.email || 'Guest creator'}</MenuButton>
               </MenuTrigger>
               <MenuPopover><MenuList>
                 {user ? <MenuItem onClick={logout}>Sign out</MenuItem> : <MenuItem onClick={() => { window.history.pushState({}, '', signInRoute); window.dispatchEvent(new PopStateEvent('popstate')); }}>Sign in</MenuItem>}

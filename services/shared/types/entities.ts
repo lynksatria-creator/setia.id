@@ -1,5 +1,6 @@
 export interface Account {
   id: string;
+  name: string;
   email: string;
   createdAt: string;
   role: 'user' | 'super_admin';
@@ -38,6 +39,7 @@ export interface SubscriptionAuditEntry {
 
 export interface SessionUser {
   id: string;
+  name: string;
   email: string;
   role: Account['role'];
 }

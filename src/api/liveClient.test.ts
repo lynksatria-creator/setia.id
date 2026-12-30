@@ -10,6 +10,35 @@ test('builds an account-specific Tako webhook URL from the deployed same-origin 
   expect(getLiveOverlayWebhookUrl('acct_123')).toBe(`${window.location.origin}/api/live/integrations/tako/webhook/acct_123`);
 });
 
+test('registers and signs in with a password while storing the authenticated creator session', async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ expiresInSeconds: 600, delivery: 'email' })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      session: 'session-token',
+      user: { id: 'account-1', name: 'Creator Name', email: 'creator@example.com', role: 'user' }
+    })));
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(api.register('Creator Name', 'creator@example.com', 'a-secure-password')).resolves.toEqual({
+    expiresInSeconds: 600,
+    delivery: 'email'
+  });
+  await expect(api.login('creator@example.com', 'a-secure-password')).resolves.toEqual({
+    session: 'session-token',
+    user: { id: 'account-1', name: 'Creator Name', email: 'creator@example.com', role: 'creator' }
+  });
+
+  expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/live/auth/register', expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({ name: 'Creator Name', email: 'creator@example.com', password: 'a-secure-password' })
+  }));
+  expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/live/auth/login', expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({ email: 'creator@example.com', password: 'a-secure-password' })
+  }));
+  expect(window.localStorage.getItem('setia-live-session')).toBe('session-token');
+});
+
 test('sends pause actions to the queue collection route', async () => {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ item: null, queue: [] })));
   vi.stubGlobal('fetch', fetchMock);

@@ -37,9 +37,13 @@ export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create
   } as CSSProperties) : undefined;
 
   const creating = mode === 'create';
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
   const [code, setCode] = useState('');
   const [requested, setRequested] = useState(false);
+  const [useOtpLogin, setUseOtpLogin] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
@@ -51,8 +55,22 @@ export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create
       setError('Masukkan email lengkap, contoh nama@gmail.com.');
       return;
     }
+    if (creating && !name.trim()) {
+      setError('Enter your name.');
+      return;
+    }
+    if (creating && password.length < 8) {
+      setError('Use a password with at least 8 characters.');
+      return;
+    }
+    if (creating && password !== passwordConfirmation) {
+      setError('Passwords do not match.');
+      return;
+    }
     try {
-      const result = await api.requestOtp(emailAddress);
+      const result = creating
+        ? await api.register(name.trim(), emailAddress, password)
+        : await api.requestOtp(emailAddress);
       setRequested(true);
       setCode('');
       const expiresInMinutes = Math.ceil(result.expiresInSeconds / 60);
@@ -61,6 +79,27 @@ export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create
         : `Mode lokal: OTP tidak dikirim lewat email. Periksa terminal Azure Functions untuk kode OTP. Berlaku ${expiresInMinutes} menit.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to request a verification code.');
+    }
+  };
+
+  const signIn = async () => {
+    setError('');
+    setStatus('');
+    const emailAddress = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddress)) {
+      setError('Masukkan email lengkap, contoh nama@gmail.com.');
+      return;
+    }
+    if (!password) {
+      setError('Enter your password.');
+      return;
+    }
+    try {
+      await api.login(emailAddress, password);
+      window.history.pushState({}, '', dashboardRoute);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to sign in.');
     }
   };
 
@@ -84,20 +123,62 @@ export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create
             <h1>{creating ? 'Create your account' : 'Welcome back'}</h1>
             <p>{creating ? 'Set up an account to manage gifts, speech, and live alerts.' : 'Sign in to continue to your live creator dashboard.'}</p>
           </div>
+          {creating && !requested && (
+            <Field label="Name" validationState={error ? 'error' : 'none'} validationMessage={error}>
+              <Input autoComplete="name" value={name} onChange={(_, data) => {
+                setName(data.value);
+                if (error) setError('');
+              }} />
+            </Field>
+          )}
           <Field label="Email address" hint="Masukkan email lengkap, contoh nama@gmail.com." validationState={error ? 'error' : 'none'} validationMessage={error}>
             <Input type="text" inputMode="email" autoComplete="email" value={email} onChange={(_, data) => {
               setEmail(data.value);
               if (error) setError('');
             }} placeholder="nama@gmail.com" />
           </Field>
-          {!requested ? <Button appearance="primary" icon={<MailRegular />} onClick={() => void requestCode()}>{creating ? 'Create account' : 'Email me a sign-in code'}</Button> : (
+          {creating && !requested && (
+            <>
+              <Field label="Password" hint="Use at least 8 characters." validationState={error ? 'error' : 'none'} validationMessage={error}>
+                <Input type="password" autoComplete="new-password" value={password} onChange={(_, data) => {
+                  setPassword(data.value);
+                  if (error) setError('');
+                }} />
+              </Field>
+              <Field label="Confirm password" validationState={error ? 'error' : 'none'} validationMessage={error}>
+                <Input type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(_, data) => {
+                  setPasswordConfirmation(data.value);
+                  if (error) setError('');
+                }} />
+              </Field>
+            </>
+          )}
+          {!creating && !requested && !useOtpLogin && (
+            <Field label="Password" validationState={error ? 'error' : 'none'} validationMessage={error}>
+              <Input type="password" autoComplete="current-password" value={password} onChange={(_, data) => {
+                setPassword(data.value);
+                if (error) setError('');
+              }} />
+            </Field>
+          )}
+          {requested ? (
             <>
               <Field label="Six-digit verification code" validationState={error ? 'error' : 'none'} validationMessage={error}>
                 <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(_, data) => setCode(data.value)} />
               </Field>
               {status && <Body1 className="live-login-hint">{status}</Body1>}
               <Button appearance="primary" disabled={code.trim().length !== 6} onClick={() => void verify()}>{creating ? 'Finish creating account' : 'Sign in'}</Button>
+              <Button appearance="subtle" onClick={() => void requestCode()}>Resend code</Button>
               <Button appearance="subtle" onClick={() => { setRequested(false); setCode(''); setStatus(''); }}>Use another email</Button>
+            </>
+          ) : creating ? (
+            <Button appearance="primary" icon={<MailRegular />} onClick={() => void requestCode()}>Create account</Button>
+          ) : useOtpLogin ? (
+            <Button appearance="primary" icon={<MailRegular />} onClick={() => void requestCode()}>Email me a sign-in code</Button>
+          ) : (
+            <>
+              <Button appearance="primary" onClick={() => void signIn()}>Sign in</Button>
+              <Button appearance="subtle" onClick={() => { setUseOtpLogin(true); setError(''); }}>Sign in with an email code</Button>
             </>
           )}
           {status && !requested && <Body1 className="live-login-hint">{status}</Body1>}
