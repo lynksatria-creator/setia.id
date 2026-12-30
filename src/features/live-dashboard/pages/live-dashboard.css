@@ -67,6 +67,11 @@
 .live-kpi-icon svg { width: 17px; height: 17px; }
 .live-kpi > strong { color: var(--live-text); font-size: 27px; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
 .live-content-grid { display: grid; grid-template-columns: minmax(260px, .9fr) minmax(390px, 1.1fr); gap: 14px; align-items: start; }
+.live-tako-preview { display: grid; gap: 12px; margin-top: 14px; }
+.live-tako-preview .fui-CardHeader { margin-bottom: 0; }
+.live-tako-preview-frame { min-height: 320px; height: min(60vh, 540px); overflow: hidden; border: 1px solid var(--live-border); border-radius: 10px; background: #10171a; }
+.live-tako-preview-frame iframe { display: block; width: 100%; height: 100%; min-height: 320px; border: 0; background: transparent; }
+.live-tako-preview-note { margin: 0; color: var(--live-muted); font-size: 12px; }
 .live-panel { padding: 19px; }
 .live-panel > div > h2, .live-panel > h2 { margin: 0 0 5px; color: var(--live-text); font-size: 20px; letter-spacing: -.03em; }
 .live-panel > div > p, .live-panel > p { margin: 5px 0; color: var(--live-muted); }
@@ -344,6 +349,7 @@ body:has(.live-shell-overlay) { background: transparent !important; }
   .live-overlay-customization { padding: 14px; }
   .live-overlay-preview-frame { width: 100%; padding: 16px; }
   .live-kpis { grid-template-columns: 1fr; }
+  .live-tako-preview-frame, .live-tako-preview-frame iframe { min-height: 240px; }
   .live-page-heading { align-items: flex-start; flex-direction: column; }
   .live-plans-grid { grid-template-columns: 1fr; }
   .live-settings-grid, .live-admin-toolbar, .live-music-youtube, .live-music-rule { grid-template-columns: 1fr; }

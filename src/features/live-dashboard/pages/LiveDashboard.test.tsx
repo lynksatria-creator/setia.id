@@ -47,6 +47,15 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
     if (path === '/api/live/subscriptions/current') {
       return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
     }
+    if (path === '/api/live/settings') {
+      return new Response(JSON.stringify({ settings: {
+        integration: {
+          enabled: true,
+          provider: 'Tako.id',
+          overlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key'
+        }
+      } }));
+    }
     if (path === '/api/live/gifts/today') {
       return new Response(JSON.stringify({ total: 10, giftCount: 1, gifts: [{
         id: 'gift-1', gifter: 'Overlay tester', gift: 'Rose', amount: 10,
@@ -77,6 +86,9 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   render(<LiveDashboard initialPage="dashboard" />);
 
   const playButton = await screen.findByRole('button', { name: 'Putar alert Overlay tester di overlay' });
+  expect((screen.getByTitle('Pratinjau overlay alert Tako') as HTMLIFrameElement).src)
+    .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
+  expect(screen.getByText(/Riwayat, total, dan antrean hadiah Allert tidak disinkronkan/)).toBeDefined();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Play' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDefined();
@@ -171,8 +183,8 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   render(<LiveDashboard initialPage="settings" />);
 
   await waitFor(() => {
-    expect(screen.getByLabelText('Token webhook Tako')).toBeDefined();
-    expect(screen.getByLabelText('URL webhook Allert Live')).toBeDefined();
+    expect(screen.getByLabelText('Callback Secret Tako')).toBeDefined();
+    expect(screen.getByLabelText('URL callback Allert Live')).toBeDefined();
     expect(screen.getByLabelText('Link overlay alert Tako')).toBeDefined();
     expect(screen.getByLabelText('Lebar kartu alert')).toBeDefined();
     expect(screen.getByLabelText('Ukuran teks alert')).toBeDefined();
@@ -183,9 +195,10 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   });
   expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-elegant')).toBeTruthy();
   expect(screen.getByText(/Link overlay alert bukan koneksi gift/)).toBeDefined();
-  expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
-  expect((screen.getByLabelText('URL webhook Allert Live') as HTMLInputElement).value)
+  expect((screen.getByLabelText('Callback Secret Tako') as HTMLInputElement).placeholder).toContain('Callback Secret tersimpan');
+  expect((screen.getByLabelText('URL callback Allert Live') as HTMLInputElement).value)
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);
+  expect(screen.getByText(/Hadiah biasa yang masuk ke akun atau overlay Tako tidak otomatis masuk ke Allert/)).toBeDefined();
   expect(screen.getByRole('link', { name: 'Buka overlay Tako ↗' }).getAttribute('href'))
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
   const liveOverlayLinks = screen.getAllByRole('link', { name: 'Buka di Tako ↗' });

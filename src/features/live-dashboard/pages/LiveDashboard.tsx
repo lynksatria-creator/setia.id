@@ -186,10 +186,13 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
       setUser(currentUser);
       setSubscription(currentSubscription);
       if (target === 'dashboard') {
-        const [today, queueResult] = await Promise.all([api.getTodayGifts(), api.getQueue()]);
+        const [today, queueResult, currentSettings] = await Promise.all([
+          api.getTodayGifts(), api.getQueue(), api.getSettings()
+        ]);
         setGifts(today.gifts);
         setQueue(queueResult.items);
         setQueuePaused(queueResult.paused);
+        setSettings(currentSettings);
       } else if (target === 'history') {
         setGifts((await api.getGiftHistory()).gifts);
       } else if (target === 'settings' || target === 'overlay') {
@@ -403,6 +406,7 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
     settings: 'Speech & Overlay Settings', theme: 'Pengaturan Tema', overlay: 'Transparent Overlay', admin: 'Active subscriptions'
   };
   const total = useMemo(() => gifts.reduce((sum, gift) => sum + gift.amount, 0), [gifts]);
+  const takoOverlayPreviewUrl = getTakoOverlayUrl(settings?.integration?.overlayUrl ?? '');
 
   return (
     <FluentProvider theme={theme}>
@@ -524,6 +528,25 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                     <ToolbarButton icon={<CheckmarkRegular />} disabled={!queue.length} onClick={() => void updateAction('mark_read')}>Mark played</ToolbarButton>
                   </Toolbar>
                 </section>
+                <Card className="live-panel live-tako-preview">
+                  <CardHeader
+                    header={<div><Caption1 className="live-section-kicker">TAKO / LIVE OVERLAY</Caption1><h2>Tampilan overlay Tako</h2></div>}
+                    action={takoOverlayPreviewUrl
+                      ? <a className="live-tako-overlay-link" href={takoOverlayPreviewUrl} target="_blank" rel="noreferrer">Buka di Tako ↗</a>
+                      : <Button appearance="secondary" size="small" onClick={() => navigate('settings')}>Atur link overlay</Button>}
+                  />
+                  {takoOverlayPreviewUrl
+                    ? <div className="live-tako-preview-frame">
+                      <iframe
+                        src={takoOverlayPreviewUrl}
+                        title="Pratinjau overlay alert Tako"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                    : <EmptyState title="Link overlay Tako belum diatur" body="Tambahkan link overlay alert Tako di Speech & Overlay Settings untuk menampilkannya di sini." />}
+                  <p className="live-tako-preview-note">Ini hanya pratinjau visual dari overlay Tako. Riwayat, total, dan antrean hadiah Allert tidak disinkronkan dari halaman ini.</p>
+                </Card>
               </>
             ) : page === 'plans' ? (
               plans.length ? <section className="live-plans-grid">
@@ -851,10 +874,10 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
     <div className="live-integration">
       <div>
         <Caption1 className="live-section-kicker">TAKO / OPEN API</Caption1>
-        <h2>Terima webhook Tako</h2>
-        <p>Hubungkan event gift Tako agar masuk ke antrean dan riwayat Allert Live.</p>
+        <h2>Callback API Key Tako</h2>
+        <p>Callback ini hanya berlaku untuk pembayaran yang dibuat melalui API Key tersebut. Hadiah biasa yang masuk ke akun atau overlay Tako tidak otomatis masuk ke Allert.</p>
       </div>
-      <Switch checked={integration.enabled} label="Aktifkan integrasi Tako" onChange={(_, data) => setIntegration({ enabled: data.checked })} />
+      <Switch checked={integration.enabled} label="Aktifkan callback API Key Tako" onChange={(_, data) => setIntegration({ enabled: data.checked })} />
       <div className="live-settings-grid">
         <Field label="Dokumentasi API / OpenAPI Tako (opsional)" hint="Isi hanya link dokumentasi API, satu link per baris. Bukan link overlay atau webhook.">
           <textarea
@@ -867,7 +890,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         {takoOverlayInApiUrl && <div className="live-integration-warning" role="alert">
           Link overlay alert bukan koneksi gift dan tidak akan mengirim transaksi ke dashboard. Simpan link itu di kolom Link overlay alert Tako. Untuk menerima gift, pasang URL webhook Allert di atas sebagai Callback URL dan token webhook sebagai Callback Secret pada API Key Tako yang digunakan untuk pembayaran. Hanya pembayaran sukses melalui API Key tersebut yang mengirim callback.
         </div>}
-        <Field label="URL webhook Allert Live" hint="Masukkan URL ini sebagai tujuan webhook di pengaturan Tako.">
+        <Field label="URL callback Allert Live" hint="Masukkan sebagai Callback URL pada API Key Tako yang membuat pembayaran.">
           <div className="live-copy-field">
             <Input readOnly value={integration.webhookUrl} />
             <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(integration.webhookUrl)}>Copy</Button>
@@ -884,13 +907,13 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
             onClick={() => setIntegration({ overlayUrl: '' })}>Hapus link</Button>}
           {takoOverlayUrl && <a className="live-tako-overlay-link" href={takoOverlayUrl} target="_blank" rel="noreferrer">Buka overlay Tako ↗</a>}
         </Field>
-        <Field label="Token webhook Tako" hint="Gunakan token yang sama di pengaturan webhook Tako. Token tidak akan ditampilkan kembali setelah disimpan.">
+        <Field label="Callback Secret Tako" hint="Gunakan Callback Secret API Key yang sama. Ini bukan API Key Tako. Secret tidak akan ditampilkan kembali setelah disimpan.">
           <div className="live-copy-field">
             <Input
               type="password"
               autoComplete="new-password"
               value={integration.webhookToken}
-              placeholder={integration.webhookTokenConfigured ? 'Token sudah tersimpan; kosongkan untuk tetap memakai token ini' : 'Masukkan token webhook Tako'}
+              placeholder={integration.webhookTokenConfigured ? 'Callback Secret tersimpan; kosongkan untuk tetap memakai secret ini' : 'Masukkan Callback Secret Tako'}
               onChange={(_, data) => setIntegration({ webhookToken: data.value, clearWebhookToken: false })}
             />
             {integration.webhookTokenConfigured && <Button appearance="subtle" onClick={() => setIntegration({
@@ -917,7 +940,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         </div>
       </section>
       <Caption1 className="live-integration-note">
-        Atur URL webhook Allert Live sebagai Callback URL dan token yang sama sebagai Callback Secret di pengaturan API Key Tako. Tako mengirim X-Tako-Signature untuk callback payment.success; gift berbayar akan masuk ke riwayat dan overlay, sedangkan top up tidak dihitung sebagai gift. Link overlay alert Tako hanya untuk Browser Source dan bukan URL callback.
+        Callback payment.success hanya mencatat pembayaran yang dibuat lewat API Key tersebut dan memiliki relatedGiftId. Ini bukan feed semua hadiah yang diterima akun kreator. Link overlay alert Tako hanya menampilkan visual overlay dan tidak mengisi riwayat Allert.
       </Caption1>
     </div>
     <div className="live-settings-footer"><div>
