@@ -92,13 +92,7 @@
 .live-shell table td { padding: 10px 9px; border-top: 1px solid #29374ab3; color: #e8edf5; white-space: nowrap; }
 .live-shell .fui-TableHeaderCell { color: var(--live-muted) !important; }
 .live-shell .fui-TableCell { color: var(--live-text) !important; }
-.live-archive-import { display: grid; gap: 12px; margin: 0 16px 16px; padding: 14px; border: 1px solid var(--live-border); border-radius: 10px; background: #ffffff04; }
-.live-archive-import-copy { display: grid; gap: 4px; }
-.live-archive-import-copy strong { color: var(--live-text); font-size: 13px; }
-.live-archive-import-copy span { color: var(--live-muted); font-size: 11px; }
-.live-archive-import form { display: grid; gap: 10px; }
-.live-archive-import-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.live-archive-import .fui-Field__label { color: var(--live-text) !important; }
+.live-archive-sync-note { margin: 0 16px 12px; color: var(--live-muted); font-size: 12px; line-height: 1.5; }
 .live-shell .live-table-card [role="columnheader"] { color: var(--live-muted) !important; }
 .live-shell .live-table-card [role="cell"] { color: var(--live-text) !important; }
 .live-shell .live-table-card .fui-TableRow:hover,
@@ -356,7 +350,6 @@ body:has(.live-shell-overlay) { background: transparent !important; }
   .live-layout { grid-template-columns: 205px minmax(0, 1fr); }
   .live-plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .live-content-grid { grid-template-columns: 1fr; }
-  .live-archive-import { margin-inline: 10px; }
   .live-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 740px) {

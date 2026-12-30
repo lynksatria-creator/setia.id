@@ -110,7 +110,7 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   });
 });
 
-test('adds an existing Tako gift to the Gift Archive without adding it to the queue', async () => {
+test('shows automatic Tako sync guidance instead of manual archive entry', async () => {
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
     unobserve() {}
@@ -122,51 +122,26 @@ test('adds an existing Tako gift to the Gift Archive without adding it to the qu
     email: 'creator@example.com',
     role: 'creator'
   }));
-  const requests: Array<{ path: string; method: string; body?: string }> = [];
-  const gift = {
-    id: 'gift-archive-1',
-    gifter: 'Tri',
-    gift: 'Hadiah Tako',
-    amount: 1000,
-    timestamp: '2026-12-30T11:39:00.000Z',
-    state: 'replay_available',
-    speechState: 'played',
-    message: 'Hallo semua',
-    overlayVisible: false
-  };
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  const requests: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname;
-    const method = init?.method ?? 'GET';
-    requests.push({ path, method, body: typeof init?.body === 'string' ? init.body : undefined });
+    requests.push(path);
     if (path === '/api/live/subscriptions/current') {
       return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
     }
     if (path === '/api/live/gifts/history') {
       return new Response(JSON.stringify({ gifts: [], nextCursor: null }));
     }
-    if (path === '/api/live/gifts/archive-import' && method === 'POST') {
-      return new Response(JSON.stringify({ gift }), { status: 201 });
-    }
     return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
   }));
 
   render(<LiveDashboard initialPage="history" />);
 
-  fireEvent.change(await screen.findByLabelText('Nama pengirim'), { target: { value: 'Tri' } });
-  fireEvent.change(screen.getByLabelText('Nama gift'), { target: { value: 'Hadiah Tako' } });
-  fireEvent.change(screen.getByLabelText('Jumlah (IDR)'), { target: { value: '1000' } });
-  fireEvent.change(screen.getByLabelText('Waktu diterima'), { target: { value: '2026-12-30T18:39' } });
-  fireEvent.change(screen.getByLabelText('Pesan'), { target: { value: 'Hallo semua' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Tambah ke Gift Archive' }));
-
-  await waitFor(() => {
-    expect(requests.some((request) => request.path === '/api/live/gifts/archive-import' && request.method === 'POST')).toBe(true);
-    expect(screen.getByText('Gift lama ditambahkan ke Gift Archive dan tidak diputar otomatis. Pilih “Tampilkan lagi” saat ingin menayangkannya.')).toBeDefined();
-    expect(screen.getByText('Tri')).toBeDefined();
-  });
-  expect(requests.some((request) => request.path === '/api/live/queue')).toBe(false);
-  expect(JSON.parse(requests.find((request) => request.path === '/api/live/gifts/archive-import')!.body!))
-    .toMatchObject({ gifterName: 'Tri', amount: 1000, message: 'Hallo semua' });
+  expect(await screen.findByText(/Gift baru dari Tako masuk otomatis/)).toBeDefined();
+  expect(screen.getByText(/Riwayat gift lama tidak dapat ditarik otomatis dari Tako/)).toBeDefined();
+  expect(screen.queryByLabelText('Nama pengirim')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tambah ke Gift Archive' })).toBeNull();
+  expect(requests).not.toContain('/api/live/gifts/archive-import');
 });
 
 test('adds uploaded studio videos to a playback queue and automatically plays the next clip', async () => {

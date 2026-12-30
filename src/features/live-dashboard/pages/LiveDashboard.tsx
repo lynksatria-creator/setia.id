@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, FormEvent } from 'react';
+import type { CSSProperties } from 'react';
 import {
   Avatar, Badge, Body1, Button, Card, CardHeader, Caption1, Field, FluentProvider, Input,
   Menu, MenuButton, MenuItem, MenuList, MenuPopover, MenuTrigger, MessageBar, MessageBarBody,
@@ -36,21 +36,6 @@ interface CustomTheme {
   accent: string;
   animation: LiveAnimation;
 }
-interface GiftArchiveDraft {
-  gifterName: string;
-  giftName: string;
-  amount: string;
-  message: string;
-  timestamp: string;
-}
-
-const emptyGiftArchiveDraft = (): GiftArchiveDraft => ({
-  gifterName: '',
-  giftName: '',
-  amount: '',
-  message: '',
-  timestamp: ''
-});
 
 const themeOptions: Array<{ id: LiveThemeId; name: string; accent: string }> = [
   { id: 'rose-elegant', name: 'Rose Elegan', accent: '#ed9aae' },
@@ -167,8 +152,6 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
   const [notice, setNotice] = useState('');
   const [reason, setReason] = useState('Creator support extension');
   const [term, setTerm] = useState<SubscriptionTerm>('1-month');
-  const [archiveGiftDraft, setArchiveGiftDraft] = useState<GiftArchiveDraft>(emptyGiftArchiveDraft);
-  const [importingArchiveGift, setImportingArchiveGift] = useState(false);
 
   useEffect(() => setPage(initialPage), [initialPage]);
 
@@ -339,35 +322,6 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
       setNotice(`${gift.gifter}'s ${gift.gift} ditampilkan kembali di overlay.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Replay failed.');
-    }
-  };
-
-  const importArchiveGift = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (importingArchiveGift) return;
-    const timestamp = new Date(archiveGiftDraft.timestamp);
-    if (!Number.isFinite(timestamp.getTime())) {
-      setError('Tanggal dan waktu gift harus diisi dengan benar.');
-      return;
-    }
-    setError('');
-    setNotice('');
-    setImportingArchiveGift(true);
-    try {
-      const gift = await api.importGiftToArchive({
-        gifterName: archiveGiftDraft.gifterName.trim(),
-        giftName: archiveGiftDraft.giftName.trim(),
-        amount: Number(archiveGiftDraft.amount),
-        message: archiveGiftDraft.message.trim(),
-        timestamp: timestamp.toISOString()
-      });
-      setGifts((current) => [gift, ...current].slice(0, 50));
-      setArchiveGiftDraft(emptyGiftArchiveDraft());
-      setNotice('Gift lama ditambahkan ke Gift Archive dan tidak diputar otomatis. Pilih “Tampilkan lagi” saat ingin menayangkannya.');
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Gift lama gagal ditambahkan ke arsip.');
-    } finally {
-      setImportingArchiveGift(false);
     }
   };
 
@@ -653,40 +607,10 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
             ) : page === 'history' ? (
               <Card className="live-panel live-table-card">
                 <CardHeader header={<div><Caption1 className="live-section-kicker">GIFT ARCHIVE</Caption1><h2>Recent gifts</h2></div>} action={<Button appearance="secondary" onClick={() => void load()}>Refresh</Button>} />
-                <section className="live-archive-import" aria-label="Tambah gift lama ke Gift Archive">
-                  <div className="live-archive-import-copy">
-                    <strong>Tambah gift lama dari Tako</strong>
-                    <span>Masukkan detail gift yang sudah ada di Tako. Gift tersimpan di arsip tanpa langsung diputar.</span>
-                  </div>
-                  <form onSubmit={(event) => void importArchiveGift(event)}>
-                    <div className="live-archive-import-fields">
-                      <Field label="Nama pengirim">
-                        <Input required maxLength={120} value={archiveGiftDraft.gifterName}
-                          onChange={(_, data) => setArchiveGiftDraft((current) => ({ ...current, gifterName: data.value }))} />
-                      </Field>
-                      <Field label="Nama gift">
-                        <Input required maxLength={120} value={archiveGiftDraft.giftName}
-                          onChange={(_, data) => setArchiveGiftDraft((current) => ({ ...current, giftName: data.value }))} />
-                      </Field>
-                      <Field label="Jumlah (IDR)">
-                        <Input required type="number" min={1} step={1} value={archiveGiftDraft.amount}
-                          onChange={(_, data) => setArchiveGiftDraft((current) => ({ ...current, amount: data.value }))} />
-                      </Field>
-                      <Field label="Waktu diterima">
-                        <Input required type="datetime-local" value={archiveGiftDraft.timestamp}
-                          onChange={(_, data) => setArchiveGiftDraft((current) => ({ ...current, timestamp: data.value }))} />
-                      </Field>
-                      <Field label="Pesan">
-                        <Input maxLength={500} value={archiveGiftDraft.message}
-                          onChange={(_, data) => setArchiveGiftDraft((current) => ({ ...current, message: data.value }))} />
-                      </Field>
-                    </div>
-                    <Button appearance="secondary" type="submit" disabled={importingArchiveGift}>
-                      {importingArchiveGift ? 'Menyimpan…' : 'Tambah ke Gift Archive'}
-                    </Button>
-                  </form>
-                </section>
-                {gifts.length ? <GiftTable gifts={gifts} onReplay={replayGift} onToggleOverlay={setGiftOverlayVisibility} /> : <EmptyState title="No gifts yet" body="When your live receives gifts, they will be saved here." />}
+                <p className="live-archive-sync-note">
+                  Gift baru dari Tako masuk otomatis saat sinkronisasi aktif dan snippet Custom HTML terpasang di overlay alert. Riwayat gift lama tidak dapat ditarik otomatis dari Tako.
+                </p>
+                {gifts.length ? <GiftTable gifts={gifts} onReplay={replayGift} onToggleOverlay={setGiftOverlayVisibility} /> : <EmptyState title="Belum ada gift tersinkron" body="Aktifkan sinkronisasi Tako di Pengaturan dan pasang snippet Custom HTML pada overlay alert Tako agar gift baru masuk otomatis." />}
               </Card>
             ) : page === 'studio' ? (
               settings ? (

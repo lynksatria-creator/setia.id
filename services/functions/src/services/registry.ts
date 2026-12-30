@@ -362,23 +362,6 @@ export const services: ServiceRegistry = {
       getAccountData(accountId).queueGiftIds.set(queueItem.id, gift.id);
       return gift;
     },
-    archiveImport: async (accountId, input) => {
-      const { gifts } = getAccountData(accountId);
-      const gift: Gift = {
-        id: newId('gift'),
-        gifter: input.gifterName,
-        gift: input.giftName,
-        amount: input.amount,
-        timestamp: input.timestamp,
-        state: 'replay_available',
-        speechState: 'played',
-        message: input.message,
-        overlayVisible: false
-      };
-      gifts.push(gift);
-      gifts.sort((left, right) => left.timestamp.localeCompare(right.timestamp) || left.id.localeCompare(right.id));
-      return gift;
-    },
     replay: async (accountId, id) => {
       const { gifts, overlayReplayCounts, queueItems, queueGiftIds } = getAccountData(accountId);
       const gift = gifts.find((item) => item.id === id);

@@ -230,13 +230,6 @@ export const liveClient: ApiClient = {
     const result = await request<{ gifts: Parameters<typeof mapGift>[0][]; nextCursor: string | null }>(`/gifts/history${suffix}`);
     return { gifts: result.gifts.map(mapGift), nextCursor: result.nextCursor };
   },
-  importGiftToArchive: async (input) => {
-    const result = await request<{ gift: Parameters<typeof mapGift>[0] }>('/gifts/archive-import', {
-      method: 'POST',
-      body: JSON.stringify(input)
-    });
-    return mapGift(result.gift);
-  },
   ingestOverlayEvent: (event) => request<{ gift: Parameters<typeof mapGift>[0] }>('/gifts/overlay-event', {
     method: 'POST',
     body: JSON.stringify(event)

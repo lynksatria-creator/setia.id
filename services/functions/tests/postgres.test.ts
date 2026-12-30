@@ -66,19 +66,6 @@ describe('PostgreSQL service registry', () => {
       expect(queue.items).toHaveLength(1);
       await services.queue.update(accountId, queue.items[0].id, 'mark_read');
       expect((await services.queue.list(accountId)).items[0].state).toBe('played');
-      const archivedGift = await services.gifts.archiveImport(accountId, {
-        gifterName: 'Tri',
-        giftName: 'Hadiah Tako',
-        amount: 1000,
-        message: 'Hallo semua',
-        timestamp: '2026-12-30T11:39:00.000Z'
-      });
-      expect((await services.gifts.history(accountId, 10)).gifts).toEqual(
-        expect.arrayContaining([expect.objectContaining({
-          id: archivedGift.id, overlayVisible: false, speechState: 'played'
-        })])
-      );
-      expect((await services.queue.list(accountId)).items).toHaveLength(1);
 
       const token = await services.publicOverlay.getToken(accountId);
       await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({

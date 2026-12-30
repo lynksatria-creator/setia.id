@@ -124,10 +124,6 @@ export const giftEventSchema = z.object({
   gifterPicture: z.string().url().optional(),
   timestamp: z.string().datetime().optional()
 });
-export const giftArchiveImportSchema = giftEventSchema.extend({
-  giftName: z.string().trim().min(1).max(120),
-  timestamp: z.string().datetime()
-});
 export const takoOverlayEventSchema = z.object({
   token: z.string().min(40).max(100),
   event: giftEventSchema.extend({ amount: z.number().int().min(0) })
@@ -169,6 +165,5 @@ export type GiftOverlayVisibility = z.infer<typeof giftOverlayVisibilitySchema>;
 export type PlanSelection = z.infer<typeof planSelectionSchema>;
 export type CheckoutRequest = z.infer<typeof checkoutSchema>;
 export type GiftEventInput = z.infer<typeof giftEventSchema>;
-export type GiftArchiveImportInput = z.infer<typeof giftArchiveImportSchema>;
 export type AdminExtensionInput = z.infer<typeof adminExtensionSchema>;
 export type MidtransNotification = z.infer<typeof midtransNotificationSchema>;

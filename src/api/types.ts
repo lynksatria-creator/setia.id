@@ -171,7 +171,6 @@ export interface ApiClient {
   getCurrentSubscription(): Promise<Subscription>;
   getTodayGifts(): Promise<TodayGifts>;
   getGiftHistory(input?: { limit?: number; cursor?: string }): Promise<GiftHistory>;
-  importGiftToArchive(input: { gifterName: string; giftName: string; amount: number; message: string; timestamp: string }): Promise<GiftRecord>;
   ingestOverlayEvent(event: OverlayEvent): Promise<{ gift: GiftRecord }>;
   getQueue(): Promise<{ items: QueueItem[]; paused: boolean }>;
   updateQueue(id: string, action: QueueAction): Promise<{ item: QueueItem | null; queue: QueueItem[] }>;

@@ -745,26 +745,6 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         );
         return gift;
       }),
-      archiveImport: async (accountId, input) => {
-        const timestamp = new Date(input.timestamp);
-        const gift: Gift = {
-          id: newId('gift'),
-          gifter: input.gifterName,
-          gift: input.giftName,
-          amount: input.amount,
-          timestamp: timestamp.toISOString(),
-          state: 'replay_available',
-          speechState: 'played',
-          message: input.message,
-          overlayVisible: false
-        };
-        await pool.query(
-          `INSERT INTO gifts (id, account_id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state)
-           VALUES ($1, $2, $3, $4, $5, $6, 'replay_available', $7, false, 'played')`,
-          [gift.id, accountId, gift.gifter, gift.gift, gift.amount, timestamp, gift.message]
-        );
-        return gift;
-      },
       replay: async (accountId, id) => {
         const alert = await transaction(pool, async (client) => {
           const updated = await client.query(
