@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { api, getLiveOverlayWebhookUrl } from './index';
+import { api, getLiveOverlayWebhookUrl, getTakoOverlayEventUrl } from './index';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -8,6 +8,22 @@ afterEach(() => {
 
 test('builds an account-specific Tako webhook URL from the deployed same-origin API route', () => {
   expect(getLiveOverlayWebhookUrl('acct_123')).toBe(`${window.location.origin}/api/live/integrations/tako/webhook/acct_123`);
+});
+
+test('builds an account-specific Tako overlay event URL', () => {
+  expect(getTakoOverlayEventUrl('acct_123')).toBe(`${window.location.origin}/api/live/integrations/tako/overlay-event/acct_123`);
+});
+
+test('creates a dedicated Tako overlay token for the signed-in account', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ token: 'account-overlay-token' })));
+  vi.stubGlobal('fetch', fetchMock);
+  window.localStorage.setItem('setia-live-session', 'session-token');
+
+  await expect(api.createTakoOverlayToken()).resolves.toBe('account-overlay-token');
+  expect(fetchMock).toHaveBeenCalledWith('/api/live/integrations/tako/overlay-token', expect.objectContaining({
+    method: 'POST',
+    headers: expect.any(Headers)
+  }));
 });
 
 test('registers and signs in with a password while storing the authenticated creator session', async () => {

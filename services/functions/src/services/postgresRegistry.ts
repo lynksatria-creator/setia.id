@@ -9,7 +9,13 @@ import type {
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
 import { hashPassword, verifyPassword } from './passwords.js';
-import { isUuidAccountId, verifyTakoSignature } from './takoWebhook.js';
+import {
+  createTakoOverlayToken,
+  hashTakoOverlayToken,
+  isUuidAccountId,
+  verifyTakoOverlayToken as matchesTakoOverlayToken,
+  verifyTakoSignature
+} from './takoWebhook.js';
 
 const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
   free_trial: { id: 'free_trial', name: 'Free Trial', price: 0, durationMonths: 0, free: true },
@@ -30,7 +36,8 @@ const defaultSettings: CreatorSettings = {
   integration: {
     enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '',
     overlayUrl: '',
-    webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false
+    webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false,
+    overlayTokenConfigured: false
   },
   alertMusic: { tracks: [], rules: [] }
 };
@@ -85,7 +92,7 @@ function mapSettings(row: {
   overlay_position: 'top' | 'bottom'; muted_visual_alerts: boolean; wallpaper_url: string;
   public_message: string; integration_enabled: boolean; integration_provider: string;
   integration_webhook_url: string; integration_api_url: string; integration_overlay_url: string;
-  integration_api_key: string;
+  integration_api_key: string; integration_overlay_token_hash: string | null;
   overlay_appearance: CreatorSettings['overlay']['appearance'];
   alert_music: CreatorSettings['alertMusic'];
 }): CreatorSettings {
@@ -109,7 +116,8 @@ function mapSettings(row: {
       overlayUrl: row.integration_overlay_url,
       webhookToken: '',
       webhookTokenConfigured: Boolean(row.integration_api_key),
-      clearWebhookToken: false
+      clearWebhookToken: false,
+      overlayTokenConfigured: Boolean(row.integration_overlay_token_hash)
     },
     alertMusic: row.alert_music ?? { tracks: [], rules: [] }
   };
@@ -143,8 +151,9 @@ async function ensureSettings(db: Queryable, accountId: string): Promise<void> {
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
+        integration_overlay_token_hash,
         alert_music, overlay_appearance)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NULL, $16, $17)
      ON CONFLICT (account_id) DO NOTHING`,
     [
       accountId, defaultSettings.voice, defaultSettings.volume, defaultSettings.speechRate,
@@ -165,7 +174,7 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
     `SELECT voice, volume, speech_rate, incoming_paused, overlay_position,
             muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
             integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
-            alert_music, overlay_appearance
+            integration_overlay_token_hash, alert_music, overlay_appearance
      FROM creator_settings WHERE account_id = $1`,
     [accountId]
   );
@@ -873,6 +882,26 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         if (!integration?.integration_enabled || !integration.integration_api_key || !signature
           || !verifyTakoSignature(body, integration.integration_api_key, signature)) {
           throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako webhook signature');
+        }
+      },
+      createTakoOverlayToken: async (accountId) => {
+        const token = createTakoOverlayToken();
+        await ensureSettings(pool, accountId);
+        await pool.query(
+          `UPDATE creator_settings
+           SET integration_overlay_token_hash = $2, updated_at = now()
+           WHERE account_id = $1`,
+          [accountId, hashTakoOverlayToken(token)]
+        );
+        return token;
+      },
+      verifyTakoOverlayToken: async (accountId, token) => {
+        const result = await pool.query<{ integration_overlay_token_hash: string | null }>(
+          'SELECT integration_overlay_token_hash FROM creator_settings WHERE account_id = $1',
+          [accountId]
+        );
+        if (!matchesTakoOverlayToken(result.rows[0]?.integration_overlay_token_hash, token)) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako overlay token');
         }
       }
     },

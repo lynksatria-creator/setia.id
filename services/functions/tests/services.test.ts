@@ -259,4 +259,40 @@ describe('development service registry', () => {
     await expect(getServices().settings.verifyTakoWebhookSignature(user.id, body, signature))
       .rejects.toMatchObject({ statusCode: 401 });
   });
+
+  it('forwards Tako overlay events into only the matching account queue', async () => {
+    const { user } = await createVerifiedAccount(`tako-overlay-${crypto.randomUUID()}@example.com`);
+    const token = await getServices().settings.createTakoOverlayToken(user.id);
+    expect(token).toMatch(/^[\da-z_-]{43}$/i);
+    await expect(getServices().settings.get(user.id)).resolves.toMatchObject({
+      integration: { overlayTokenConfigured: true }
+    });
+    await expect(getServices().settings.verifyTakoOverlayToken(user.id, token)).resolves.toBeUndefined();
+    await expect(getServices().settings.verifyTakoOverlayToken(user.id, 'invalid-token'))
+      .rejects.toMatchObject({ statusCode: 401 });
+
+    const event = await getServices().gifts.receive(user.id, {
+      gifterName: 'Tako viewer',
+      giftName: 'Tako alert',
+      message: 'Terima kasih!',
+      amount: 1000,
+      timestamp: '2026-12-30T08:00:00.000Z'
+    });
+    await expect(getServices().queue.list(user.id)).resolves.toMatchObject({
+      items: [expect.objectContaining({
+        gifter: 'Tako viewer',
+        gift: 'Tako alert',
+        amount: 1000,
+        text: 'Terima kasih!',
+        state: 'queued'
+      })]
+    });
+
+    const rotatedToken = await getServices().settings.createTakoOverlayToken(user.id);
+    await expect(getServices().settings.verifyTakoOverlayToken(user.id, token))
+      .rejects.toMatchObject({ statusCode: 401 });
+    await expect(getServices().settings.verifyTakoOverlayToken(user.id, rotatedToken)).resolves.toBeUndefined();
+    await expect(getServices().queue.list('another-account')).resolves.toMatchObject({ items: [] });
+    expect(event.gifter).toBe('Tako viewer');
+  });
 });

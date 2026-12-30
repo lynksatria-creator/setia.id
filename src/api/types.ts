@@ -88,6 +88,7 @@ export interface CreatorSettings {
     webhookToken: string;
     webhookTokenConfigured: boolean;
     clearWebhookToken: boolean;
+    overlayTokenConfigured: boolean;
   };
   alertMusic: {
     tracks: AlertMusicTrack[];
@@ -154,6 +155,7 @@ export interface ApiClient {
   playQueueItem(id: string): Promise<GiftRecord>;
   testAlertToOverlay(): Promise<GiftRecord>;
   getSettings(): Promise<CreatorSettings>;
+  createTakoOverlayToken(): Promise<string>;
   uploadAlertMusic(file: File): Promise<AlertMusicTrack>;
   updateSettings(settings: CreatorSettings): Promise<CreatorSettings>;
   getPublicOverlayLink(): Promise<string>;

@@ -20,6 +20,10 @@ export function getLiveOverlayWebhookUrl(accountId: string): string {
   return new URL(`${baseUrl}/integrations/tako/webhook/${encodeURIComponent(accountId)}`, window.location.origin).toString();
 }
 
+export function getTakoOverlayEventUrl(accountId: string): string {
+  return new URL(`${baseUrl}/integrations/tako/overlay-event/${encodeURIComponent(accountId)}`, window.location.origin).toString();
+}
+
 function getAudioContentType(file: File): string {
   const supported = new Set(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/webm']);
   if (supported.has(file.type)) return file.type;
@@ -251,9 +255,14 @@ export const liveClient: ApiClient = {
         overlayUrl: settings.integration?.overlayUrl ?? '',
         webhookToken: settings.integration?.webhookToken ?? '',
         webhookTokenConfigured: settings.integration?.webhookTokenConfigured ?? false,
-        clearWebhookToken: false
+        clearWebhookToken: false,
+        overlayTokenConfigured: settings.integration?.overlayTokenConfigured ?? false
       }
     };
+  },
+  createTakoOverlayToken: async () => {
+    const result = await request<{ token: string }>('/integrations/tako/overlay-token', { method: 'POST' });
+    return result.token;
   },
   updateSettings: (settings) => request<{ settings: CreatorSettings }>('/settings', {
     method: 'PUT',

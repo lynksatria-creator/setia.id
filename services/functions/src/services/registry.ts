@@ -6,7 +6,12 @@ import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
 import { hashPassword, verifyPassword } from './passwords.js';
 import { createPostgresServices } from './postgresRegistry.js';
-import { verifyTakoSignature } from './takoWebhook.js';
+import {
+  createTakoOverlayToken,
+  hashTakoOverlayToken,
+  verifyTakoOverlayToken as matchesTakoOverlayToken,
+  verifyTakoSignature
+} from './takoWebhook.js';
 
 const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
   free_trial: { id: 'free_trial', name: 'Free Trial', price: 0, durationMonths: 0, free: true },
@@ -31,6 +36,7 @@ interface AccountData {
   gifts: Gift[];
   overlayReplayCounts: Map<string, number>;
   manualOverlayEvents: Gift[];
+  takoOverlayTokenHash: string | null;
 }
 const dataByAccount = new Map<string, AccountData>();
 const publicOverlayTokens = new Map<string, string>();
@@ -57,21 +63,23 @@ function getAccountData(accountId: string): AccountData {
           overlayUrl: '',
           webhookToken: '',
           webhookTokenConfigured: false,
-          clearWebhookToken: false
+          clearWebhookToken: false,
+          overlayTokenConfigured: false
         },
         alertMusic: { tracks: [], rules: [] }
       },
       queueItems: [],
       gifts: [],
       overlayReplayCounts: new Map(),
-      manualOverlayEvents: []
+      manualOverlayEvents: [],
+      takoOverlayTokenHash: null
     };
     dataByAccount.set(accountId, data);
   }
   return data;
 }
 
-function publicSettings(settings: CreatorSettings): CreatorSettings {
+function publicSettings(settings: CreatorSettings, overlayTokenConfigured = false): CreatorSettings {
   const integration = settings.integration;
   return {
     ...settings,
@@ -79,7 +87,8 @@ function publicSettings(settings: CreatorSettings): CreatorSettings {
       ...integration,
       webhookToken: '',
       webhookTokenConfigured: Boolean(integration.webhookToken),
-      clearWebhookToken: false
+      clearWebhookToken: false,
+      overlayTokenConfigured
     } : undefined
   };
 }
@@ -407,7 +416,10 @@ export const services: ServiceRegistry = {
     }
   },
   settings: {
-    get: async (accountId) => publicSettings(getAccountData(accountId).settings),
+    get: async (accountId) => {
+      const data = getAccountData(accountId);
+      return publicSettings(data.settings, Boolean(data.takoOverlayTokenHash));
+    },
     update: async (accountId, input) => {
       const accountData = getAccountData(accountId);
       const incoming = input.integration ?? accountData.settings.integration;
@@ -423,13 +435,23 @@ export const services: ServiceRegistry = {
           clearWebhookToken: false
         } : undefined
       };
-      return publicSettings(accountData.settings);
+      return publicSettings(accountData.settings, Boolean(accountData.takoOverlayTokenHash));
     },
     verifyTakoWebhookSignature: async (accountId, body, signature) => {
       const integration = getAccountData(accountId).settings.integration;
       if (!integration?.enabled || !integration.webhookToken || !signature
         || !verifyTakoSignature(body, integration.webhookToken, signature)) {
         throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako webhook signature');
+      }
+    },
+    createTakoOverlayToken: async (accountId) => {
+      const token = createTakoOverlayToken();
+      getAccountData(accountId).takoOverlayTokenHash = hashTakoOverlayToken(token);
+      return token;
+    },
+    verifyTakoOverlayToken: async (accountId, token) => {
+      if (!matchesTakoOverlayToken(getAccountData(accountId).takoOverlayTokenHash, token)) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Invalid Tako overlay token');
       }
     }
   },

@@ -45,7 +45,8 @@ export const settingsSchema = z.object({
     }, 'Enter a valid HTTPS Tako alert overlay URL.'),
     webhookToken: z.string().max(500).optional().default(''),
     webhookTokenConfigured: z.boolean().optional().default(false),
-    clearWebhookToken: z.boolean().optional().default(false)
+    clearWebhookToken: z.boolean().optional().default(false),
+    overlayTokenConfigured: z.boolean().optional().default(false)
   }).optional(),
   alertMusic: z.object({
     tracks: z.array(z.object({
@@ -87,6 +88,10 @@ export const giftEventSchema = z.object({
   formattedAmount: z.string().max(40).optional(),
   gifterPicture: z.string().url().optional(),
   timestamp: z.string().datetime().optional()
+});
+export const takoOverlayEventSchema = z.object({
+  token: z.string().min(40).max(100),
+  event: giftEventSchema.extend({ amount: z.number().int().min(0) })
 });
 export const takoPaymentCallbackSchema = z.object({
   event: z.literal('payment.success'),

@@ -39,6 +39,8 @@ export interface SettingsService {
   get(accountId: string): Promise<CreatorSettings>;
   update(accountId: string, input: CreatorSettings): Promise<CreatorSettings>;
   verifyTakoWebhookSignature(accountId: string, body: string, signature: string | null): Promise<void>;
+  createTakoOverlayToken(accountId: string): Promise<string>;
+  verifyTakoOverlayToken(accountId: string, token: string): Promise<void>;
 }
 
 export interface PublicOverlayService {

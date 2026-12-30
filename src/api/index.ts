@@ -1,7 +1,7 @@
 import type { ApiClient } from './types';
 import { liveClient } from './liveClient';
 
-export { getLiveOverlayWebhookUrl } from './liveClient';
+export { getLiveOverlayWebhookUrl, getTakoOverlayEventUrl } from './liveClient';
 
 export const api: ApiClient = liveClient;
 export const signOutUser = (): void => {

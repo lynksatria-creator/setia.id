@@ -148,6 +148,11 @@ test('retries checkout for the pending subscription instead of only reloading pl
 });
 
 test('shows the account-specific webhook URL and masked Tako token setting', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'user' };
   window.localStorage.setItem('setia-live-session', 'session-token');
   window.localStorage.setItem('setia-live-user', JSON.stringify(user));
@@ -174,12 +179,16 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
           overlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key',
           webhookToken: '',
           webhookTokenConfigured: true,
-          clearWebhookToken: false
+          clearWebhookToken: false,
+          overlayTokenConfigured: false
         },
         alertMusic: { tracks: [], rules: [] }
       } }));
     }
     if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'public-overlay-token' }));
+    if (path === '/api/live/integrations/tako/overlay-token') {
+      return new Response(JSON.stringify({ token: 'test-overlay-token-0123456789012345678901234567890123456789' }));
+    }
     return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
   }));
 
@@ -208,6 +217,16 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   expect(liveOverlayLinks).toHaveLength(14);
   expect(liveOverlayLinks[0].getAttribute('href'))
     .toBe('https://tako.id/c/Nengsyelfioktora/overlay-control');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Buat kode integrasi' }));
+  const generatedCode = await screen.findByLabelText('Kode Custom HTML untuk Tako') as HTMLTextAreaElement;
+  expect(generatedCode.value).toContain('{{gifterName}}');
+  expect(generatedCode.value).toContain('{{message}}');
+  expect(generatedCode.value).toContain('{{amount}}');
+  expect(generatedCode.value).toContain('{{formattedAmount}}');
+  expect(generatedCode.value).toContain('{{gifterPicture}}');
+  expect(generatedCode.value).toContain('{{timestamp}}');
+  expect(generatedCode.value).toContain('/api/live/integrations/tako/overlay-event/00000000-0000-4000-8000-000000000001');
 
   fireEvent.click(screen.getByRole('button', { name: 'Hapus link overlay Tako' }));
   await waitFor(() => {

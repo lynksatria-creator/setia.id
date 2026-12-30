@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { giftEventSchema, takoPaymentCallbackSchema } from '../../../shared/schemas/validation.js';
 
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -17,6 +17,21 @@ export function verifyTakoSignature(body: string, token: string, signature: stri
   const expected = createHmac('sha256', token).update(body, 'utf8').digest();
   const received = Buffer.from(signature, 'hex');
   return received.length === expected.length && timingSafeEqual(expected, received);
+}
+
+export function createTakoOverlayToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+export function hashTakoOverlayToken(token: string): string {
+  return createHash('sha256').update(token, 'utf8').digest('hex');
+}
+
+export function verifyTakoOverlayToken(storedHash: string | null | undefined, token: string): boolean {
+  if (!storedHash || !/^[\da-f]{64}$/i.test(storedHash) || !/^[\da-z_-]{43}$/i.test(token)) return false;
+  const expected = Buffer.from(storedHash, 'hex');
+  const actual = Buffer.from(hashTakoOverlayToken(token), 'hex');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
 export function mapTakoWebhookPayload(body: unknown) {

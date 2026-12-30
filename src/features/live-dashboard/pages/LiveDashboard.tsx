@@ -12,7 +12,7 @@ import {
   HomeRegular, MicRegular, PauseRegular, PlayRegular, SettingsRegular, SkipForward30Regular,
   VideoRegular
 } from '@fluentui/react-icons';
-import { api, getLiveOverlayWebhookUrl, signOutUser } from '../../../api';
+import { api, getLiveOverlayWebhookUrl, getTakoOverlayEventUrl, signOutUser } from '../../../api';
 import { readThemeBackground, saveThemeBackground, uploadedBackgroundKey } from '../themeStorage';
 import type {
   AdminAccount, AlertMusicRule, AlertMusicTrack, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
@@ -102,6 +102,53 @@ function getTakoOverlayUrl(value: string): string {
   } catch {
     return '';
   }
+}
+
+function createTakoOverlayHtml(endpoint: string, token: string): string {
+  const endpointLiteral = JSON.stringify(endpoint);
+  const tokenLiteral = JSON.stringify(token);
+  return `<template id="allert-tako-event-data">
+  <span class="allert-gifter-name">{{gifterName}}</span>
+  <span class="allert-message">{{message}}</span>
+  <span class="allert-amount">{{amount}}</span>
+  <span class="allert-formatted-amount">{{formattedAmount}}</span>
+  <span class="allert-gifter-picture">{{gifterPicture}}</span>
+  <span class="allert-timestamp">{{timestamp}}</span>
+</template>
+<script>
+(() => {
+  const template = document.getElementById('allert-tako-event-data');
+  if (!template) return;
+  const read = (selector) => template.content.querySelector(selector)?.textContent?.trim() ?? '';
+  const rawAmount = read('.allert-amount').replace(/[^\\d]/g, '');
+  const parsedAmount = Number(rawAmount);
+  const rawTimestamp = Date.parse(read('.allert-timestamp'));
+  const event: {
+    gifterName: string;
+    giftName: string;
+    message: string;
+    amount: number;
+    formattedAmount: string | undefined;
+    timestamp: string;
+    gifterPicture?: string;
+  } = {
+    gifterName: read('.allert-gifter-name') || 'Tako supporter',
+    giftName: 'Tako alert',
+    message: read('.allert-message'),
+    amount: Number.isSafeInteger(parsedAmount) ? parsedAmount : 0,
+    formattedAmount: read('.allert-formatted-amount') || undefined,
+    timestamp: Number.isFinite(rawTimestamp) ? new Date(rawTimestamp).toISOString() : new Date().toISOString()
+  };
+  const picture = read('.allert-gifter-picture');
+  if (/^https?:\\/\\//i.test(picture)) event.gifterPicture = picture;
+  fetch(${endpointLiteral}, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify({ token: ${tokenLiteral}, event })
+  }).catch((error) => console.error('[Allert] Event Tako gagal dikirim:', error));
+})();
+</script>`;
 }
 
 export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPage?: PageKey }) {
@@ -701,6 +748,9 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [musicError, setMusicError] = useState('');
   const [uploadingMusic, setUploadingMusic] = useState(false);
+  const [takoOverlayHtml, setTakoOverlayHtml] = useState('');
+  const [creatingTakoOverlayToken, setCreatingTakoOverlayToken] = useState(false);
+  const [takoOverlayError, setTakoOverlayError] = useState('');
   const webhookUrl = getLiveOverlayWebhookUrl(accountId);
   const integration = {
     enabled: false,
@@ -710,6 +760,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
     webhookToken: '',
     webhookTokenConfigured: false,
     clearWebhookToken: false,
+    overlayTokenConfigured: false,
     ...settings.integration,
     webhookUrl
   };
@@ -756,6 +807,18 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
       setYoutubeUrl('');
     } catch (caught) {
       setMusicError(caught instanceof Error ? caught.message : 'Link YouTube tidak valid.');
+    }
+  };
+  const createTakoOverlayCode = async () => {
+    setCreatingTakoOverlayToken(true);
+    setTakoOverlayError('');
+    try {
+      const token = await api.createTakoOverlayToken();
+      setTakoOverlayHtml(createTakoOverlayHtml(getTakoOverlayEventUrl(accountId), token));
+    } catch (caught) {
+      setTakoOverlayError(caught instanceof Error ? caught.message : 'Kode integrasi Tako gagal dibuat.');
+    } finally {
+      setCreatingTakoOverlayToken(false);
     }
   };
 
@@ -875,6 +938,22 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
       <Input value={settings.overlay.publicMessage} maxLength={500} placeholder="Tulis pesan yang ingin ditampilkan" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, publicMessage: data.value } })} />
     </Field>
     <div className="live-integration">
+      <section className="live-tako-forward-setup" aria-label="Teruskan event Tako ke antrean Allert">
+        <div>
+          <Caption1 className="live-section-kicker">TAKO CUSTOM HTML</Caption1>
+          <h2>Teruskan event Tako ke antrean Allert</h2>
+          <p>Buat kode lalu tempel seluruhnya pada Custom HTML overlay alert di Tako. Setiap event yang dirender oleh overlay itu akan dikirim ke antrean akun ini. Membuat kode baru akan menonaktifkan kode sebelumnya.</p>
+        </div>
+        <Button appearance="primary" disabled={creatingTakoOverlayToken} onClick={() => void createTakoOverlayCode()}>
+          {creatingTakoOverlayToken ? 'Membuat kode…' : integration.overlayTokenConfigured ? 'Buat ulang kode integrasi' : 'Buat kode integrasi'}
+        </Button>
+        {takoOverlayError && <MessageBar intent="error"><MessageBarBody>{takoOverlayError}</MessageBarBody></MessageBar>}
+        {integration.overlayTokenConfigured && !takoOverlayHtml && <Caption1>Token integrasi sudah aktif. Membuat kode baru akan merotasi token dan membuat snippet lama berhenti bekerja.</Caption1>}
+        {takoOverlayHtml && <Field label="Kode Custom HTML untuk Tako" hint="Salin seluruh kode ini dan tempel ke pengaturan Custom HTML overlay Tako. Simpan/publikasikan overlay agar event berikutnya masuk ke antrean.">
+          <textarea aria-label="Kode Custom HTML untuk Tako" className="live-link-paste" readOnly value={takoOverlayHtml} />
+          <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(takoOverlayHtml)}>Salin kode integrasi</Button>
+        </Field>}
+      </section>
       <div>
         <Caption1 className="live-section-kicker">TAKO / OPEN API</Caption1>
         <h2>Callback API Key Tako</h2>

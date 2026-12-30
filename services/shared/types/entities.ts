@@ -65,6 +65,7 @@ export interface CreatorSettings {
     webhookToken: string;
     webhookTokenConfigured: boolean;
     clearWebhookToken: boolean;
+    overlayTokenConfigured: boolean;
   };
   alertMusic: {
     tracks: AlertMusicTrack[];
