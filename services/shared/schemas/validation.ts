@@ -67,6 +67,14 @@ export const audioUploadSchema = z.object({
   contentType: z.enum(['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/ogg', 'audio/webm']),
   contentBase64: z.string().min(1).max(11_200_000)
 });
+export const studioVideoUploadSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  contentType: z.enum(['video/mp4', 'video/webm']),
+  contentBase64: z.string().min(4).max(35_000_000).regex(
+    /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
+    'Video content must be valid base64.'
+  )
+});
 export const queueActionSchema = z.object({
   action: z.enum(['pause', 'resume', 'repeat', 'skip', 'mark_read'])
 });
@@ -124,6 +132,7 @@ export type Registration = z.infer<typeof registrationSchema>;
 export type PasswordLogin = z.infer<typeof passwordLoginSchema>;
 export type CreatorSettingsInput = z.infer<typeof settingsSchema>;
 export type AudioUploadInput = z.infer<typeof audioUploadSchema>;
+export type StudioVideoUploadInput = z.infer<typeof studioVideoUploadSchema>;
 export type QueueAction = z.infer<typeof queueActionSchema>;
 export type GiftOverlayVisibility = z.infer<typeof giftOverlayVisibilitySchema>;
 export type PlanSelection = z.infer<typeof planSelectionSchema>;

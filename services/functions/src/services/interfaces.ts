@@ -1,5 +1,5 @@
 import type {
-  Account, AlertMusicTrack, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
+  Account, AlertMusicTrack, CreatorSettings, Gift, QueueItem, SessionUser, StudioVideoClip, Subscription,
   SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId
 } from '../../../shared/types/entities.js';
 
@@ -61,6 +61,13 @@ export interface AudioService {
   upload(accountId: string, input: { name: string; contentType: string; contentBase64: string }): Promise<AlertMusicTrack>;
 }
 
+export interface StudioVideoService {
+  list(accountId: string): Promise<StudioVideoClip[]>;
+  upload(accountId: string, input: { name: string; contentType: 'video/mp4' | 'video/webm'; contentBase64: string }): Promise<StudioVideoClip>;
+  read(accountId: string, id: string): Promise<{ clip: StudioVideoClip; data: Buffer }>;
+  remove(accountId: string, id: string): Promise<void>;
+}
+
 export interface ServiceRegistry {
   auth: AuthService;
   subscriptions: SubscriptionService;
@@ -68,6 +75,7 @@ export interface ServiceRegistry {
   queue: QueueService;
   settings: SettingsService;
   audio: AudioService;
+  videos: StudioVideoService;
   publicOverlay: PublicOverlayService;
   healthCheck(): Promise<{ database: boolean; storage: boolean }>;
 }

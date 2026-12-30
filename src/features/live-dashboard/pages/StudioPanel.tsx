@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card, CardHeader, Caption1, Select, Switch } from '@fluentui/react-components';
-import type { CreatorSettings } from '../../../api';
+import { api } from '../../../api';
+import type { CreatorSettings, StudioVideoClip } from '../../../api';
 import { takoRunningTextUrl } from '../takoOverlays';
 import './studio-panel.css';
 
@@ -14,6 +15,7 @@ interface StudioSource {
   enabled: boolean;
   stream?: MediaStream;
   objectUrl?: string;
+  videoId?: string;
 }
 
 interface StudioPanelProps {
@@ -54,11 +56,23 @@ export default function StudioPanel({
   const [sources, setSources] = useState<StudioSource[]>([]);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [videoVolume, setVideoVolume] = useState(70);
+  const [videos, setVideos] = useState<StudioVideoClip[]>([]);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [error, setError] = useState('');
+  const videoStorageBytes = videos.reduce((total, video) => total + video.sizeBytes, 0);
   const fileInput = useRef<HTMLInputElement>(null);
   const sourcesRef = useRef(sources);
 
   useEffect(() => { sourcesRef.current = sources; }, [sources]);
+  useEffect(() => {
+    let active = true;
+    void api.getStudioVideos().then((items) => {
+      if (active) setVideos(items);
+    }).catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'Galeri video gagal dimuat.');
+    });
+    return () => { active = false; };
+  }, []);
   useEffect(() => () => {
     sourcesRef.current.forEach((source) => {
       source.stream?.getTracks().forEach((track) => track.stop());
@@ -115,22 +129,44 @@ export default function StudioPanel({
 
   const addVideoFile = (file: File | undefined) => {
     if (!file) return;
-    if (!file.type.startsWith('video/')) {
-      setError('Pilih file video yang didukung browser.');
-      return;
-    }
+    setError('');
+    setUploadingVideo(true);
+    void api.uploadStudioVideo(file).then((video) => {
+      setVideos((current) => [video, ...current.filter((item) => item.id !== video.id)]);
+    }).catch((caught) => {
+      setError(caught instanceof Error ? caught.message : 'File video gagal diunggah.');
+    }).finally(() => setUploadingVideo(false));
+  };
+
+  const playVideo = async (video: StudioVideoClip) => {
+    setError('');
     try {
-      const objectUrl = URL.createObjectURL(file);
-      setSources((current) => [...current, {
+      const blob = await api.getStudioVideo(video.id);
+      const objectUrl = URL.createObjectURL(blob);
+      const source: StudioSource = {
         id: crypto.randomUUID(),
         type: 'video',
-        label: file.name,
+        label: video.name,
         enabled: true,
-        objectUrl
-      }]);
-      setError('');
+        objectUrl,
+        videoId: video.id
+      };
+      sourcesRef.current.filter((item) => item.videoId === video.id).forEach(releaseSource);
+      setSources((current) => [...current.filter((item) => item.videoId !== video.id), source]);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'File video gagal dibuka.');
+      setError(caught instanceof Error ? caught.message : `Video "${video.name}" gagal dimuat.`);
+    }
+  };
+
+  const deleteVideo = async (video: StudioVideoClip) => {
+    setError('');
+    try {
+      await api.deleteStudioVideo(video.id);
+      sourcesRef.current.filter((item) => item.videoId === video.id).forEach(releaseSource);
+      setSources((current) => current.filter((item) => item.videoId !== video.id));
+      setVideos((current) => current.filter((item) => item.id !== video.id));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : `Video "${video.name}" gagal dihapus.`);
     }
   };
 
@@ -224,7 +260,7 @@ export default function StudioPanel({
                 <article className={`studio-source-preview studio-source-${source.type}`} key={source.id}>
                   <header>{source.label}</header>
                   {source.type === 'video' && source.objectUrl
-                    ? <video src={source.objectUrl} controls autoPlay loop playsInline
+                    ? <video src={source.objectUrl} controls autoPlay playsInline
                       muted={!audioEnabled} volume={videoVolume / 100}
                       onError={() => setError(`Video "${source.label}" gagal diputar.`)} />
                     : source.stream && (source.type === 'camera' || source.type === 'screen')
@@ -246,19 +282,39 @@ export default function StudioPanel({
         <Card className="studio-sources">
           <CardHeader header={<div><Caption1 className="live-section-kicker">SOURCES</Caption1><h2>Sumber</h2></div>} />
           <div className="studio-add-source">
-            <Button appearance="secondary" onClick={() => fileInput.current?.click()}>Tambah video</Button>
+            <Button appearance="secondary" disabled={uploadingVideo} onClick={() => fileInput.current?.click()}>
+              {uploadingVideo ? 'Mengunggah video…' : 'Upload video'}
+            </Button>
             <Button appearance="secondary" onClick={() => void addCaptureSource('camera')}>Tambah kamera</Button>
             <Button appearance="secondary" onClick={() => void addCaptureSource('screen')}>Bagikan layar</Button>
             <Button appearance="secondary" onClick={() => void addCaptureSource('microphone')}>Tambah mikrofon</Button>
             <Button appearance="subtle" onClick={() => addStaticSource('allert')}>Alert Allert</Button>
             <Button appearance="subtle" onClick={() => addStaticSource('tako-alert')}>Alert Tako</Button>
             <Button appearance="subtle" onClick={() => addStaticSource('running-text')}>Running Text</Button>
-            <input ref={fileInput} className="studio-file-input" type="file" accept="video/*" aria-label="Pilih video"
+            <input ref={fileInput} className="studio-file-input" type="file" accept="video/mp4,video/webm,.mp4,.webm" aria-label="Pilih video untuk diunggah"
               onChange={(event) => {
                 addVideoFile(event.currentTarget.files?.[0]);
                 event.currentTarget.value = '';
               }} />
           </div>
+          <section className="studio-video-library" aria-label="Galeri video">
+            <div className="studio-video-library-heading">
+              <strong>Galeri video</strong>
+              <span>MP4/WebM · maks. 25 MB per video · {(videoStorageBytes / (1024 * 1024)).toFixed(1)} / 100 MB</span>
+            </div>
+            {videos.length
+              ? <ul className="studio-video-list">
+                {videos.map((video) => (
+                  <li key={video.id}>
+                    <div><strong>{video.name}</strong><span>{(video.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span></div>
+                    <Button appearance="secondary" size="small" onClick={() => void playVideo(video)}>Putar</Button>
+                    <Button appearance="subtle" size="small" aria-label={`Hapus video ${video.name}`}
+                      onClick={() => void deleteVideo(video)}>Hapus</Button>
+                  </li>
+                ))}
+              </ul>
+              : <p className="studio-empty-sources">Belum ada video tersimpan. Upload MP4 atau WebM, lalu tekan Putar.</p>}
+          </section>
           {error && <p className="studio-error" role="alert">{error}</p>}
           {sources.length === 0
             ? <p className="studio-empty-sources">Belum ada sumber. Pilih sumber di atas untuk mulai melihat pratinjau.</p>
@@ -271,7 +327,7 @@ export default function StudioPanel({
                 </li>
               ))}
             </ul>}
-          <p className="studio-disclaimer">Kamera, layar, mikrofon, dan file video hanya dipratinjau di dashboard. Untuk memasukkannya ke siaran, tambahkan sumber langsung di TikTok LIVE Studio. File video tidak diunggah ke server.</p>
+          <p className="studio-disclaimer">Video yang diunggah tersimpan di akun dan dapat diputar manual di pratinjau Allert. Video tidak otomatis dipicu oleh gift atau dikirim ke siaran. Kamera, layar, dan mikrofon tetap hanya dipratinjau di dashboard.</p>
         </Card>
       </section>
     </div>

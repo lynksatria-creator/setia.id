@@ -110,7 +110,7 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   });
 });
 
-test('previews local video and alert sources in the control studio', async () => {
+test('uploads a studio video to the account gallery, plays it, and removes it', async () => {
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
     unobserve() {}
@@ -139,8 +139,18 @@ test('previews local video and alert sources in the control studio', async () =>
     alertMusic: { tracks: [], rules: [] }
   };
   const settingsUpdates: Array<Record<string, unknown>> = [];
+  const uploadedVideo = {
+    id: '00000000-0000-4000-8000-000000000123',
+    name: 'intro.mp4',
+    contentType: 'video/mp4',
+    sizeBytes: 5,
+    createdAt: '2026-12-29T16:00:00.000Z'
+  };
+  const requests: Array<{ path: string; method: string }> = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), window.location.origin).pathname;
+    const method = init?.method ?? 'GET';
+    requests.push({ path, method });
     if (path === '/api/live/subscriptions/current') {
       return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
     }
@@ -152,10 +162,21 @@ test('previews local video and alert sources in the control studio', async () =>
       }
       return new Response(JSON.stringify({ settings }));
     }
+    if (path === '/api/live/studio/videos' && method === 'POST') {
+      return new Response(JSON.stringify({ video: uploadedVideo }), { status: 201 });
+    }
+    if (path === '/api/live/studio/videos') return new Response(JSON.stringify({ videos: [] }));
+    if (path === `/api/live/studio/videos/${uploadedVideo.id}` && method === 'GET') {
+      return new Response(new Blob(['video'], { type: 'video/mp4' }));
+    }
+    if (path === `/api/live/studio/videos/${uploadedVideo.id}` && method === 'DELETE') {
+      return new Response(JSON.stringify({ deleted: true }));
+    }
     if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'studio-overlay-token' }));
     return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
   }));
   const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:studio-video');
+  const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
 
   render(<LiveDashboard initialPage="studio" />);
 
@@ -169,16 +190,28 @@ test('previews local video and alert sources in the control studio', async () =>
 
   fireEvent.change(screen.getByLabelText('Animasi pratinjau'), { target: { value: 'pulse' } });
   expect(document.querySelector('.live-shell')?.className).toContain('live-animation-pulse');
-  fireEvent.change(screen.getByLabelText('Pilih video'), {
+  fireEvent.change(screen.getByLabelText('Pilih video untuk diunggah'), {
     target: { files: [new File(['video'], 'intro.mp4', { type: 'video/mp4' })] }
   });
-  expect(await screen.findAllByText('intro.mp4')).toHaveLength(2);
-  expect(createObjectUrl).toHaveBeenCalledOnce();
+  expect(await screen.findByText('intro.mp4')).toBeDefined();
+  await waitFor(() => {
+    expect(requests).toContainEqual({ path: '/api/live/studio/videos', method: 'POST' });
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Putar' }));
+  await waitFor(() => expect(createObjectUrl).toHaveBeenCalledOnce());
+  expect(requests).toContainEqual({ path: `/api/live/studio/videos/${uploadedVideo.id}`, method: 'GET' });
 
   fireEvent.click(screen.getByRole('button', { name: 'Alert Allert' }));
   expect(await screen.findByTitle('Pratinjau alert Allert')).toBeDefined();
   expect(screen.getByText(/hanya dipratinjau di dashboard/)).toBeDefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Hapus video intro.mp4' }));
+  await waitFor(() => {
+    expect(requests).toContainEqual({ path: `/api/live/studio/videos/${uploadedVideo.id}`, method: 'DELETE' });
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:studio-video');
+  });
+  expect(screen.queryByText('intro.mp4')).toBeNull();
   createObjectUrl.mockRestore();
+  revokeObjectUrl.mockRestore();
 });
 
 test('retries checkout for the pending subscription instead of only reloading plans', async () => {

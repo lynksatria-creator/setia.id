@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AppError } from '../errors/AppError.js';
 import { config, isDevelopment } from '../config.js';
-import type { Account, CreatorSettings, Gift, QueueItem, SessionUser, Subscription, SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId } from '../../../shared/types/entities.js';
+import type { Account, CreatorSettings, Gift, QueueItem, SessionUser, StudioVideoClip, Subscription, SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
 import { deliverOtp } from './otpDelivery.js';
 import { hashPassword, verifyPassword } from './passwords.js';
@@ -43,6 +43,9 @@ const dataByAccount = new Map<string, AccountData>();
 const publicOverlayTokens = new Map<string, string>();
 const accountsByPublicOverlayToken = new Map<string, string>();
 const audioTracks = new Map<string, { accountId: string; contentType: string; data: Buffer }>();
+const studioVideos = new Map<string, { accountId: string; clip: StudioVideoClip; data: Buffer }>();
+const maxStudioVideoBytes = 25 * 1024 * 1024;
+const maxAccountStudioVideoBytes = 100 * 1024 * 1024;
 function getAccountData(accountId: string): AccountData {
   let data = dataByAccount.get(accountId);
   if (!data) {
@@ -486,6 +489,43 @@ export const services: ServiceRegistry = {
       const id = randomUUID();
       audioTracks.set(id, { accountId, contentType: input.contentType, data });
       return { id, name: input.name, source: 'upload', contentType: input.contentType };
+    }
+  },
+  videos: {
+    list: async (accountId) => Array.from(studioVideos.values())
+      .filter((video) => video.accountId === accountId)
+      .map(({ clip }) => clip)
+      .sort((first, second) => second.createdAt.localeCompare(first.createdAt)),
+    upload: async (accountId, input) => {
+      const data = Buffer.from(input.contentBase64, 'base64');
+      if (!data.length || data.length > maxStudioVideoBytes) {
+        throw new AppError(413, 'BAD_REQUEST', 'Video harus berukuran maksimal 25 MB.');
+      }
+      const usedBytes = Array.from(studioVideos.values())
+        .filter((video) => video.accountId === accountId)
+        .reduce((total, video) => total + video.clip.sizeBytes, 0);
+      if (usedBytes + data.length > maxAccountStudioVideoBytes) {
+        throw new AppError(413, 'BAD_REQUEST', 'Penyimpanan video akun maksimal 100 MB. Hapus video lama sebelum mengunggah lagi.');
+      }
+      const clip: StudioVideoClip = {
+        id: randomUUID(),
+        name: input.name,
+        contentType: input.contentType,
+        sizeBytes: data.length,
+        createdAt: new Date().toISOString()
+      };
+      studioVideos.set(clip.id, { accountId, clip, data });
+      return clip;
+    },
+    read: async (accountId, id) => {
+      const video = studioVideos.get(id);
+      if (!video || video.accountId !== accountId) throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
+      return { clip: video.clip, data: video.data };
+    },
+    remove: async (accountId, id) => {
+      const video = studioVideos.get(id);
+      if (!video || video.accountId !== accountId) throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
+      studioVideos.delete(id);
     }
   },
   publicOverlay: {

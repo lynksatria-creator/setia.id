@@ -92,6 +92,14 @@ export interface AlertMusicRule {
   trackId: string;
 }
 
+export interface StudioVideoClip {
+  id: string;
+  name: string;
+  contentType: 'video/mp4' | 'video/webm';
+  sizeBytes: number;
+  createdAt: string;
+}
+
 export interface QueueItem {
   id: string;
   gifter: string;

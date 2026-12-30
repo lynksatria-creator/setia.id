@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { settingsSchema, takoPaymentCallbackSchema } from '../../shared/schemas/validation.js';
+import { settingsSchema, studioVideoUploadSchema, takoPaymentCallbackSchema } from '../../shared/schemas/validation.js';
 
 const settings = {
   voice: 'Indonesian Clara',
@@ -65,4 +65,22 @@ test('rejects Tako callbacks without a successful payment or related gift identi
   };
 
   expect(takoPaymentCallbackSchema.safeParse(callback).success).toBe(false);
+});
+
+test('accepts only supported video content types and valid base64 uploads', () => {
+  expect(studioVideoUploadSchema.safeParse({
+    name: 'intro.mp4',
+    contentType: 'video/mp4',
+    contentBase64: Buffer.from('video').toString('base64')
+  }).success).toBe(true);
+  expect(studioVideoUploadSchema.safeParse({
+    name: 'intro.avi',
+    contentType: 'video/x-msvideo',
+    contentBase64: Buffer.from('video').toString('base64')
+  }).success).toBe(false);
+  expect(studioVideoUploadSchema.safeParse({
+    name: 'intro.mp4',
+    contentType: 'video/mp4',
+    contentBase64: 'not base64!'
+  }).success).toBe(false);
 });

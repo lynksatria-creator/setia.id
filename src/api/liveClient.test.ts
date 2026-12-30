@@ -162,3 +162,38 @@ test('plays a selected queue item on the public overlay', async () => {
     method: 'POST'
   }));
 });
+
+test('uploads, plays, and deletes a video through the authenticated studio API', async () => {
+  const clip = {
+    id: '00000000-0000-4000-8000-000000000123',
+    name: 'intro.mp4',
+    contentType: 'video/mp4',
+    sizeBytes: 5,
+    createdAt: '2026-12-29T16:00:00.000Z'
+  };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ video: clip }), { status: 201 }))
+    .mockResolvedValueOnce(new Response(new Blob(['video'], { type: 'video/mp4' })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ deleted: true })));
+  vi.stubGlobal('fetch', fetchMock);
+  window.localStorage.setItem('setia-live-session', 'session-token');
+
+  await expect(api.uploadStudioVideo(new File(['video'], 'intro.mp4', { type: 'video/mp4' })))
+    .resolves.toEqual(clip);
+  const uploadCall = fetchMock.mock.calls[0];
+  const uploadOptions = uploadCall[1] as RequestInit;
+  expect(uploadCall[0]).toBe('/api/live/studio/videos');
+  expect(new Headers(uploadOptions.headers).get('authorization')).toBe('Bearer session-token');
+  expect(JSON.parse(String(uploadOptions.body))).toEqual({
+    name: 'intro.mp4',
+    contentType: 'video/mp4',
+    contentBase64: 'dmlkZW8='
+  });
+
+  await expect(api.getStudioVideo(clip.id)).resolves.toBeInstanceOf(Blob);
+  expect(fetchMock.mock.calls[1][0]).toBe(`/api/live/studio/videos/${clip.id}`);
+  expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get('authorization')).toBe('Bearer session-token');
+  await expect(api.deleteStudioVideo(clip.id)).resolves.toBeUndefined();
+  expect(fetchMock.mock.calls[2][0]).toBe(`/api/live/studio/videos/${clip.id}`);
+  expect(fetchMock.mock.calls[2][1]?.method).toBe('DELETE');
+});

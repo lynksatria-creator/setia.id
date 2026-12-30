@@ -222,6 +222,25 @@ describe('development service registry', () => {
     await expect(getServices().publicOverlay.getMusicTrack(token, crypto.randomUUID())).rejects.toMatchObject({ statusCode: 404 });
   });
 
+  it('stores studio videos per account and enforces ownership for playback and deletion', async () => {
+    const first = await createVerifiedAccount(`studio-video-${crypto.randomUUID()}@example.com`);
+    const second = await createVerifiedAccount(`studio-video-${crypto.randomUUID()}@example.com`);
+    const videoBytes = Buffer.from('video bytes');
+    const clip = await getServices().videos.upload(first.user.id, {
+      name: 'intro.mp4',
+      contentType: 'video/mp4',
+      contentBase64: videoBytes.toString('base64')
+    });
+
+    await expect(getServices().videos.list(first.user.id)).resolves.toEqual([clip]);
+    await expect(getServices().videos.list(second.user.id)).resolves.toEqual([]);
+    await expect(getServices().videos.read(first.user.id, clip.id)).resolves.toEqual({ clip, data: videoBytes });
+    await expect(getServices().videos.read(second.user.id, clip.id)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(getServices().videos.remove(second.user.id, clip.id)).rejects.toMatchObject({ statusCode: 404 });
+    await getServices().videos.remove(first.user.id, clip.id);
+    await expect(getServices().videos.read(first.user.id, clip.id)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
   it('keeps Tako webhook tokens private and validates signatures only while enabled', async () => {
     const email = `tako-${crypto.randomUUID()}@example.com`;
     const { user } = await createVerifiedAccount(email);

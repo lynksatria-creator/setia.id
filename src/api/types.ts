@@ -16,6 +16,14 @@ export interface AlertMusicRule {
   trackId: string;
 }
 
+export interface StudioVideoClip {
+  id: string;
+  name: string;
+  contentType: 'video/mp4' | 'video/webm';
+  sizeBytes: number;
+  createdAt: string;
+}
+
 export interface OverlayAppearance {
   width: number;
   textSize: number;
@@ -158,6 +166,10 @@ export interface ApiClient {
   getSettings(): Promise<CreatorSettings>;
   createTakoOverlayToken(): Promise<string>;
   uploadAlertMusic(file: File): Promise<AlertMusicTrack>;
+  getStudioVideos(): Promise<StudioVideoClip[]>;
+  uploadStudioVideo(file: File): Promise<StudioVideoClip>;
+  getStudioVideo(id: string): Promise<Blob>;
+  deleteStudioVideo(id: string): Promise<void>;
   updateSettings(settings: CreatorSettings): Promise<CreatorSettings>;
   getPublicOverlayLink(): Promise<string>;
   getPublicOverlayData(token: string): Promise<{

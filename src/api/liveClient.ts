@@ -8,6 +8,7 @@ import type {
   PlanId,
   QueueAction,
   QueueItem,
+  StudioVideoClip,
   Subscription,
   SubscriptionTerm,
   User
@@ -42,17 +43,25 @@ function getAudioContentType(file: File): string {
   return contentType;
 }
 
+function getStudioVideoContentType(file: File): StudioVideoClip['contentType'] {
+  if (file.type === 'video/mp4' || file.type === 'video/webm') return file.type;
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (extension === 'mp4') return 'video/mp4';
+  if (extension === 'webm') return 'video/webm';
+  throw new Error('Pilih video MP4 atau WebM.');
+}
+
 function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== 'string') {
-        reject(new Error('File audio tidak dapat dibaca.'));
+        reject(new Error('File tidak dapat dibaca.'));
         return;
       }
       resolve(reader.result.split(',')[1] ?? '');
     };
-    reader.onerror = () => reject(new Error('File audio tidak dapat dibaca.'));
+    reader.onerror = () => reject(new Error('File tidak dapat dibaca.'));
     reader.readAsDataURL(file);
   });
 }
@@ -112,6 +121,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new Error(message);
   }
   return body as T;
+}
+
+async function requestBlob(path: string): Promise<Blob> {
+  const headers = new Headers({ accept: 'video/mp4, video/webm' });
+  const session = getSession();
+  if (session) headers.set('authorization', `Bearer ${session}`);
+  const response = await fetch(`${baseUrl}${path}`, { headers });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error?.message ?? `Request failed (${response.status})`);
+  }
+  return response.blob();
 }
 
 function mapGift(gift: {
@@ -243,6 +264,24 @@ export const liveClient: ApiClient = {
       body: JSON.stringify({ name: file.name, contentType, contentBase64 })
     });
     return result.track;
+  },
+  getStudioVideos: async () => {
+    const result = await request<{ videos: StudioVideoClip[] }>('/studio/videos');
+    return result.videos;
+  },
+  uploadStudioVideo: async (file: File) => {
+    if (file.size > 25 * 1024 * 1024) throw new Error('Ukuran video maksimum 25 MB.');
+    const contentType = getStudioVideoContentType(file);
+    const contentBase64 = await readFileAsBase64(file);
+    const result = await request<{ video: StudioVideoClip }>('/studio/videos', {
+      method: 'POST',
+      body: JSON.stringify({ name: file.name, contentType, contentBase64 })
+    });
+    return result.video;
+  },
+  getStudioVideo: (id) => requestBlob(`/studio/videos/${encodeURIComponent(id)}`),
+  deleteStudioVideo: async (id) => {
+    await request<{ deleted: boolean }>(`/studio/videos/${encodeURIComponent(id)}`, { method: 'DELETE' });
   },
   getSettings: async () => {
     const result = await request<{ settings: CreatorSettings }>('/settings');

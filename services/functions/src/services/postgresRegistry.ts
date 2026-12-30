@@ -3,7 +3,7 @@ import { Pool, type PoolClient } from 'pg';
 import { AppError } from '../errors/AppError.js';
 import { config, isDevelopment } from '../config.js';
 import type {
-  Account, AlertMusicTrack, CreatorSettings, Gift, QueueItem, SessionUser, Subscription,
+  Account, AlertMusicTrack, CreatorSettings, Gift, QueueItem, SessionUser, StudioVideoClip, Subscription,
   SubscriptionAuditEntry, SubscriptionPlan, SubscriptionPlanId
 } from '../../../shared/types/entities.js';
 import type { ServiceRegistry } from './interfaces.js';
@@ -23,6 +23,8 @@ const plans: Record<SubscriptionPlanId, SubscriptionPlan> = {
   five_months: { id: 'five_months', name: 'Five Months', price: 300000, durationMonths: 5, free: false },
   annual: { id: 'annual', name: 'Annual', price: 600000, durationMonths: 12, free: false }
 };
+const maxStudioVideoBytes = 25 * 1024 * 1024;
+const maxAccountStudioVideoBytes = 100 * 1024 * 1024;
 
 const defaultSettings: CreatorSettings = {
   voice: 'Indonesian Clara',
@@ -87,6 +89,22 @@ function mapQueueItem(row: {
   state: QueueItem['state']; text: string;
 }): QueueItem {
   return { ...row, amount: Number(row.amount) };
+}
+
+function mapStudioVideo(row: {
+  id: string;
+  name: string;
+  content_type: StudioVideoClip['contentType'];
+  size_bytes: number | string;
+  created_at: DbDate;
+}): StudioVideoClip {
+  return {
+    id: row.id,
+    name: row.name,
+    contentType: row.content_type,
+    sizeBytes: Number(row.size_bytes),
+    createdAt: iso(row.created_at)!
+  };
 }
 
 function mapSettings(row: {
@@ -934,6 +952,63 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
           [id, accountId, input.name, input.contentType, data]
         );
         return { id, name: input.name, source: 'upload', contentType: input.contentType };
+      }
+    },
+    videos: {
+      list: async (accountId) => {
+        const result = await pool.query(
+          `SELECT id, name, content_type, size_bytes, created_at
+           FROM creator_video_clips
+           WHERE account_id = $1
+           ORDER BY created_at DESC, id DESC`,
+          [accountId]
+        );
+        return result.rows.map(mapStudioVideo);
+      },
+      upload: async (accountId, input) => {
+        const data = Buffer.from(input.contentBase64, 'base64');
+        if (!data.length || data.length > maxStudioVideoBytes) {
+          throw new AppError(413, 'BAD_REQUEST', 'Video harus berukuran maksimal 25 MB.');
+        }
+        return transaction(pool, async (client) => {
+          await client.query('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
+          const used = await client.query<{ used_bytes: number | string }>(
+            'SELECT COALESCE(SUM(size_bytes), 0) AS used_bytes FROM creator_video_clips WHERE account_id = $1',
+            [accountId]
+          );
+          if (Number(used.rows[0]?.used_bytes ?? 0) + data.length > maxAccountStudioVideoBytes) {
+            throw new AppError(413, 'BAD_REQUEST', 'Penyimpanan video akun maksimal 100 MB. Hapus video lama sebelum mengunggah lagi.');
+          }
+          const id = randomUUID();
+          const result = await client.query(
+            `INSERT INTO creator_video_clips (id, account_id, name, content_type, size_bytes, video_data)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id, name, content_type, size_bytes, created_at`,
+            [id, accountId, input.name, input.contentType, data.length, data]
+          );
+          return mapStudioVideo(result.rows[0]);
+        });
+      },
+      read: async (accountId, id) => {
+        const result = await pool.query(
+          `SELECT id, name, content_type, size_bytes, created_at, video_data
+           FROM creator_video_clips
+           WHERE id = $1 AND account_id = $2`,
+          [id, accountId]
+        );
+        if (!result.rowCount) throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
+        const row = result.rows[0] as {
+          id: string; name: string; content_type: StudioVideoClip['contentType'];
+          size_bytes: number | string; created_at: DbDate; video_data: Buffer;
+        };
+        return { clip: mapStudioVideo(row), data: row.video_data };
+      },
+      remove: async (accountId, id) => {
+        const result = await pool.query(
+          'DELETE FROM creator_video_clips WHERE id = $1 AND account_id = $2 RETURNING id',
+          [id, accountId]
+        );
+        if (!result.rowCount) throw new AppError(404, 'NOT_FOUND', 'Video tidak ditemukan.');
       }
     },
     publicOverlay: {
