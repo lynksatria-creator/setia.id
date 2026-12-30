@@ -155,7 +155,7 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
           enabled: true,
           provider: 'Tako.id',
           webhookUrl: '',
-          apiUrl: '',
+          apiUrl: 'https://tako.id/overlay/alert?overlay_key=test-key',
           overlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key',
           webhookToken: '',
           webhookTokenConfigured: true,
@@ -182,6 +182,7 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     expect(screen.getByLabelText('URL overlay Gacha')).toBeDefined();
   });
   expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-elegant')).toBeTruthy();
+  expect(screen.getByText(/Link overlay alert bukan koneksi gift/)).toBeDefined();
   expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
   expect((screen.getByLabelText('URL webhook Allert Live') as HTMLInputElement).value)
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);

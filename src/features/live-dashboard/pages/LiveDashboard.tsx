@@ -693,6 +693,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
   const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
   const takoOverlayInWallpaper = /https?:\/\/(?:www\.)?tako\.id\/(?:c\/[^/]+\/)?overlay\/alert(?:[/?#]|$)/i.test(settings.overlay.wallpaperUrl);
   const takoOverlayUrl = getTakoOverlayUrl(integration.overlayUrl);
+  const takoOverlayInApiUrl = integration.apiUrl.split(/\r?\n/).some((url) => getTakoOverlayUrl(url));
   const overlayAppearance = settings.overlay.appearance ?? { width: 560, textSize: 20, style: 'elegant' as const };
   const setAlertMusic = (next: CreatorSettings['alertMusic']) => setSettings({ ...settings, alertMusic: next });
   const setOverlayAppearance = (patch: Partial<CreatorSettings['overlay']['appearance']>) => setSettings({
@@ -855,7 +856,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
       </div>
       <Switch checked={integration.enabled} label="Aktifkan integrasi Tako" onChange={(_, data) => setIntegration({ enabled: data.checked })} />
       <div className="live-settings-grid">
-        <Field label="Dokumentasi / OpenAPI Tako (opsional)" hint="Satu link per baris. Link overlay alert tidak otomatis mengirim gift ke dashboard.">
+        <Field label="Dokumentasi API / OpenAPI Tako (opsional)" hint="Isi hanya link dokumentasi API, satu link per baris. Bukan link overlay atau webhook.">
           <textarea
             className="live-link-paste"
             value={integration.apiUrl}
@@ -863,6 +864,9 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
             onChange={(event) => setIntegration({ apiUrl: event.target.value })}
           />
         </Field>
+        {takoOverlayInApiUrl && <div className="live-integration-warning" role="alert">
+          Link overlay alert bukan koneksi gift dan tidak akan mengirim transaksi ke dashboard. Simpan link itu di kolom Link overlay alert Tako. Untuk menerima gift, pasang URL webhook Allert di atas sebagai Callback URL dan token webhook sebagai Callback Secret pada API Key Tako yang digunakan untuk pembayaran. Hanya pembayaran sukses melalui API Key tersebut yang mengirim callback.
+        </div>}
         <Field label="URL webhook Allert Live" hint="Masukkan URL ini sebagai tujuan webhook di pengaturan Tako.">
           <div className="live-copy-field">
             <Input readOnly value={integration.webhookUrl} />
