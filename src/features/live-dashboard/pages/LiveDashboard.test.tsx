@@ -110,6 +110,65 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   });
 });
 
+test('adds an existing Tako gift to the Gift Archive without adding it to the queue', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify({
+    id: '00000000-0000-4000-8000-000000000001',
+    email: 'creator@example.com',
+    role: 'creator'
+  }));
+  const requests: Array<{ path: string; method: string; body?: string }> = [];
+  const gift = {
+    id: 'gift-archive-1',
+    gifter: 'Tri',
+    gift: 'Hadiah Tako',
+    amount: 1000,
+    timestamp: '2026-12-30T11:39:00.000Z',
+    state: 'replay_available',
+    speechState: 'played',
+    message: 'Hallo semua',
+    overlayVisible: false
+  };
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    const method = init?.method ?? 'GET';
+    requests.push({ path, method, body: typeof init?.body === 'string' ? init.body : undefined });
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/gifts/history') {
+      return new Response(JSON.stringify({ gifts: [], nextCursor: null }));
+    }
+    if (path === '/api/live/gifts/archive-import' && method === 'POST') {
+      return new Response(JSON.stringify({ gift }), { status: 201 });
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="history" />);
+
+  fireEvent.change(await screen.findByLabelText('Nama pengirim'), { target: { value: 'Tri' } });
+  fireEvent.change(screen.getByLabelText('Nama gift'), { target: { value: 'Hadiah Tako' } });
+  fireEvent.change(screen.getByLabelText('Jumlah (IDR)'), { target: { value: '1000' } });
+  fireEvent.change(screen.getByLabelText('Waktu diterima'), { target: { value: '2026-12-30T18:39' } });
+  fireEvent.change(screen.getByLabelText('Pesan'), { target: { value: 'Hallo semua' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tambah ke Gift Archive' }));
+
+  await waitFor(() => {
+    expect(requests.some((request) => request.path === '/api/live/gifts/archive-import' && request.method === 'POST')).toBe(true);
+    expect(screen.getByText('Gift lama ditambahkan ke Gift Archive dan tidak diputar otomatis. Pilih “Tampilkan lagi” saat ingin menayangkannya.')).toBeDefined();
+    expect(screen.getByText('Tri')).toBeDefined();
+  });
+  expect(requests.some((request) => request.path === '/api/live/queue')).toBe(false);
+  expect(JSON.parse(requests.find((request) => request.path === '/api/live/gifts/archive-import')!.body!))
+    .toMatchObject({ gifterName: 'Tri', amount: 1000, message: 'Hallo semua' });
+});
+
 test('adds uploaded studio videos to a playback queue and automatically plays the next clip', async () => {
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
@@ -287,12 +346,18 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'user' };
   window.localStorage.setItem('setia-live-session', 'session-token');
   window.localStorage.setItem('setia-live-user', JSON.stringify(user));
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+  let savedForwardingSetting: boolean | undefined;
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), window.location.origin).pathname;
     if (path === '/api/live/subscriptions/current') {
       return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
     }
     if (path === '/api/live/settings') {
+      if (init?.method === 'PUT') {
+        const updatedSettings = JSON.parse(String(init.body)) as { integration: { takoEventForwardingEnabled: boolean } };
+        savedForwardingSetting = updatedSettings.integration.takoEventForwardingEnabled;
+        return new Response(JSON.stringify({ settings: updatedSettings }));
+      }
       return new Response(JSON.stringify({ settings: {
         voice: 'Indonesian Clara',
         volume: 78,
@@ -346,12 +411,19 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   expect((screen.getByLabelText('URL callback Allert Live') as HTMLInputElement).value)
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);
   expect(screen.getByText(/Hadiah biasa yang masuk ke akun atau overlay Tako tidak otomatis masuk ke Allert/)).toBeDefined();
+  const forwardingSwitch = screen.getByRole('switch', { name: 'Sinkronkan gift Tako ke Gift Archive dan antrean' });
+  expect((forwardingSwitch as HTMLInputElement).checked).toBe(true);
   expect(screen.getByRole('link', { name: 'Buka overlay Tako ↗' }).getAttribute('href'))
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
   const liveOverlayLinks = screen.getAllByRole('link', { name: 'Buka di Tako ↗' });
   expect(liveOverlayLinks).toHaveLength(14);
   expect(liveOverlayLinks[0].getAttribute('href'))
     .toBe('https://tako.id/c/Nengsyelfioktora/overlay-control');
+
+  fireEvent.click(forwardingSwitch);
+  expect((forwardingSwitch as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+  await waitFor(() => expect(savedForwardingSetting).toBe(false));
 
   fireEvent.click(screen.getByRole('button', { name: 'Buat kode integrasi' }));
   const generatedCode = await screen.findByLabelText('Kode Custom HTML untuk Tako') as HTMLTextAreaElement;

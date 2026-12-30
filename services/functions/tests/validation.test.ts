@@ -20,6 +20,17 @@ test('accepts secure Tako alert overlay links', () => {
   }).success).toBe(true);
 });
 
+test('enables Tako event forwarding by default and allows disabling it', () => {
+  const defaultSettings = settingsSchema.parse(settings);
+  expect(defaultSettings.integration?.takoEventForwardingEnabled).toBe(true);
+
+  const disabledSettings = settingsSchema.parse({
+    ...settings,
+    integration: { ...settings.integration, takoEventForwardingEnabled: false }
+  });
+  expect(disabledSettings.integration?.takoEventForwardingEnabled).toBe(false);
+});
+
 test.each([
   'http://tako.id/overlay/alert?overlay_key=test-key',
   'https://example.com/overlay/alert?overlay_key=test-key',

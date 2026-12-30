@@ -85,6 +85,35 @@ test('preserves persisted speech status when mapping gift history', async () => 
   });
 });
 
+test('imports a historical Tako gift into the archive without exposing a queue action', async () => {
+  const gift = {
+    id: 'gift-archive-1',
+    gifter: 'Tri',
+    gift: 'Hadiah Tako',
+    amount: 1000,
+    timestamp: '2026-12-30T11:39:00.000Z',
+    state: 'replay_available',
+    speechState: 'played',
+    message: 'Hallo semua',
+    overlayVisible: false
+  };
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ gift }), { status: 201 }));
+  vi.stubGlobal('fetch', fetchMock);
+  window.localStorage.setItem('setia-live-session', 'session-token');
+
+  await expect(api.importGiftToArchive({
+    gifterName: 'Tri',
+    giftName: 'Hadiah Tako',
+    amount: 1000,
+    message: 'Hallo semua',
+    timestamp: '2026-12-30T11:39:00.000Z'
+  })).resolves.toMatchObject({ id: gift.id, overlayVisible: false, speechState: 'played' });
+  expect(fetchMock).toHaveBeenCalledWith('/api/live/gifts/archive-import', expect.objectContaining({
+    method: 'POST',
+    headers: expect.any(Headers)
+  }));
+});
+
 test('registers and signs in with a password while storing the authenticated creator session', async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ expiresInSeconds: 600, delivery: 'email' })))

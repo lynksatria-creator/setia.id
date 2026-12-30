@@ -66,6 +66,7 @@ export interface CreatorSettings {
     webhookTokenConfigured: boolean;
     clearWebhookToken: boolean;
     overlayTokenConfigured: boolean;
+    takoEventForwardingEnabled: boolean;
   };
   alertMusic: {
     tracks: AlertMusicTrack[];

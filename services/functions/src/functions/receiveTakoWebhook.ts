@@ -27,18 +27,23 @@ app.http('receiveTakoWebhook', {
         throw new AppError(400, 'BAD_REQUEST', 'A valid JSON webhook body is required');
       }
 
-      await getServices().settings.verifyTakoWebhookSignature(
+      const services = getServices();
+      await services.settings.verifyTakoWebhookSignature(
         accountId,
         body,
         request.headers.get('x-tako-signature')
       );
+      const settings = await services.settings.get(accountId);
+      if (settings.integration?.takoEventForwardingEnabled === false) {
+        return { status: 200, jsonBody: { received: true, ignored: 'forwarding_disabled' } };
+      }
 
       const giftInput = mapTakoWebhookPayload(webhookBody);
       if (!giftInput) {
         return { status: 200, jsonBody: { received: true, ignored: 'not_a_gift' } };
       }
 
-      const gift = await getServices().gifts.receive(accountId, giftInput);
+      const gift = await services.gifts.receive(accountId, giftInput);
       return { status: 200, jsonBody: { gift } };
     } catch (error) {
       return handleError(error, context);

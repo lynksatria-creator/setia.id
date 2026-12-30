@@ -311,7 +311,7 @@ describe('development service registry', () => {
     const token = await getServices().settings.createTakoOverlayToken(user.id);
     expect(token).toMatch(/^[\da-z_-]{43}$/i);
     await expect(getServices().settings.get(user.id)).resolves.toMatchObject({
-      integration: { overlayTokenConfigured: true }
+      integration: { overlayTokenConfigured: true, takoEventForwardingEnabled: true }
     });
     await expect(getServices().settings.verifyTakoOverlayToken(user.id, token)).resolves.toBeUndefined();
     await expect(getServices().settings.verifyTakoOverlayToken(user.id, 'invalid-token'))
@@ -340,6 +340,31 @@ describe('development service registry', () => {
     await expect(getServices().settings.verifyTakoOverlayToken(user.id, rotatedToken)).resolves.toBeUndefined();
     await expect(getServices().queue.list('another-account')).resolves.toMatchObject({ items: [] });
     expect(event.gifter).toBe('Tako viewer');
+  });
+
+  it('imports historical Tako gifts into the archive without auto-playing or queueing them', async () => {
+    const { user } = await createVerifiedAccount(`tako-archive-${crypto.randomUUID()}@example.com`);
+    const services = getServices();
+    const archivedGift = await services.gifts.archiveImport(user.id, {
+      gifterName: 'Tri',
+      giftName: 'Hadiah Tako',
+      amount: 1000,
+      message: 'Hallo semua',
+      timestamp: '2026-12-30T11:39:00.000Z'
+    });
+    const token = await services.publicOverlay.getToken(user.id);
+
+    expect(archivedGift).toMatchObject({ gifter: 'Tri', speechState: 'played', overlayVisible: false });
+    await expect(services.gifts.history(user.id, 10)).resolves.toMatchObject({
+      gifts: [expect.objectContaining({ id: archivedGift.id, message: 'Hallo semua' })]
+    });
+    await expect(services.queue.list(user.id)).resolves.toMatchObject({ items: [] });
+    await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({ gifts: [] });
+
+    await services.gifts.replay(user.id, archivedGift.id);
+    await expect(services.publicOverlay.getData(token)).resolves.toMatchObject({
+      gifts: [expect.objectContaining({ speechId: archivedGift.id, gifter: 'Tri' })]
+    });
   });
 
   it('marks a gift as played only after the overlay finishes speaking it', async () => {

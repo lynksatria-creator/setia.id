@@ -39,7 +39,7 @@ const defaultSettings: CreatorSettings = {
     enabled: false, provider: 'Tako.id', webhookUrl: '', apiUrl: '',
     overlayUrl: '',
     webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false,
-    overlayTokenConfigured: false
+    overlayTokenConfigured: false, takoEventForwardingEnabled: true
   },
   alertMusic: { tracks: [], rules: [] },
   studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
@@ -114,6 +114,7 @@ function mapSettings(row: {
   public_message: string; integration_enabled: boolean; integration_provider: string;
   integration_webhook_url: string; integration_api_url: string; integration_overlay_url: string;
   integration_api_key: string; integration_overlay_token_hash: string | null;
+  tako_event_forwarding_enabled: boolean;
   overlay_appearance: CreatorSettings['overlay']['appearance'];
   alert_music: CreatorSettings['alertMusic'];
   studio_scene: CreatorSettings['studioScene'];
@@ -139,7 +140,8 @@ function mapSettings(row: {
       webhookToken: '',
       webhookTokenConfigured: Boolean(row.integration_api_key),
       clearWebhookToken: false,
-      overlayTokenConfigured: Boolean(row.integration_overlay_token_hash)
+      overlayTokenConfigured: Boolean(row.integration_overlay_token_hash),
+      takoEventForwardingEnabled: row.tako_event_forwarding_enabled
     },
     alertMusic: row.alert_music ?? { tracks: [], rules: [] },
     studioScene: row.studio_scene ?? defaultSettings.studioScene
@@ -198,7 +200,8 @@ async function fetchSettings(db: Queryable, accountId: string): Promise<CreatorS
     `SELECT voice, volume, speech_rate, incoming_paused, overlay_position,
             muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
             integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
-            integration_overlay_token_hash, alert_music, overlay_appearance, studio_scene
+            integration_overlay_token_hash, alert_music, overlay_appearance, studio_scene,
+            tako_event_forwarding_enabled
      FROM creator_settings WHERE account_id = $1`,
     [accountId]
   );
@@ -215,10 +218,10 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
        (account_id, voice, volume, speech_rate, incoming_paused, overlay_position,
         muted_visual_alerts, wallpaper_url, public_message, integration_enabled,
         integration_provider, integration_webhook_url, integration_api_url, integration_overlay_url, integration_api_key,
-        alert_music, overlay_appearance, studio_scene,
+        alert_music, overlay_appearance, studio_scene, tako_event_forwarding_enabled,
         updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $18,
-             CASE WHEN $17 THEN '' ELSE $14 END, $15, $16, $19, now())
+             CASE WHEN $17 THEN '' ELSE $14 END, $15, $16, $19, $20, now())
      ON CONFLICT (account_id) DO UPDATE SET
        voice = EXCLUDED.voice, volume = EXCLUDED.volume, speech_rate = EXCLUDED.speech_rate,
        incoming_paused = EXCLUDED.incoming_paused, overlay_position = EXCLUDED.overlay_position,
@@ -235,6 +238,7 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
        END,
        alert_music = EXCLUDED.alert_music, overlay_appearance = EXCLUDED.overlay_appearance,
        studio_scene = EXCLUDED.studio_scene,
+       tako_event_forwarding_enabled = EXCLUDED.tako_event_forwarding_enabled,
        updated_at = now()`,
     [
       accountId, input.voice, input.volume, input.speechRate, input.incomingPaused,
@@ -243,7 +247,7 @@ async function saveSettings(db: Queryable, accountId: string, input: CreatorSett
       integration.webhookUrl, integration.apiUrl,
       integration.clearWebhookToken ? '' : integration.webhookToken,
       JSON.stringify(alertMusic), JSON.stringify(overlayAppearance), integration.clearWebhookToken,
-      integration.overlayUrl, JSON.stringify(studioScene)
+      integration.overlayUrl, JSON.stringify(studioScene), integration.takoEventForwardingEnabled
     ]
   );
 }
@@ -741,6 +745,26 @@ export function createPostgresServices(connectionString = config.databaseUrl, ex
         );
         return gift;
       }),
+      archiveImport: async (accountId, input) => {
+        const timestamp = new Date(input.timestamp);
+        const gift: Gift = {
+          id: newId('gift'),
+          gifter: input.gifterName,
+          gift: input.giftName,
+          amount: input.amount,
+          timestamp: timestamp.toISOString(),
+          state: 'replay_available',
+          speechState: 'played',
+          message: input.message,
+          overlayVisible: false
+        };
+        await pool.query(
+          `INSERT INTO gifts (id, account_id, gifter, gift, amount, timestamp, state, message, overlay_visible, speech_state)
+           VALUES ($1, $2, $3, $4, $5, $6, 'replay_available', $7, false, 'played')`,
+          [gift.id, accountId, gift.gifter, gift.gift, gift.amount, timestamp, gift.message]
+        );
+        return gift;
+      },
       replay: async (accountId, id) => {
         const alert = await transaction(pool, async (client) => {
           const updated = await client.query(

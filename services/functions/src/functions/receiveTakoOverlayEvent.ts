@@ -35,6 +35,10 @@ app.http('receiveTakoOverlayEvent', {
 
       const services = getServices();
       await services.settings.verifyTakoOverlayToken(accountId, parsed.data.token);
+      const settings = await services.settings.get(accountId);
+      if (settings.integration?.takoEventForwardingEnabled === false) {
+        return { status: 202, jsonBody: { received: true, ignored: 'forwarding_disabled' } };
+      }
       const gift = await services.gifts.receive(accountId, parsed.data.event);
       return { status: 202, jsonBody: { received: true, giftId: gift.id } };
     } catch (error) {

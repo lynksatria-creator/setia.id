@@ -24,6 +24,7 @@ export interface GiftService {
   today(accountId: string): Promise<{ total: number; giftCount: number; gifts: Gift[] }>;
   history(accountId: string, limit: number, cursor?: string): Promise<{ gifts: Gift[]; nextCursor: string | null }>;
   receive(accountId: string, input: { gifterName: string; giftName?: string; gift?: string; message: string; amount: number; formattedAmount?: string; gifterPicture?: string; timestamp?: string }): Promise<Gift>;
+  archiveImport(accountId: string, input: { gifterName: string; giftName: string; message: string; amount: number; timestamp: string }): Promise<Gift>;
   replay(accountId: string, id: string): Promise<{ alert: Gift }>;
   setOverlayVisibility(accountId: string, id: string, visible: boolean): Promise<Gift>;
 }

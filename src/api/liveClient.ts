@@ -230,6 +230,13 @@ export const liveClient: ApiClient = {
     const result = await request<{ gifts: Parameters<typeof mapGift>[0][]; nextCursor: string | null }>(`/gifts/history${suffix}`);
     return { gifts: result.gifts.map(mapGift), nextCursor: result.nextCursor };
   },
+  importGiftToArchive: async (input) => {
+    const result = await request<{ gift: Parameters<typeof mapGift>[0] }>('/gifts/archive-import', {
+      method: 'POST',
+      body: JSON.stringify(input)
+    });
+    return mapGift(result.gift);
+  },
   ingestOverlayEvent: (event) => request<{ gift: Parameters<typeof mapGift>[0] }>('/gifts/overlay-event', {
     method: 'POST',
     body: JSON.stringify(event)
@@ -305,7 +312,8 @@ export const liveClient: ApiClient = {
         webhookToken: settings.integration?.webhookToken ?? '',
         webhookTokenConfigured: settings.integration?.webhookTokenConfigured ?? false,
         clearWebhookToken: false,
-        overlayTokenConfigured: settings.integration?.overlayTokenConfigured ?? false
+        overlayTokenConfigured: settings.integration?.overlayTokenConfigured ?? false,
+        takoEventForwardingEnabled: settings.integration?.takoEventForwardingEnabled ?? true
       }
     };
   },
