@@ -11,12 +11,13 @@ describe('Tako webhook signatures', () => {
     expect(isValidTakoAccountId('invalid-smoke-account')).toBe(false);
   });
 
-  it('accepts a matching HMAC-SHA-256 signature for the JSON body', () => {
+  it('verifies the exact raw JSON body without normalizing its whitespace', () => {
     const token = 'tako-webhook-test-token';
-    const body = JSON.stringify({ gifterName: 'Viewer', amount: 10 });
+    const body = JSON.stringify({ gifterName: 'Viewer', amount: 10 }, null, 2);
     const signature = createHmac('sha256', token).update(body).digest('hex');
 
     expect(verifyTakoSignature(body, token, signature)).toBe(true);
+    expect(verifyTakoSignature(JSON.stringify(JSON.parse(body)), token, signature)).toBe(false);
   });
 
   it('rejects missing tokens, malformed signatures, and mismatched signatures', () => {

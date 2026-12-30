@@ -27,13 +27,15 @@
 .studio-audio-pulse { width: 34px; height: 34px; border: 2px solid var(--live-coral); border-radius: 50%; box-shadow: 0 0 0 8px rgba(237,154,174,.12), 0 0 24px rgba(237,154,174,.35); }
 .studio-add-source { display: flex; flex-wrap: wrap; gap: 7px; }
 .studio-file-input { display: none; }
-.studio-video-library { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--live-border); border-radius: 9px; background: #ffffff04; }
-.studio-video-library-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--live-text); font-size: 12px; }
-.studio-video-library-heading span, .studio-video-list li div span { color: var(--live-muted); font-size: 10px; }
-.studio-video-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.studio-video-list li { display: flex; align-items: center; gap: 6px; padding: 7px; border: 1px solid var(--live-border); border-radius: 7px; }
-.studio-video-list li div { display: grid; flex: 1; min-width: 0; gap: 3px; }
-.studio-video-list li div strong { overflow: hidden; color: var(--live-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.studio-video-queue { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--live-border); border-radius: 9px; background: #ffffff04; }
+.studio-video-queue-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; color: var(--live-text); font-size: 12px; }
+.studio-video-queue-heading span, .studio-video-queue-list li div span { color: var(--live-muted); font-size: 10px; }
+.studio-video-queue-hint { margin: 0; color: var(--live-muted); font-size: 10px; line-height: 1.5; }
+.studio-video-queue-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.studio-video-queue-list li { display: flex; align-items: center; gap: 6px; padding: 7px; border: 1px solid var(--live-border); border-radius: 7px; }
+.studio-video-queue-position { display: grid; width: 22px; height: 22px; flex: 0 0 22px; place-items: center; border-radius: 6px; color: var(--live-muted); background: #ffffff0a; font-size: 10px; }
+.studio-video-queue-list li div { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.studio-video-queue-list li div strong { overflow: hidden; color: var(--live-text); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .studio-source-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .studio-source-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--live-border); border-radius: 8px; background: #ffffff05; }
 .studio-source-list .fui-Switch__label { color: var(--live-text) !important; }

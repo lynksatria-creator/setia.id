@@ -92,6 +92,8 @@ export default function StudioPanel({
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [error, setError] = useState('');
   const videoStorageBytes = videos.reduce((total, video) => total + video.sizeBytes, 0);
+  const videoQueue = [...videos].sort((left, right) =>
+    left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
   const fileInput = useRef<HTMLInputElement>(null);
   const sourcesRef = useRef(sources);
   const lastSceneSave = useRef('');
@@ -233,11 +235,18 @@ export default function StudioPanel({
         objectUrl,
         videoId: video.id
       };
-      sourcesRef.current.filter((item) => item.videoId === video.id).forEach(releaseSource);
-      setSources((current) => [...current.filter((item) => item.videoId !== video.id), source]);
+      sourcesRef.current.filter((item) => item.type === 'video').forEach(releaseSource);
+      setSources((current) => [...current.filter((item) => item.type !== 'video'), source]);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : `Video "${video.name}" gagal dimuat.`);
     }
+  };
+
+  const playNextVideo = (videoId: string | undefined) => {
+    if (!videoId) return;
+    const currentIndex = videoQueue.findIndex((video) => video.id === videoId);
+    const nextVideo = videoQueue[currentIndex + 1];
+    if (nextVideo) void playVideo(nextVideo);
   };
 
   const deleteVideo = async (video: StudioVideoClip) => {
@@ -345,6 +354,7 @@ export default function StudioPanel({
                   {source.type === 'video' && source.objectUrl
                     ? <video src={source.objectUrl} controls autoPlay playsInline
                       muted={!audioEnabled} volume={videoVolume / 100}
+                      onEnded={() => playNextVideo(source.videoId)}
                       onError={() => setError(`Video "${source.label}" gagal diputar.`)} />
                     : source.stream && (source.type === 'camera' || source.type === 'screen')
                       ? <StreamPreview stream={source.stream} muted={!audioEnabled} onError={setError} />
@@ -389,23 +399,26 @@ export default function StudioPanel({
                 event.currentTarget.value = '';
               }} />
           </div>
-          <section className="studio-video-library" aria-label="Galeri video">
-            <div className="studio-video-library-heading">
-              <strong>Galeri video</strong>
+          <section className="studio-video-queue" aria-label="Antrean video">
+            <div className="studio-video-queue-heading">
+              <strong>Antrean video · {videoQueue.length}</strong>
               <span>MP4/WebM · maks. 25 MB per video · {(videoStorageBytes / (1024 * 1024)).toFixed(1)} / 100 MB</span>
             </div>
-            {videos.length
-              ? <ul className="studio-video-list">
-                {videos.map((video) => (
+            <p className="studio-video-queue-hint">Urutan mengikuti waktu unggah. Video berikutnya diputar otomatis setelah klip selesai.</p>
+            {videoQueue.length
+              ? <ol className="studio-video-queue-list">
+                {videoQueue.map((video, index) => (
                   <li key={video.id}>
+                    <span className="studio-video-queue-position">{index + 1}</span>
                     <div><strong>{video.name}</strong><span>{(video.sizeBytes / (1024 * 1024)).toFixed(1)} MB</span></div>
-                    <Button appearance="secondary" size="small" onClick={() => void playVideo(video)}>Putar</Button>
+                    <Button appearance="secondary" size="small" aria-label={`Putar video ${video.name}`}
+                      onClick={() => void playVideo(video)}>Putar</Button>
                     <Button appearance="subtle" size="small" aria-label={`Hapus video ${video.name}`}
                       onClick={() => void deleteVideo(video)}>Hapus</Button>
                   </li>
                 ))}
-              </ul>
-              : <p className="studio-empty-sources">Belum ada video tersimpan. Upload MP4 atau WebM, lalu tekan Putar.</p>}
+              </ol>
+              : <p className="studio-empty-sources">Antrean masih kosong. Upload MP4 atau WebM untuk menambahkan video.</p>}
           </section>
           {error && <p className="studio-error" role="alert">{error}</p>}
           {sources.length === 0

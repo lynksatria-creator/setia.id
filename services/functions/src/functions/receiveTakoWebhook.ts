@@ -27,14 +27,9 @@ app.http('receiveTakoWebhook', {
         throw new AppError(400, 'BAD_REQUEST', 'A valid JSON webhook body is required');
       }
 
-      const serializedBody = JSON.stringify(webhookBody);
-      if (serializedBody === undefined) {
-        throw new AppError(400, 'BAD_REQUEST', 'A valid JSON webhook body is required');
-      }
-
       await getServices().settings.verifyTakoWebhookSignature(
         accountId,
-        serializedBody,
+        body,
         request.headers.get('x-tako-signature')
       );
 

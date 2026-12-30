@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import LiveDashboard from './LiveDashboard';
 
 afterEach(() => {
@@ -110,7 +110,7 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
   });
 });
 
-test('uploads a studio video to the account gallery, plays it, and removes it', async () => {
+test('adds uploaded studio videos to a playback queue and automatically plays the next clip', async () => {
   vi.stubGlobal('ResizeObserver', class {
     observe() {}
     unobserve() {}
@@ -144,6 +144,13 @@ test('uploads a studio video to the account gallery, plays it, and removes it', 
     name: 'intro.mp4',
     contentType: 'video/mp4',
     sizeBytes: 5,
+    createdAt: '2026-12-29T15:00:00.000Z'
+  };
+  const nextVideo = {
+    id: '00000000-0000-4000-8000-000000000124',
+    name: 'outro.webm',
+    contentType: 'video/webm',
+    sizeBytes: 7,
     createdAt: '2026-12-29T16:00:00.000Z'
   };
   const requests: Array<{ path: string; method: string }> = [];
@@ -165,8 +172,8 @@ test('uploads a studio video to the account gallery, plays it, and removes it', 
     if (path === '/api/live/studio/videos' && method === 'POST') {
       return new Response(JSON.stringify({ video: uploadedVideo }), { status: 201 });
     }
-    if (path === '/api/live/studio/videos') return new Response(JSON.stringify({ videos: [] }));
-    if (path === `/api/live/studio/videos/${uploadedVideo.id}` && method === 'GET') {
+    if (path === '/api/live/studio/videos') return new Response(JSON.stringify({ videos: [nextVideo] }));
+    if (path.startsWith('/api/live/studio/videos/') && method === 'GET') {
       return new Response(new Blob(['video'], { type: 'video/mp4' }));
     }
     if (path === `/api/live/studio/videos/${uploadedVideo.id}` && method === 'DELETE') {
@@ -193,12 +200,23 @@ test('uploads a studio video to the account gallery, plays it, and removes it', 
     target: { files: [new File(['video'], 'intro.mp4', { type: 'video/mp4' })] }
   });
   expect(await screen.findByText('intro.mp4')).toBeDefined();
+  const videoQueue = screen.getByRole('region', { name: 'Antrean video' });
+  const queueItems = within(videoQueue).getAllByRole('listitem');
+  expect(queueItems[0].textContent).toContain('intro.mp4');
+  expect(queueItems[1].textContent).toContain('outro.webm');
   await waitFor(() => {
     expect(requests).toContainEqual({ path: '/api/live/studio/videos', method: 'POST' });
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Putar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Putar video intro.mp4' }));
   await waitFor(() => expect(createObjectUrl).toHaveBeenCalledOnce());
   expect(requests).toContainEqual({ path: `/api/live/studio/videos/${uploadedVideo.id}`, method: 'GET' });
+  const playingVideo = document.querySelector('.studio-stage .studio-source-preview video');
+  expect(playingVideo).not.toBeNull();
+  fireEvent.ended(playingVideo as HTMLVideoElement);
+  await waitFor(() => {
+    expect(requests).toContainEqual({ path: `/api/live/studio/videos/${nextVideo.id}`, method: 'GET' });
+    expect(createObjectUrl).toHaveBeenCalledTimes(2);
+  });
 
   fireEvent.click(screen.getByRole('button', { name: 'Alert Allert' }));
   expect(await screen.findByTitle('Pratinjau alert Allert')).toBeDefined();
@@ -216,7 +234,7 @@ test('uploads a studio video to the account gallery, plays it, and removes it', 
     expect(requests).toContainEqual({ path: `/api/live/studio/videos/${uploadedVideo.id}`, method: 'DELETE' });
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:studio-video');
   });
-  expect(screen.queryByText('intro.mp4')).toBeNull();
+  await waitFor(() => expect(within(videoQueue).queryByText('intro.mp4')).toBeNull());
   createObjectUrl.mockRestore();
   revokeObjectUrl.mockRestore();
 });
