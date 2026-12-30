@@ -94,6 +94,20 @@ test('accepts only supported video content types and valid base64 uploads', () =
     contentType: 'video/mp4',
     contentBase64: 'not base64!'
   }).success).toBe(false);
+  expect(studioVideoUploadSchema.safeParse({
+    name: 'intro.mp4',
+    contentType: 'video/mp4',
+    contentBase64: 'AA=A'
+  }).success).toBe(false);
+});
+
+test('validates large base64 video uploads without overflowing the regex stack', () => {
+  const contentBase64 = Buffer.alloc(1024 * 1024).toString('base64');
+  expect(studioVideoUploadSchema.safeParse({
+    name: 'large-video.mp4',
+    contentType: 'video/mp4',
+    contentBase64
+  }).success).toBe(true);
 });
 
 test('validates transparent overlay scene sources and defaults safely', () => {

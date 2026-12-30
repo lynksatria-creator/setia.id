@@ -97,8 +97,8 @@ export const audioUploadSchema = z.object({
 export const studioVideoUploadSchema = z.object({
   name: z.string().trim().min(1).max(120),
   contentType: z.enum(['video/mp4', 'video/webm']),
-  contentBase64: z.string().min(4).max(35_000_000).regex(
-    /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
+  contentBase64: z.string().min(4).max(35_000_000).refine(
+    (value) => value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value),
     'Video content must be valid base64.'
   )
 });
