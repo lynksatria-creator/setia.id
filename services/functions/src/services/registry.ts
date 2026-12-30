@@ -44,7 +44,7 @@ function getAccountData(accountId: string): AccountData {
         voice: 'Indonesian Clara',
         volume: 78,
         speechRate: 1,
-        incomingPaused: true,
+        incomingPaused: false,
         overlay: {
           position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
           appearance: { width: 560, textSize: 20, style: 'elegant' }

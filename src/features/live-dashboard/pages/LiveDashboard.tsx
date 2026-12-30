@@ -516,10 +516,13 @@ export default function LiveDashboard({ initialPage = 'dashboard' }: { initialPa
                   <header className="live-control-card-header">
                     <Caption1 className="live-section-kicker">LIVE ALERT</Caption1>
                     <strong>Alert</strong>
+                    <Badge appearance="tint" color={queuePaused ? 'warning' : 'success'}>
+                      {queuePaused ? 'Speech paused' : 'Speech ready'}
+                    </Badge>
                   </header>
                   <Toolbar className="live-action-bar">
                     <ToolbarButton icon={<PauseRegular />} aria-pressed={queuePaused} onClick={() => void updateAction('pause')}>Pause</ToolbarButton>
-                    <ToolbarButton icon={<PlayRegular />} aria-pressed={!queuePaused} onClick={() => void updateAction('resume')}>Play</ToolbarButton>
+                    <ToolbarButton icon={<PlayRegular />} aria-pressed={!queuePaused} onClick={() => void updateAction('resume')}>Resume</ToolbarButton>
                     <ToolbarButton icon={<SkipForward30Regular />} disabled={!queue.length} onClick={() => void updateAction('skip')}>Next</ToolbarButton>
                     <ToolbarButton icon={<ArrowRepeatAllRegular />} onClick={() => void load('dashboard')}>Refresh</ToolbarButton>
                     <ToolbarButton appearance="primary" icon={<CheckmarkRegular />} onClick={() => void testAlert()}>Tes</ToolbarButton>
@@ -860,7 +863,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         <Button appearance="secondary" onClick={addMusicRule}>Tambah pemicu gift</Button>
       </div>}
       {alertMusic.tracks.length === 0 && <p>Belum ada lagu. Upload audio atau tambahkan link YouTube, lalu atur pemicu gift.</p>}
-      <Caption1>Browser overlay meminta izin audio sekali. Musik YouTube diputar melalui player YouTube setelah suara alert selesai.</Caption1>
+      <Caption1>Buka overlay, lalu klik “Tes &amp; aktifkan suara” sekali agar nada notifikasi dan pembacaan pesan diizinkan browser. Di aplikasi siaran, gunakan Interact pada Browser Source. Musik tambahan diputar setelah pesan dibacakan.</Caption1>
     </section>
     <Field label="General-view wallpaper URL" hint="Gunakan URL gambar. Link alert Tako adalah Browser Source, bukan wallpaper.">
       <Input type="url" value={settings.overlay.wallpaperUrl} placeholder="https://example.com/wallpaper.jpg" onChange={(_, data) => setSettings({ ...settings, overlay: { ...settings.overlay, wallpaperUrl: data.value } })} />
@@ -1028,6 +1031,21 @@ function youtubeVideoId(url: string): string | null {
   }
 }
 
+function playNotificationChime(context: AudioContext, volume: number): void {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const now = context.currentTime;
+  oscillator.type = 'sine';
+  oscillator.frequency.setValueAtTime(880, now);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume * 0.16), now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.3);
+}
+
 function OverlayView() {
   const [publicData, setPublicData] = useState<Awaited<ReturnType<typeof api.getPublicOverlayData>> | null>(null);
   const [visibleGifts, setVisibleGifts] = useState<GiftRecord[]>([]);
@@ -1038,6 +1056,7 @@ function OverlayView() {
   const seenGiftIds = useRef<Set<string> | null>(null);
   const overlayTimers = useRef(new Map<string, number>());
   const audioEnabledRef = useRef(false);
+  const audioContext = useRef<AudioContext | null>(null);
   const youtubeFrame = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     let active = true;
@@ -1074,6 +1093,14 @@ function OverlayView() {
             const unseen = result.gifts.filter((gift) => !seenGiftIds.current?.has(gift.id));
             unseen.forEach((gift) => seenGiftIds.current?.add(gift.id));
             if ((!result.speech.paused || result.overlay.mutedVisualAlerts) && unseen.length) showAlerts(unseen);
+            if (audioEnabledRef.current && audioContext.current) {
+              const context = audioContext.current;
+              unseen.forEach(() => {
+                void context.resume()
+                  .then(() => playNotificationChime(context, result.speech.volume / 100))
+                  .catch(() => setAudioStatus('Nada notifikasi gagal diputar. Klik tes suara pada overlay untuk mengaktifkan audio.'));
+              });
+            }
             if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
               for (const gift of unseen.reverse()) {
                 const utterance = new SpeechSynthesisUtterance(
@@ -1089,6 +1116,7 @@ function OverlayView() {
                   voice.name.toLowerCase().includes(result.speech.voice.split(' ').pop()?.toLowerCase() ?? '')
                 );
                 utterance.voice = preferredVoice ?? window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('id')) ?? null;
+                utterance.onerror = () => setAudioStatus('Pesan gagal dibacakan. Periksa izin audio dan suara pada browser overlay.');
                 utterance.onend = () => {
                   const rule = result.alertMusic.rules.find((item) => item.giftName.trim().toLowerCase() === gift.gift.trim().toLowerCase());
                   const track = rule && result.alertMusic.tracks.find((item) => item.id === rule.trackId);
@@ -1119,6 +1147,10 @@ function OverlayView() {
       window.clearInterval(timer);
       overlayTimers.current.forEach((timeout) => window.clearTimeout(timeout));
       overlayTimers.current.clear();
+      if (audioContext.current && audioContext.current.state !== 'closed') {
+        void audioContext.current.close();
+        audioContext.current = null;
+      }
     };
   }, []);
 
@@ -1126,11 +1158,40 @@ function OverlayView() {
   const overlayPosition = publicData?.overlay?.position ?? 'bottom';
   return <main className={`live-overlay-document live-overlay-position-${overlayPosition}`} style={publicData?.wallpaperUrl ? { backgroundImage: `linear-gradient(rgba(12,9,12,.45), rgba(12,9,12,.7)), url("${publicData.wallpaperUrl}")` } : undefined}>
     {publicData && <button className="live-overlay-audio-enable" type="button" onClick={() => {
-      audioEnabledRef.current = true;
-      setAudioEnabled(true);
-      setAudioStatus('Suara alert aktif. Musik akan diputar setelah alert selesai dibacakan.');
-      window.speechSynthesis?.getVoices();
-    }}>{audioEnabled ? 'Suara alert aktif' : 'Aktifkan suara & musik'}</button>}
+      try {
+        if (!('speechSynthesis' in window)) {
+          setAudioStatus('Browser overlay ini tidak mendukung pembacaan pesan otomatis.');
+          return;
+        }
+        audioEnabledRef.current = true;
+        setAudioEnabled(true);
+        let audioUnavailable = false;
+        try {
+          const context = audioContext.current ?? new AudioContext();
+          audioContext.current = context;
+          void context.resume()
+            .then(() => playNotificationChime(context, publicData.speech.volume / 100))
+            .catch(() => setAudioStatus('Nada gagal diputar. Izinkan audio untuk Browser Source di aplikasi siaran.'));
+        } catch {
+          audioUnavailable = true;
+        }
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
+        const testSpeech = new SpeechSynthesisUtterance('Tes suara Allert. Pembacaan pesan sudah aktif.');
+        testSpeech.lang = 'id-ID';
+        testSpeech.rate = publicData.speech.rate;
+        testSpeech.volume = Math.max(0, Math.min(1, publicData.speech.volume / 100));
+        testSpeech.onerror = () => setAudioStatus('Teks gagal dibacakan. Izinkan audio untuk Browser Source di aplikasi siaran.');
+        window.speechSynthesis.speak(testSpeech);
+        setAudioStatus(audioUnavailable
+          ? 'Teks uji dibacakan. Browser ini tidak mendukung nada notifikasi.'
+          : publicData.speech.paused
+          ? 'Tes suara aktif. Pembacaan gift dijeda; tekan Resume di dashboard untuk melanjutkan.'
+          : 'Tes nada dan suara diputar. Suara alert aktif untuk gift berikutnya.');
+      } catch (caught) {
+        setAudioStatus(caught instanceof Error ? `Audio tidak dapat diaktifkan: ${caught.message}` : 'Audio tidak dapat diaktifkan di browser ini.');
+      }
+    }}>{audioEnabled ? 'Tes ulang suara' : 'Tes & aktifkan suara'}</button>}
     {error && <div className="live-overlay-source">
       <p>{error}</p>
       {error.toLowerCase().includes('auth') && <div className="live-overlay-source-actions">
@@ -1139,6 +1200,7 @@ function OverlayView() {
       </div>}
     </div>}
     {!error && !publicData && <p className="live-overlay-source">Memuat tampilan publik…</p>}
+    {publicData?.speech.paused && <p className="live-overlay-audio-status" role="status">Pembacaan pesan dijeda. Tekan Resume pada dashboard untuk melanjutkan.</p>}
     {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
     {audioStatus && <p className="live-overlay-audio-status" role="status">{audioStatus}</p>}
     {youtubeVideo && <iframe

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import LiveDashboard from './LiveDashboard';
 
 afterEach(() => {
@@ -93,7 +93,7 @@ test('offers a play icon for each queued alert and sends it to the overlay', asy
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
   expect(screen.getByText(/Riwayat, total, dan antrean hadiah Allert tidak disinkronkan/)).toBeDefined();
   expect(screen.getByRole('button', { name: 'Pause' })).toBeDefined();
-  expect(screen.getByRole('button', { name: 'Play' })).toBeDefined();
+  expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Next' })).toBeDefined();
   expect(screen.getByRole('button', { name: 'Refresh' })).toBeDefined();
   playButton.click();
@@ -312,4 +312,99 @@ test('renders an overlay test event as a preview instead of a fake gift amount',
   expect(testAlert.textContent).toContain('Alert overlay berhasil ditampilkan');
   expect(testAlert.textContent).toContain('Ini hanya pratinjau');
   expect(testAlert.textContent).not.toContain('0 Test alert');
+});
+
+test('tests the notification chime and speech, then reads new overlay messages', async () => {
+  class MockUtterance {
+    lang = '';
+    rate = 1;
+    volume = 1;
+    voice: SpeechSynthesisVoice | null = null;
+    onerror: (() => void) | null = null;
+    constructor(public text: string) {}
+  }
+  const speech = {
+    speak: vi.fn(),
+    cancel: vi.fn(),
+    resume: vi.fn(),
+    getVoices: vi.fn(() => [])
+  };
+  const oscillator = {
+    type: 'sine',
+    frequency: { setValueAtTime: vi.fn() },
+    connect: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn()
+  };
+  const gain = {
+    gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+    connect: vi.fn()
+  };
+  const audio = {
+    state: 'running',
+    currentTime: 0,
+    destination: {},
+    createOscillator: vi.fn(() => oscillator),
+    createGain: vi.fn(() => gain),
+    resume: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined)
+  };
+  vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+  vi.stubGlobal('speechSynthesis', speech);
+  vi.stubGlobal('AudioContext', vi.fn(function mockAudioContext() { return audio; }));
+
+  window.localStorage.setItem('setia-live-session', 'session-token');
+  window.localStorage.setItem('setia-live-user', JSON.stringify({
+    id: '00000000-0000-4000-8000-000000000001',
+    email: 'creator@example.com',
+    role: 'creator'
+  }));
+  let gifts: Array<Record<string, unknown>> = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const path = new URL(String(input), window.location.origin).pathname;
+    if (path === '/api/live/subscriptions/current') {
+      return new Response(JSON.stringify({ subscriptionId: null, plan: null, status: 'inactive', startsAt: null, expiresAt: null }));
+    }
+    if (path === '/api/live/settings') {
+      return new Response(JSON.stringify({ settings: {
+        voice: 'Indonesian Clara', volume: 78, speechRate: 1, incomingPaused: false,
+        overlay: { position: 'bottom', mutedVisualAlerts: true, wallpaperUrl: '', publicMessage: '',
+          appearance: { width: 560, textSize: 20, style: 'elegant' } },
+        integration: { enabled: false, overlayUrl: '' },
+        alertMusic: { tracks: [], rules: [] }
+      } }));
+    }
+    if (path === '/api/live/public/overlay-link') return new Response(JSON.stringify({ token: 'audio-test-token' }));
+    if (path === '/api/live/public/overlay/audio-test-token') {
+      return new Response(JSON.stringify({
+        gifts,
+        wallpaperUrl: '',
+        publicMessage: '',
+        overlay: { position: 'bottom', mutedVisualAlerts: true, appearance: { width: 560, textSize: 20, style: 'elegant' } },
+        alertMusic: { tracks: [], rules: [] },
+        speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
+      }));
+    }
+    return new Response(JSON.stringify({ error: { message: 'Unexpected request' } }), { status: 404 });
+  }));
+
+  render(<LiveDashboard initialPage="overlay" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Tes & aktifkan suara' }));
+  await waitFor(() => expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({
+    text: 'Tes suara Allert. Pembacaan pesan sudah aktif.'
+  })));
+  await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(1));
+
+  gifts = [{
+    id: 'incoming-gift-1', gifter: 'Penonton', gift: 'Rose', amount: 10,
+    timestamp: '2026-12-30T07:00:00.000Z', state: 'replay_available', message: 'Semangat live!',
+    overlayVisible: true
+  }];
+  await act(async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 3100));
+  });
+  await waitFor(() => expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({
+    text: 'Penonton mengirim Rose, senilai 10. Semangat live!'
+  })));
+  await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(2));
 });

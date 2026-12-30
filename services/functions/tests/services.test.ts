@@ -18,6 +18,7 @@ describe('development service registry', () => {
     const result = await getServices().auth.verifyOtp(email, '123456');
     expect(result.session).toBeTruthy();
     expect(result.user).toMatchObject({ name: 'Test creator', email });
+    await expect(getServices().settings.get(result.user.id)).resolves.toMatchObject({ incomingPaused: false });
     await expect(getServices().auth.authenticate(result.session)).resolves.toEqual(result.user);
     await expect(getServices().auth.verifyOtp(email, '123456')).rejects.toMatchObject({ statusCode: 401 });
     await expect(getServices().auth.login(email, 'correct-horse-battery')).resolves.toMatchObject({ user: result.user });
