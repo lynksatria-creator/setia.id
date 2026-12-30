@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { giftEventSchema, takoPaymentCallbackSchema } from '../../../shared/schemas/validation.js';
 
 const uuidPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
@@ -16,4 +17,22 @@ export function verifyTakoSignature(body: string, token: string, signature: stri
   const expected = createHmac('sha256', token).update(body, 'utf8').digest();
   const received = Buffer.from(signature, 'hex');
   return received.length === expected.length && timingSafeEqual(expected, received);
+}
+
+export function mapTakoWebhookPayload(body: unknown) {
+  const callback = takoPaymentCallbackSchema.safeParse(body);
+  if (!callback.success) return giftEventSchema.parse(body);
+
+  const payment = callback.data.data;
+  if (payment.relatedGiftId === null) return null;
+
+  return giftEventSchema.parse({
+    gifterName: 'Tako supporter',
+    giftName: 'Gift Tako',
+    amount: payment.amount,
+    message: payment.paymentMethod
+      ? `Dukungan melalui Tako (${payment.paymentMethod})`
+      : 'Dukungan melalui Tako',
+    timestamp: payment.createdAt
+  });
 }

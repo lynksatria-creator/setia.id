@@ -1,9 +1,8 @@
 import { app } from '@azure/functions';
-import { giftEventSchema } from '../../../shared/schemas/validation.js';
 import { AppError } from '../errors/AppError.js';
 import { handleError } from '../errors/errorHandler.js';
 import { getServices } from '../services/registry.js';
-import { isValidTakoAccountId } from '../services/takoWebhook.js';
+import { isValidTakoAccountId, mapTakoWebhookPayload } from '../services/takoWebhook.js';
 
 app.http('receiveTakoWebhook', {
   methods: ['POST'],
@@ -39,7 +38,12 @@ app.http('receiveTakoWebhook', {
         request.headers.get('x-tako-signature')
       );
 
-      const gift = await getServices().gifts.receive(accountId, giftEventSchema.parse(webhookBody));
+      const giftInput = mapTakoWebhookPayload(webhookBody);
+      if (!giftInput) {
+        return { status: 200, jsonBody: { received: true, ignored: 'not_a_gift' } };
+      }
+
+      const gift = await getServices().gifts.receive(accountId, giftInput);
       return { status: 200, jsonBody: { gift } };
     } catch (error) {
       return handleError(error, context);

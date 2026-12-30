@@ -173,6 +173,16 @@
 .live-copy-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .live-tako-overlay-link { width: fit-content; color: var(--live-teal); font-size: 12px; text-decoration: none; }
 .live-tako-overlay-link:hover { text-decoration: underline; }
+.live-tako-overlay-setup { display: grid; gap: 13px; padding-top: 15px; border-top: 1px solid var(--live-border); }
+.live-tako-overlay-setup h3 { margin: 3px 0; color: var(--live-text); font-size: 16px; }
+.live-tako-overlay-setup p { color: var(--live-muted); font-size: 12px; }
+.live-tako-overlay-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.live-tako-overlay-item { display: grid; gap: 8px; min-width: 0; padding: 11px; border: 1px solid var(--live-border); border-radius: 10px; background: #ffffff05; }
+.live-tako-overlay-item > strong { color: var(--live-text); font-size: 12px; }
+.live-tako-overlay-item > .fui-Input { min-width: 0; }
+.live-tako-overlay-item > div { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.live-tako-overlay-item a { color: var(--live-teal); font-size: 12px; text-decoration: none; }
+.live-tako-overlay-item a:hover { text-decoration: underline; }
 .live-shell .live-link-paste { width: 100%; min-height: 104px; resize: vertical; padding: 11px 12px; border: 1px solid var(--live-border); border-radius: 8px; outline: none; color: var(--live-text) !important; background: #20191f !important; font: inherit; line-height: 1.5; }
 .live-shell .live-link-paste::placeholder { color: #cbbdc4 !important; opacity: 1; }
 .live-integration-note { line-height: 1.65; }
@@ -336,6 +346,7 @@ body:has(.live-shell-overlay) { background: transparent !important; }
   .live-page-heading { align-items: flex-start; flex-direction: column; }
   .live-plans-grid { grid-template-columns: 1fr; }
   .live-settings-grid, .live-admin-toolbar, .live-music-youtube, .live-music-rule { grid-template-columns: 1fr; }
+  .live-tako-overlay-grid { grid-template-columns: 1fr; }
   .live-theme-grid { grid-template-columns: 1fr 1fr; }
   .live-settings-footer { align-items: flex-start; flex-direction: column; }
   .live-overlay-stage { align-items: flex-start; flex-wrap: wrap; padding: 18px; }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { settingsSchema } from '../../shared/schemas/validation.js';
+import { settingsSchema, takoPaymentCallbackSchema } from '../../shared/schemas/validation.js';
 
 const settings = {
   voice: 'Indonesian Clara',
@@ -29,4 +29,40 @@ test.each([
     ...settings,
     integration: { ...settings.integration, overlayUrl }
   }).success).toBe(false);
+});
+
+test('accepts the signed Tako payment-success callback format for gifts and top-ups', () => {
+  const giftCallback = {
+    event: 'payment.success',
+    data: {
+      id: '00000000-0000-4000-8000-000000000010',
+      status: 'success',
+      amount: 50000,
+      price: 50000,
+      paymentMethod: 'qris',
+      createdAt: '2026-07-02T10:30:00.000Z',
+      relatedGiftId: '00000000-0000-4000-8000-000000000011'
+    }
+  };
+  const topUpCallback = {
+    ...giftCallback,
+    data: { ...giftCallback.data, relatedGiftId: null }
+  };
+
+  expect(takoPaymentCallbackSchema.safeParse(giftCallback).success).toBe(true);
+  expect(takoPaymentCallbackSchema.safeParse(topUpCallback).success).toBe(true);
+});
+
+test('rejects Tako callbacks without a successful payment or related gift identifier shape', () => {
+  const callback = {
+    event: 'payment.success',
+    data: {
+      id: '00000000-0000-4000-8000-000000000010',
+      status: 'pending',
+      amount: 50000,
+      relatedGiftId: null
+    }
+  };
+
+  expect(takoPaymentCallbackSchema.safeParse(callback).success).toBe(false);
 });

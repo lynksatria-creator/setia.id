@@ -177,6 +177,9 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     expect(screen.getByLabelText('Lebar kartu alert')).toBeDefined();
     expect(screen.getByLabelText('Ukuran teks alert')).toBeDefined();
     expect(screen.getByLabelText('Gaya kartu alert')).toBeDefined();
+    expect(screen.getByRole('region', { name: 'Set up Live Stream Overlay' })).toBeDefined();
+    expect(screen.getByLabelText('URL overlay Kontrol Overlay')).toBeDefined();
+    expect(screen.getByLabelText('URL overlay Gacha')).toBeDefined();
   });
   expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-elegant')).toBeTruthy();
   expect((screen.getByLabelText('Token webhook Tako') as HTMLInputElement).placeholder).toContain('Token sudah tersimpan');
@@ -184,6 +187,10 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);
   expect(screen.getByRole('link', { name: 'Buka overlay Tako ↗' }).getAttribute('href'))
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
+  const liveOverlayLinks = screen.getAllByRole('link', { name: 'Buka di Tako ↗' });
+  expect(liveOverlayLinks).toHaveLength(14);
+  expect(liveOverlayLinks[0].getAttribute('href'))
+    .toBe('https://tako.id/c/Nengsyelfioktora/overlay-control');
 
   fireEvent.click(screen.getByRole('button', { name: 'Hapus link overlay Tako' }));
   await waitFor(() => {

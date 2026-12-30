@@ -79,6 +79,17 @@ export const giftEventSchema = z.object({
   gifterPicture: z.string().url().optional(),
   timestamp: z.string().datetime().optional()
 });
+export const takoPaymentCallbackSchema = z.object({
+  event: z.literal('payment.success'),
+  data: z.object({
+    id: z.uuid(),
+    status: z.literal('success'),
+    amount: z.number().int().positive(),
+    paymentMethod: z.string().trim().min(1).max(40).optional(),
+    createdAt: z.string().datetime().optional(),
+    relatedGiftId: z.uuid().nullable()
+  })
+});
 export const adminExtensionSchema = z.object({
   term: z.enum(['1_month', '5_months', '1_year']),
   reason: z.string().trim().min(3).max(500)

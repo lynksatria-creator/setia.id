@@ -76,6 +76,22 @@ const signInRoute = `${liveRoutePrefix}/login`;
 const createAccountRoute = `${liveRoutePrefix}/create-account`;
 const money = (amount: number) => `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
 const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value)) : 'Pending payment';
+const takoLiveOverlays = [
+  { label: 'Kontrol Overlay', url: 'https://tako.id/c/Nengsyelfioktora/overlay-control' },
+  { label: 'Alert', url: 'https://tako.id/c/Nengsyelfioktora/overlay/alert' },
+  { label: 'Media Share', url: 'https://tako.id/c/Nengsyelfioktora/overlay/mediashare' },
+  { label: 'Alert + Media Share', url: 'https://tako.id/c/Nengsyelfioktora/overlay/alert-mediashare' },
+  { label: 'VIP Queue Baru', url: 'https://tako.id/c/Nengsyelfioktora/overlay/vipqueue' },
+  { label: 'Soundboard', url: 'https://tako.id/c/Nengsyelfioktora/overlay/soundboard' },
+  { label: 'Song Share Baru', url: 'https://tako.id/c/Nengsyelfioktora/overlay/songshare' },
+  { label: 'Leaderboard', url: 'https://tako.id/c/Nengsyelfioktora/overlay/leaderboard' },
+  { label: 'QR Code', url: 'https://tako.id/c/Nengsyelfioktora/overlay/qr-code' },
+  { label: 'Timer', url: 'https://tako.id/c/Nengsyelfioktora/overlay/timer' },
+  { label: 'Milestone', url: 'https://tako.id/c/Nengsyelfioktora/overlay/milestone' },
+  { label: 'Polling', url: 'https://tako.id/c/Nengsyelfioktora/overlay/polling' },
+  { label: 'Running Text', url: 'https://tako.id/c/Nengsyelfioktora/overlay/running-text' },
+  { label: 'Gacha', url: 'https://tako.id/c/Nengsyelfioktora/overlay/gacha' }
+];
 
 function getTakoOverlayUrl(value: string): string {
   try {
@@ -879,8 +895,25 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
           </div>
         </Field>
       </div>
+      <section className="live-tako-overlay-setup" aria-label="Set up Live Stream Overlay">
+        <div>
+          <Caption1 className="live-section-kicker">SET UP LIVE STREAM OVERLAY</Caption1>
+          <h3>Overlay Tako untuk live stream</h3>
+          <p>Pilih overlay yang ingin digunakan, lalu salin tautannya sebagai Browser Source di aplikasi streaming.</p>
+        </div>
+        <div className="live-tako-overlay-grid">
+          {takoLiveOverlays.map(({ label, url }) => <article className="live-tako-overlay-item" key={label}>
+            <strong>{label}</strong>
+            <Input aria-label={`URL overlay ${label}`} readOnly value={url} />
+            <div>
+              <Button appearance="secondary" size="small" onClick={() => void navigator.clipboard.writeText(url)}>Salin URL</Button>
+              <a href={url} target="_blank" rel="noreferrer">Buka di Tako ↗</a>
+            </div>
+          </article>)}
+        </div>
+      </section>
       <Caption1 className="live-integration-note">
-        Tako harus mengirim header X-Tako-Signature berisi HMAC-SHA-256 dari JSON.stringify(body) dengan token yang sama. Tanpa token, signature kosong dan webhook ditolak. Body harus memiliki gifterName dan amount; giftName, gift, message, formattedAmount, gifterPicture, dan timestamp bersifat opsional.
+        Atur URL webhook Allert Live sebagai Callback URL dan token yang sama sebagai Callback Secret di pengaturan API Key Tako. Tako mengirim X-Tako-Signature untuk callback payment.success; gift berbayar akan masuk ke riwayat dan overlay, sedangkan top up tidak dihitung sebagai gift. Link overlay alert Tako hanya untuk Browser Source dan bukan URL callback.
       </Caption1>
     </div>
     <div className="live-settings-footer"><div>
