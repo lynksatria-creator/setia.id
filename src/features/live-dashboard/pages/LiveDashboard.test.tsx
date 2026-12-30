@@ -207,6 +207,10 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   });
   expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-elegant')).toBeTruthy();
   expect(screen.getByText(/Link overlay alert bukan koneksi gift/)).toBeDefined();
+  expect(screen.getByRole('list').textContent).toContain('Pasang di Tako.');
+  expect(screen.getByRole('link', { name: 'Buka panduan Custom HTML Tako ↗' }).getAttribute('href'))
+    .toBe('https://help.tako.id/id/article/cara-membuat-overlay-kustom-lsezav/');
+  expect(screen.getByText(/bukan riwayat lama atau feed semua gift terpisah dari Tako/)).toBeDefined();
   expect((screen.getByLabelText('Callback Secret Tako') as HTMLInputElement).placeholder).toContain('Callback Secret tersimpan');
   expect((screen.getByLabelText('URL callback Allert Live') as HTMLInputElement).value)
     .toBe(`${window.location.origin}/api/live/integrations/tako/webhook/00000000-0000-4000-8000-000000000001`);

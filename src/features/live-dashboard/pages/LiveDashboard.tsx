@@ -942,13 +942,25 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         <div>
           <Caption1 className="live-section-kicker">TAKO CUSTOM HTML</Caption1>
           <h2>Teruskan event Tako ke antrean Allert</h2>
-          <p>Buat kode lalu tempel seluruhnya pada Custom HTML overlay alert di Tako. Setiap event yang dirender oleh overlay itu akan dikirim ke antrean akun ini. Membuat kode baru akan menonaktifkan kode sebelumnya.</p>
+          <p>Ikuti panduan ini untuk mengirim event yang ditampilkan oleh Custom HTML Tako ke antrean akun Allert Anda.</p>
         </div>
+        <ol className="live-tako-forward-steps">
+          <li><strong>Buat kode integrasi.</strong> Klik tombol di bawah, lalu salin seluruh snippet yang muncul. Kode ini khusus untuk akun Anda; jangan bagikan ke orang lain.</li>
+          <li><strong>Pasang di Tako.</strong> Buka pengaturan Custom HTML pada overlay alert Tako, tempel snippet lengkap, lalu simpan. Jika sudah ada HTML kustom, cadangkan dulu sebelum menggabungkan kode.</li>
+          <li><strong>Gunakan overlay yang diperbarui.</strong> Pastikan overlay alert kustom tersebut aktif/dipakai di TikTok LIVE Studio atau aplikasi streaming Anda.</li>
+          <li><strong>Uji event baru.</strong> Setelah overlay tersimpan dan aktif, kirim/terima gift saat live. Buka Dashboard Allert dan periksa antrean; Pause menahan pembacaan, Resume melanjutkannya.</li>
+        </ol>
+        <a className="live-tako-overlay-link" href="https://help.tako.id/id/article/cara-membuat-overlay-kustom-lsezav/" target="_blank" rel="noreferrer">
+          Buka panduan Custom HTML Tako ↗
+        </a>
+        <MessageBar intent="warning"><MessageBarBody>
+          Yang diteruskan adalah event yang benar-benar dirender oleh Custom HTML overlay tersebut, bukan riwayat lama atau feed semua gift terpisah dari Tako. Membuat ulang kode akan langsung mencabut kode lama; ganti snippet di Tako agar penerusan berlanjut.
+        </MessageBarBody></MessageBar>
         <Button appearance="primary" disabled={creatingTakoOverlayToken} onClick={() => void createTakoOverlayCode()}>
           {creatingTakoOverlayToken ? 'Membuat kode…' : integration.overlayTokenConfigured ? 'Buat ulang kode integrasi' : 'Buat kode integrasi'}
         </Button>
         {takoOverlayError && <MessageBar intent="error"><MessageBarBody>{takoOverlayError}</MessageBarBody></MessageBar>}
-        {integration.overlayTokenConfigured && !takoOverlayHtml && <Caption1>Token integrasi sudah aktif. Membuat kode baru akan merotasi token dan membuat snippet lama berhenti bekerja.</Caption1>}
+        {integration.overlayTokenConfigured && !takoOverlayHtml && <Caption1>Token integrasi sudah aktif. Jika snippet hilang, buat kode baru lalu segera ganti snippet di Tako karena kode sebelumnya tidak lagi berlaku.</Caption1>}
         {takoOverlayHtml && <Field label="Kode Custom HTML untuk Tako" hint="Salin seluruh kode ini dan tempel ke pengaturan Custom HTML overlay Tako. Simpan/publikasikan overlay agar event berikutnya masuk ke antrean.">
           <textarea aria-label="Kode Custom HTML untuk Tako" className="live-link-paste" readOnly value={takoOverlayHtml} />
           <Button appearance="secondary" onClick={() => void navigator.clipboard.writeText(takoOverlayHtml)}>Salin kode integrasi</Button>
