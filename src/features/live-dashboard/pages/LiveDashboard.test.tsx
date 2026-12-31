@@ -322,6 +322,8 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   window.localStorage.setItem('setia-live-session', 'session-token');
   window.localStorage.setItem('setia-live-user', JSON.stringify(user));
   let savedForwardingSetting: boolean | undefined;
+  let savedAlertAppearance: { style: string; photoUrl?: string } | undefined;
+  let savedNotificationSound: string | undefined;
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), window.location.origin).pathname;
     if (path === '/api/live/subscriptions/current') {
@@ -329,8 +331,14 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     }
     if (path === '/api/live/settings') {
       if (init?.method === 'PUT') {
-        const updatedSettings = JSON.parse(String(init.body)) as { integration: { takoEventForwardingEnabled: boolean } };
+        const updatedSettings = JSON.parse(String(init.body)) as {
+          integration: { takoEventForwardingEnabled: boolean };
+          overlay: { appearance: { style: string; photoUrl?: string } };
+          alertMusic: { notificationSound?: string };
+        };
         savedForwardingSetting = updatedSettings.integration.takoEventForwardingEnabled;
+        savedAlertAppearance = updatedSettings.overlay.appearance;
+        savedNotificationSound = updatedSettings.alertMusic.notificationSound;
         return new Response(JSON.stringify({ settings: updatedSettings }));
       }
       return new Response(JSON.stringify({ settings: {
@@ -372,6 +380,9 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     expect(screen.getByLabelText('Lebar kartu alert')).toBeDefined();
     expect(screen.getByLabelText('Ukuran teks alert')).toBeDefined();
     expect(screen.getByLabelText('Gaya kartu alert')).toBeDefined();
+    expect(screen.getByLabelText('URL foto alert')).toBeDefined();
+    expect(screen.getByLabelText('Unggah foto alert')).toBeDefined();
+    expect(screen.getByLabelText('Bunyi notifikasi gift')).toBeDefined();
     expect(screen.getByRole('region', { name: 'Set up Live Stream Overlay' })).toBeDefined();
     expect(screen.getByLabelText('URL overlay Kontrol Overlay')).toBeDefined();
     expect(screen.getByLabelText('URL overlay Gacha')).toBeDefined();
@@ -388,6 +399,15 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   expect(screen.getByText(/Hadiah biasa yang masuk ke akun atau overlay Tako tidak otomatis masuk ke Allert/)).toBeDefined();
   const forwardingSwitch = screen.getByRole('switch', { name: 'Sinkronkan gift Tako ke Gift Archive dan antrean' });
   expect((forwardingSwitch as HTMLInputElement).checked).toBe(true);
+  fireEvent.change(screen.getByLabelText('Gaya kartu alert'), { target: { value: 'aurora' } });
+  fireEvent.change(screen.getByLabelText('Bunyi notifikasi gift'), { target: { value: 'sparkle' } });
+  fireEvent.change(screen.getByLabelText('Unggah foto alert'), {
+    target: { files: [new File(['photo'], 'creator.png', { type: 'image/png' })] }
+  });
+  await waitFor(() => {
+    expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-aurora')).toBeTruthy();
+    expect(document.querySelector('.live-overlay-preview-frame .live-alert-photo')).toBeTruthy();
+  });
   expect(screen.getByRole('link', { name: 'Buka overlay Tako ↗' }).getAttribute('href'))
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
   const liveOverlayLinks = screen.getAllByRole('link', { name: 'Buka di Tako ↗' });
@@ -398,7 +418,12 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   fireEvent.click(forwardingSwitch);
   expect((forwardingSwitch as HTMLInputElement).checked).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-  await waitFor(() => expect(savedForwardingSetting).toBe(false));
+  await waitFor(() => {
+    expect(savedForwardingSetting).toBe(false);
+    expect(savedAlertAppearance?.style).toBe('aurora');
+    expect(savedAlertAppearance?.photoUrl).toMatch(/^data:image\/png;base64,/);
+    expect(savedNotificationSound).toBe('sparkle');
+  });
 
   fireEvent.click(screen.getByRole('button', { name: 'Buat kode integrasi' }));
   const generatedCode = await screen.findByLabelText('Kode Custom HTML untuk Tako') as HTMLTextAreaElement;
@@ -602,8 +627,10 @@ test('tests the notification chime and speech, then reads new overlay messages',
       return new Response(JSON.stringify({
         gifts,
         wallpaperUrl: '',
-        publicMessage: '',
-        overlay: { position: 'bottom', mutedVisualAlerts: true, appearance: { width: 560, textSize: 20, style: 'elegant' } },
+        publicMessage: 'Terimakasih sudah menonton',
+        overlay: { position: 'bottom', mutedVisualAlerts: true, appearance: {
+          width: 560, textSize: 20, style: 'aurora', photoUrl: 'https://example.com/creator.png'
+        } },
         alertMusic: { tracks: [], rules: [] },
         speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
       }));
@@ -621,6 +648,7 @@ test('tests the notification chime and speech, then reads new overlay messages',
     text: 'Tes suara Allert. Pembacaan pesan sudah aktif.'
   })));
   await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(1));
+  expect(screen.getByText('Terimakasih sudah menonton')).toBeDefined();
 
   gifts = [{
     id: 'incoming-gift-1:0', speechId: 'incoming-gift-1', gifter: 'Penonton', gift: 'Rose', amount: 10,
@@ -634,6 +662,11 @@ test('tests the notification chime and speech, then reads new overlay messages',
     text: 'Penonton mengirim Rose, senilai 10. Semangat live!'
   })));
   await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(2));
+  const overlayAlert = await screen.findByLabelText('Live gift alert');
+  const thankYouMessage = screen.getByText('Terimakasih sudah menonton');
+  expect(overlayAlert.classList.contains('live-alert-style-aurora')).toBe(true);
+  expect(overlayAlert.querySelector('.live-alert-photo')?.getAttribute('src')).toBe('https://example.com/creator.png');
+  expect(overlayAlert.compareDocumentPosition(thankYouMessage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const incomingUtterance = speech.speak.mock.calls
     .map(([utterance]) => utterance as MockUtterance)
     .find((utterance) => utterance.text.startsWith('Penonton mengirim'));

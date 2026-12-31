@@ -69,6 +69,7 @@ export interface CreatorSettings {
     takoEventForwardingEnabled: boolean;
   };
   alertMusic: {
+    notificationSound?: AlertNotificationSound;
     tracks: AlertMusicTrack[];
     rules: AlertMusicRule[];
   };
@@ -90,7 +91,8 @@ export interface StudioOverlayScene {
 export interface OverlayAppearance {
   width: number;
   textSize: number;
-  style: 'elegant' | 'glass' | 'rose' | 'light';
+  style: 'elegant' | 'glass' | 'rose' | 'light' | 'aurora';
+  photoUrl?: string;
 }
 
 export interface AlertMusicTrack {
@@ -105,6 +107,8 @@ export interface AlertMusicRule {
   giftName: string;
   trackId: string;
 }
+
+export type AlertNotificationSound = 'classic' | 'double' | 'sparkle' | 'soft' | 'off';
 
 export interface StudioVideoClip {
   id: string;

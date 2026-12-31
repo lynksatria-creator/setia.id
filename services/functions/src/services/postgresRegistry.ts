@@ -41,7 +41,7 @@ const defaultSettings: CreatorSettings = {
     webhookToken: '', webhookTokenConfigured: false, clearWebhookToken: false,
     overlayTokenConfigured: false, takoEventForwardingEnabled: true
   },
-  alertMusic: { tracks: [], rules: [] },
+  alertMusic: { notificationSound: 'classic', tracks: [], rules: [] },
   studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
 };
 
@@ -143,7 +143,11 @@ function mapSettings(row: {
       overlayTokenConfigured: Boolean(row.integration_overlay_token_hash),
       takoEventForwardingEnabled: row.tako_event_forwarding_enabled
     },
-    alertMusic: row.alert_music ?? { tracks: [], rules: [] },
+    alertMusic: {
+      notificationSound: row.alert_music?.notificationSound ?? 'classic',
+      tracks: row.alert_music?.tracks ?? [],
+      rules: row.alert_music?.rules ?? []
+    },
     studioScene: row.studio_scene ?? defaultSettings.studioScene
   };
 }

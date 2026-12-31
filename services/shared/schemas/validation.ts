@@ -43,8 +43,17 @@ export const settingsSchema = z.object({
     appearance: z.object({
       width: z.number().int().min(320).max(960).default(560),
       textSize: z.number().int().min(14).max(32).default(20),
-      style: z.enum(['elegant', 'glass', 'rose', 'light']).default('elegant')
-    }).optional().default({ width: 560, textSize: 20, style: 'elegant' })
+      style: z.enum(['elegant', 'glass', 'rose', 'light', 'aurora']).default('elegant'),
+      photoUrl: z.string().max(1_400_000).optional().default('').refine((value) => {
+        if (!value) return true;
+        if (/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return true;
+        try {
+          return new URL(value).protocol === 'https:';
+        } catch {
+          return false;
+        }
+      }, 'Enter an HTTPS image URL or upload a supported image.')
+    }).optional().default({ width: 560, textSize: 20, style: 'elegant', photoUrl: '' })
   }),
   integration: z.object({
     enabled: z.boolean(),
@@ -69,6 +78,7 @@ export const settingsSchema = z.object({
     takoEventForwardingEnabled: z.boolean().default(true)
   }).optional(),
   alertMusic: z.object({
+    notificationSound: z.enum(['classic', 'double', 'sparkle', 'soft', 'off']).optional().default('classic'),
     tracks: z.array(z.object({
       id: z.uuid(),
       name: z.string().trim().min(1).max(120),
@@ -80,7 +90,7 @@ export const settingsSchema = z.object({
       giftName: z.string().trim().min(1).max(120),
       trackId: z.uuid()
     })).max(30).default([])
-  }).optional().default({ tracks: [], rules: [] }),
+  }).optional().default({ notificationSound: 'classic', tracks: [], rules: [] }),
   studioScene: studioOverlaySceneSchema.optional().default({
     enabled: false,
     sources: [],

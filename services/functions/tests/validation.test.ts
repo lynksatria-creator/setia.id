@@ -23,12 +23,50 @@ test('accepts secure Tako alert overlay links', () => {
 test('enables Tako event forwarding by default and allows disabling it', () => {
   const defaultSettings = settingsSchema.parse(settings);
   expect(defaultSettings.integration?.takoEventForwardingEnabled).toBe(true);
+  expect(defaultSettings.alertMusic.notificationSound).toBe('classic');
 
   const disabledSettings = settingsSchema.parse({
     ...settings,
     integration: { ...settings.integration, takoEventForwardingEnabled: false }
   });
   expect(disabledSettings.integration?.takoEventForwardingEnabled).toBe(false);
+});
+
+test('accepts aurora alert styling with secure photo URLs or uploaded image data', () => {
+  const imageData = `data:image/png;base64,${Buffer.from('image').toString('base64')}`;
+  const withUploadedPhoto = settingsSchema.safeParse({
+    ...settings,
+    overlay: {
+      ...settings.overlay,
+      appearance: { width: 560, textSize: 20, style: 'aurora', photoUrl: imageData }
+    }
+  });
+  const withRemotePhoto = settingsSchema.safeParse({
+    ...settings,
+    overlay: {
+      ...settings.overlay,
+      appearance: { width: 560, textSize: 20, style: 'aurora', photoUrl: 'https://example.com/photo.webp' }
+    }
+  });
+  const withUnsafePhoto = settingsSchema.safeParse({
+    ...settings,
+    overlay: {
+      ...settings.overlay,
+      appearance: { width: 560, textSize: 20, style: 'aurora', photoUrl: 'javascript:alert(1)' }
+    }
+  });
+
+  expect(withUploadedPhoto.success).toBe(true);
+  expect(withRemotePhoto.success).toBe(true);
+  expect(withUnsafePhoto.success).toBe(false);
+  expect(settingsSchema.safeParse({
+    ...settings,
+    alertMusic: { notificationSound: 'sparkle' }
+  }).success).toBe(true);
+  expect(settingsSchema.safeParse({
+    ...settings,
+    alertMusic: { notificationSound: 'unknown' }
+  }).success).toBe(false);
 });
 
 test.each([

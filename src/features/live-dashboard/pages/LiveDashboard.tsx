@@ -17,7 +17,7 @@ import { readThemeBackground, saveThemeBackground, uploadedBackgroundKey } from 
 import StudioPanel from './StudioPanel';
 import { takoLiveOverlays, takoRunningTextUrl } from '../takoOverlays';
 import type {
-  AdminAccount, AlertMusicRule, AlertMusicTrack, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
+  AdminAccount, AlertMusicRule, AlertMusicTrack, AlertNotificationSound, AuditEntry, CreatorSettings, GiftRecord, Plan, PlanId, QueueAction, QueueItem, SubscriptionTerm, User
 } from '../../../api';
 import './live-dashboard.css';
 
@@ -25,6 +25,18 @@ const brandRamp: BrandVariants = {
   10: '#1b1015', 20: '#33202a', 30: '#4a2a36', 40: '#673746', 50: '#844655', 60: '#9f5869',
   70: '#bb6a7b', 80: '#d37b91', 90: '#ed9aae', 100: '#f3acbd', 110: '#f7becb',
   120: '#facdda', 130: '#fcdce5', 140: '#fdebf0', 150: '#fff5f7', 160: '#ffffff'
+};
+const previewNotificationSound = async () => {
+  setNotificationPreviewError('');
+  if (notificationSound === 'off') return;
+  try {
+    const context = new AudioContext();
+    await context.resume();
+    playNotificationChime(context, settings.volume / 100, notificationSound);
+    window.setTimeout(() => void context.close(), 1200);
+  } catch (caught) {
+    setNotificationPreviewError(caught instanceof Error ? caught.message : 'Bunyi notifikasi gagal diputar.');
+  }
 };
 const theme = createLightTheme(brandRamp);
 
@@ -88,6 +100,18 @@ function getTakoOverlayUrl(value: string): string {
   } catch {
     return '';
   }
+}
+
+function readAlertPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result);
+      else reject(new Error('Foto tidak dapat dibaca.'));
+    };
+    reader.onerror = () => reject(new Error('Foto tidak dapat dibaca.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 function createTakoOverlayHtml(endpoint: string, token: string): string {
@@ -762,6 +786,9 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [musicError, setMusicError] = useState('');
   const [uploadingMusic, setUploadingMusic] = useState(false);
+  const [notificationPreviewError, setNotificationPreviewError] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [takoOverlayHtml, setTakoOverlayHtml] = useState('');
   const [creatingTakoOverlayToken, setCreatingTakoOverlayToken] = useState(false);
   const [takoOverlayError, setTakoOverlayError] = useState('');
@@ -783,6 +810,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
     setSettings({ ...settings, integration: { ...integration, ...patch, webhookUrl } });
   };
   const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
+  const notificationSound = alertMusic.notificationSound ?? 'classic';
   const takoOverlayInWallpaper = /https?:\/\/(?:www\.)?tako\.id\/(?:c\/[^/]+\/)?overlay\/alert(?:[/?#]|$)/i.test(settings.overlay.wallpaperUrl);
   const takoOverlayUrl = getTakoOverlayUrl(integration.overlayUrl);
   const takoOverlayInApiUrl = integration.apiUrl.split(/\r?\n/).some((url) => getTakoOverlayUrl(url));
@@ -871,9 +899,54 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
             <option value="glass">Kaca transparan</option>
             <option value="rose">Rose lembut</option>
             <option value="light">Terang minimalis</option>
+            <option value="aurora">Aurora malam</option>
           </Select>
         </Field>
       </div>
+      <div className="live-alert-photo-settings">
+        <Field label="Foto di samping alert" hint="Masukkan URL HTTPS atau unggah PNG, JPG, atau WEBP (maks. 1 MB).">
+          <Input aria-label="URL foto alert" type="url" value={overlayAppearance.photoUrl?.startsWith('data:') ? '' : overlayAppearance.photoUrl ?? ''}
+            placeholder="https://contoh.com/foto.jpg"
+            onChange={(_, data) => {
+              setPhotoError('');
+              setOverlayAppearance({ photoUrl: data.value });
+            }} />
+        </Field>
+        <Field label="Unggah foto alert">
+          <Input aria-label="Unggah foto alert" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+            disabled={uploadingPhoto}
+            onChange={(event) => {
+              const input = event.currentTarget;
+              const file = input.files?.[0];
+              if (!file) return;
+              setPhotoError('');
+              if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                setPhotoError('Pilih foto PNG, JPG, atau WEBP.');
+                input.value = '';
+                return;
+              }
+              if (file.size > 1024 * 1024) {
+                setPhotoError('Ukuran foto maksimal 1 MB.');
+                input.value = '';
+                return;
+              }
+              setUploadingPhoto(true);
+              void readAlertPhoto(file).then((photoUrl) => {
+                setOverlayAppearance({ photoUrl });
+              }).catch((caught) => {
+                setPhotoError(caught instanceof Error ? caught.message : 'Foto gagal dibaca.');
+              }).finally(() => {
+                setUploadingPhoto(false);
+                input.value = '';
+              });
+            }} />
+        </Field>
+        {overlayAppearance.photoUrl && <Button appearance="subtle" onClick={() => {
+          setPhotoError('');
+          setOverlayAppearance({ photoUrl: '' });
+        }}>Hapus foto</Button>}
+      </div>
+      {photoError && <MessageBar intent="error"><MessageBarBody>{photoError}</MessageBarBody></MessageBar>}
       <div className="live-overlay-preview-frame">
         <span className="live-overlay-preview-label">Pratinjau alert</span>
         <article className={`live-alert-card live-alert-style-${overlayAppearance.style}`}
@@ -881,7 +954,9 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
             '--live-alert-width': `${overlayAppearance.width}px`,
             '--live-alert-font-size': `${overlayAppearance.textSize}px`
           } as CSSProperties}>
-          <span className="live-overlay-avatar" aria-hidden="true">S</span>
+          {overlayAppearance.photoUrl
+            ? <img className="live-alert-photo" src={overlayAppearance.photoUrl} alt="Pratinjau foto alert" />
+            : <span className="live-overlay-avatar" aria-hidden="true">S</span>}
           <div className="live-alert-content">
             <span className="live-alert-kicker">Gift alert</span>
             <h1>Contoh nama mengirim <strong>100 Gift</strong></h1>
@@ -896,6 +971,25 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         <h2>Musik setelah alert dibacakan</h2>
         <p>Tambahkan lagu lalu pilih nama gift yang akan memutarnya. Audio tersimpan di akun Anda.</p>
       </div>
+      <div className="live-notification-sound">
+        <Field label="Bunyi notifikasi gift" hint="Pilih nada yang terdengar setiap alert baru masuk.">
+          <Select aria-label="Bunyi notifikasi gift" value={notificationSound}
+            onChange={(_, data) => setAlertMusic({
+              ...alertMusic,
+              notificationSound: data.value as AlertNotificationSound
+            })}>
+            <option value="classic">Klasik · satu lonceng</option>
+            <option value="double">Dobel · dua nada</option>
+            <option value="sparkle">Sparkle · tiga nada</option>
+            <option value="soft">Lembut · nada rendah</option>
+            <option value="off">Tanpa bunyi</option>
+          </Select>
+        </Field>
+        <Button appearance="secondary" disabled={notificationSound === 'off'} onClick={() => void previewNotificationSound()}>
+          Coba bunyi
+        </Button>
+      </div>
+      {notificationPreviewError && <MessageBar intent="error"><MessageBarBody>{notificationPreviewError}</MessageBarBody></MessageBar>}
       <Field label="Upload audio" hint="MP3, M4A, AAC, WAV, OGG, atau WebM · maksimum 8 MB">
         <Input type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm,.mp3,.m4a,.aac,.wav,.ogg,.webm"
           disabled={uploadingMusic}
@@ -1143,19 +1237,34 @@ function youtubeVideoId(url: string): string | null {
   }
 }
 
-function playNotificationChime(context: AudioContext, volume: number): void {
-  const oscillator = context.createOscillator();
-  const gain = context.createGain();
+function playNotificationChime(
+  context: AudioContext,
+  volume: number,
+  preset: AlertNotificationSound = 'classic'
+): void {
+  const patterns: Record<Exclude<AlertNotificationSound, 'off'>, { notes: number[]; spacing: number; type: OscillatorType }> = {
+    classic: { notes: [880], spacing: 0, type: 'sine' },
+    double: { notes: [784, 1046], spacing: 0.12, type: 'sine' },
+    sparkle: { notes: [1046, 1318, 1568], spacing: 0.09, type: 'sine' },
+    soft: { notes: [587], spacing: 0, type: 'triangle' }
+  };
+  if (preset === 'off') return;
+  const pattern = patterns[preset];
   const now = context.currentTime;
-  oscillator.type = 'sine';
-  oscillator.frequency.setValueAtTime(880, now);
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume * 0.16), now + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-  oscillator.connect(gain);
-  gain.connect(context.destination);
-  oscillator.start(now);
-  oscillator.stop(now + 0.3);
+  pattern.notes.forEach((frequency, index) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const startsAt = now + index * pattern.spacing;
+    oscillator.type = pattern.type;
+    oscillator.frequency.setValueAtTime(frequency, startsAt);
+    gain.gain.setValueAtTime(0.0001, startsAt);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume * 0.16), startsAt + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startsAt + 0.28);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(startsAt);
+    oscillator.stop(startsAt + 0.3);
+  });
 }
 
 function OverlayView() {
@@ -1215,7 +1324,7 @@ function OverlayView() {
               const context = audioContext.current;
               unseen.forEach(() => {
                 void context.resume()
-                  .then(() => playNotificationChime(context, result.speech.volume / 100))
+                  .then(() => playNotificationChime(context, result.speech.volume / 100, result.alertMusic.notificationSound ?? 'classic'))
                   .catch(() => setAudioStatus('Nada notifikasi gagal diputar. Klik tes suara pada overlay untuk mengaktifkan audio.'));
               });
             }
@@ -1316,7 +1425,7 @@ function OverlayView() {
           const context = audioContext.current ?? new AudioContext();
           audioContext.current = context;
           void context.resume()
-            .then(() => playNotificationChime(context, publicData.speech.volume / 100))
+            .then(() => playNotificationChime(context, publicData.speech.volume / 100, publicData.alertMusic.notificationSound ?? 'classic'))
             .catch(() => setAudioStatus('Nada gagal diputar. Izinkan audio untuk Browser Source di aplikasi siaran.'));
         } catch {
           audioUnavailable = true;
@@ -1377,7 +1486,6 @@ function OverlayView() {
       })}
     </div>}
     {publicData?.speech.paused && <p className="live-overlay-audio-status" role="status">Pembacaan pesan dijeda. Tekan Resume pada dashboard untuk melanjutkan.</p>}
-    {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
     {audioStatus && <p className="live-overlay-audio-status" role="status">{audioStatus}</p>}
     {youtubeVideo && <iframe
       ref={youtubeFrame}
@@ -1395,7 +1503,9 @@ function OverlayView() {
         '--live-alert-width': `${appearance.width}px`,
         '--live-alert-font-size': `${appearance.textSize}px`
       } as CSSProperties}>
-      <span className="live-overlay-avatar" aria-hidden="true">{gift.gifter.slice(0, 1).toUpperCase()}</span>
+      {appearance.photoUrl
+        ? <img className="live-alert-photo" src={appearance.photoUrl} alt="" />
+        : <span className="live-overlay-avatar" aria-hidden="true">{gift.gifter.slice(0, 1).toUpperCase()}</span>}
       <div className="live-alert-content">
         <span className="live-alert-kicker">{isTestAlert ? 'Tes tampilan' : 'Gift alert'}</span>
         <h1>{isTestAlert ? 'Alert overlay berhasil ditampilkan' : <>{gift.gifter} sent <strong>{gift.amount.toLocaleString('id-ID')} {gift.gift}</strong></>}</h1>
@@ -1403,6 +1513,7 @@ function OverlayView() {
       </div>
     </article>;
     })}
+    {publicData?.publicMessage && <p className="live-public-message">{publicData.publicMessage}</p>}
     {!error && publicData && visibleGifts.length === 0 && !publicData.publicMessage && <p className="live-overlay-source">Menunggu pesan gift masuk.</p>}
   </main>;
 }

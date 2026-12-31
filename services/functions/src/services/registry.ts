@@ -71,7 +71,7 @@ function getAccountData(accountId: string): AccountData {
           overlayTokenConfigured: false,
           takoEventForwardingEnabled: true
         },
-        alertMusic: { tracks: [], rules: [] },
+        alertMusic: { notificationSound: 'classic', tracks: [], rules: [] },
         studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
       },
       queueItems: [],
