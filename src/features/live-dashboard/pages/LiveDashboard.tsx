@@ -26,18 +26,6 @@ const brandRamp: BrandVariants = {
   70: '#bb6a7b', 80: '#d37b91', 90: '#ed9aae', 100: '#f3acbd', 110: '#f7becb',
   120: '#facdda', 130: '#fcdce5', 140: '#fdebf0', 150: '#fff5f7', 160: '#ffffff'
 };
-const previewNotificationSound = async () => {
-  setNotificationPreviewError('');
-  if (notificationSound === 'off') return;
-  try {
-    const context = new AudioContext();
-    await context.resume();
-    playNotificationChime(context, settings.volume / 100, notificationSound);
-    window.setTimeout(() => void context.close(), 1200);
-  } catch (caught) {
-    setNotificationPreviewError(caught instanceof Error ? caught.message : 'Bunyi notifikasi gagal diputar.');
-  }
-};
 const theme = createLightTheme(brandRamp);
 
 export type PageKey = 'dashboard' | 'plans' | 'history' | 'settings' | 'theme' | 'overlay' | 'studio' | 'admin';
@@ -861,6 +849,18 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
   };
   const alertMusic = settings.alertMusic ?? { tracks: [], rules: [] };
   const notificationSound = alertMusic.notificationSound ?? 'classic';
+  const previewNotificationSound = async () => {
+    setNotificationPreviewError('');
+    if (notificationSound === 'off') return;
+    try {
+      const context = new AudioContext();
+      await context.resume();
+      playNotificationChime(context, settings.volume / 100, notificationSound);
+      window.setTimeout(() => void context.close(), 1200);
+    } catch (caught) {
+      setNotificationPreviewError(caught instanceof Error ? caught.message : 'Bunyi notifikasi gagal diputar.');
+    }
+  };
   const takoOverlayInWallpaper = /https?:\/\/(?:www\.)?tako\.id\/(?:c\/[^/]+\/)?overlay\/alert(?:[/?#]|$)/i.test(settings.overlay.wallpaperUrl);
   const takoOverlayUrl = getTakoOverlayUrl(integration.overlayUrl);
   const takoOverlayInApiUrl = integration.apiUrl.split(/\r?\n/).some((url) => getTakoOverlayUrl(url));

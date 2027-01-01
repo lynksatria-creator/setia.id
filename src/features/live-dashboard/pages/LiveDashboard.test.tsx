@@ -333,6 +333,24 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
     callback(new Blob(['compressed'], { type: 'image/webp' }));
   });
+  const audioContext = {
+    currentTime: 0,
+    destination: {},
+    resume: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+    createOscillator: vi.fn(() => ({
+      type: 'sine' as OscillatorType,
+      frequency: { setValueAtTime: vi.fn() },
+      connect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn()
+    })),
+    createGain: vi.fn(() => ({
+      gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+      connect: vi.fn()
+    }))
+  };
+  vi.stubGlobal('AudioContext', vi.fn(function mockAudioContext() { return audioContext; }));
   let savedForwardingSetting: boolean | undefined;
   let savedAlertAppearance: { style: string; photoUrl?: string } | undefined;
   let savedNotificationSound: string | undefined;
@@ -413,6 +431,8 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   expect((forwardingSwitch as HTMLInputElement).checked).toBe(true);
   fireEvent.change(screen.getByLabelText('Gaya kartu alert'), { target: { value: 'aurora' } });
   fireEvent.change(screen.getByLabelText('Bunyi notifikasi gift'), { target: { value: 'sparkle' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Coba bunyi' }));
+  await waitFor(() => expect(audioContext.createOscillator).toHaveBeenCalledTimes(3));
   fireEvent.change(screen.getByLabelText('Unggah foto alert'), {
     target: { files: [new File([new Uint8Array(1024 * 1024 + 1)], 'creator.png')] }
   });
@@ -436,6 +456,14 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     expect(savedAlertAppearance?.style).toBe('aurora');
     expect(savedAlertAppearance?.photoUrl).toMatch(/^data:image\/webp;base64,/);
     expect(savedNotificationSound).toBe('sparkle');
+  });
+  fireEvent.change(screen.getByLabelText('Unggah foto alert'), {
+    target: { files: [new File(['small-photo'], 'creator-small.png', { type: 'image/png' })] }
+  });
+  await waitFor(() => {
+    expect(screen.getByRole('status').textContent).toContain('creator-small.png');
+    expect(document.querySelector('.live-overlay-preview-frame .live-alert-photo')?.getAttribute('src'))
+      .toMatch(/^data:image\/png;base64,/);
   });
 
   fireEvent.click(screen.getByRole('button', { name: 'Buat kode integrasi' }));
