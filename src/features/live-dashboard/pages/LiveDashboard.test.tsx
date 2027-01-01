@@ -684,11 +684,7 @@ test('tests the notification chime and speech, then reads new overlay messages',
   }));
 
   render(<LiveDashboard initialPage="overlay" />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Tes & aktifkan suara' }));
-  await waitFor(() => expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({
-    text: 'Tes suara Allert. Pembacaan pesan sudah aktif.'
-  })));
-  await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(1));
+  expect(await screen.findByRole('button', { name: 'Tes suara' })).toBeDefined();
   expect(screen.getByText('Terimakasih sudah menonton')).toBeDefined();
 
   gifts = [{
@@ -702,7 +698,13 @@ test('tests the notification chime and speech, then reads new overlay messages',
   await waitFor(() => expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({
     text: 'Penonton mengirim Rose, senilai 10. Semangat live!'
   })));
-  await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(2));
+  expect(audio.createOscillator).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Tes suara' }));
+  await waitFor(() => expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({
+    text: 'Tes suara Allert. Pembacaan pesan sudah aktif.'
+  })));
+  await waitFor(() => expect(audio.createOscillator).toHaveBeenCalledTimes(1));
   const overlayAlert = await screen.findByLabelText('Live gift alert');
   const thankYouMessage = screen.getByText('Terimakasih sudah menonton');
   expect(overlayAlert.classList.contains('live-alert-style-aurora')).toBe(true);

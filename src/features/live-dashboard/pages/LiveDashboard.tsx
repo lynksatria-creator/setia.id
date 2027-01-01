@@ -1393,7 +1393,7 @@ function OverlayView() {
             speechInFlight.current.clear();
           }
 
-          if (audioEnabledRef.current && !result.speech.paused && 'speechSynthesis' in window) {
+          if (!result.speech.paused && 'speechSynthesis' in window) {
             const queuedSpeech = result.gifts.filter((gift) => {
               const id = gift.speechId ?? gift.id;
               return gift.speechState === 'queued'
@@ -1475,8 +1475,8 @@ function OverlayView() {
           setAudioStatus('Browser overlay ini tidak mendukung pembacaan pesan otomatis.');
           return;
         }
-        audioEnabledRef.current = true;
         setAudioEnabled(true);
+        audioEnabledRef.current = true;
         let audioUnavailable = false;
         try {
           const context = audioContext.current ?? new AudioContext();
@@ -1496,14 +1496,14 @@ function OverlayView() {
         testSpeech.onerror = () => setAudioStatus('Teks gagal dibacakan. Izinkan audio untuk Browser Source di aplikasi siaran.');
         window.speechSynthesis.speak(testSpeech);
         setAudioStatus(audioUnavailable
-          ? 'Teks uji dibacakan. Browser ini tidak mendukung nada notifikasi.'
+          ? 'Tes teks dibacakan. Browser ini tidak mendukung nada notifikasi.'
           : publicData.speech.paused
           ? 'Tes suara aktif. Pembacaan gift dijeda; tekan Resume di dashboard untuk melanjutkan.'
-          : 'Tes nada dan suara diputar. Suara alert aktif untuk gift berikutnya.');
+          : 'Tes suara diputar. Alert dibacakan otomatis selama pembacaan tidak dijeda.');
       } catch (caught) {
         setAudioStatus(caught instanceof Error ? `Audio tidak dapat diaktifkan: ${caught.message}` : 'Audio tidak dapat diaktifkan di browser ini.');
       }
-    }}>{audioEnabled ? 'Tes ulang suara' : 'Tes & aktifkan suara'}</button>}
+    }}>Tes suara</button>}
     {error && <div className="live-overlay-source">
       <p>{error}</p>
       {error.toLowerCase().includes('auth') && <div className="live-overlay-source-actions">
