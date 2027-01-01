@@ -246,7 +246,8 @@ describe('development service registry', () => {
         sources: [{ id: crypto.randomUUID(), type: 'video', videoId: clip.id, enabled: true }],
         animation: 'fade',
         audioEnabled: false,
-        videoVolume: 70
+        videoVolume: 70,
+        filters: { brightness: 100, contrast: 100, saturation: 100 }
       }
     });
     await expect(getServices().publicOverlay.getData(token)).resolves.toMatchObject({

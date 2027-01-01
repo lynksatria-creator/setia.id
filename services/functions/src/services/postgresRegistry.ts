@@ -42,7 +42,10 @@ const defaultSettings: CreatorSettings = {
     overlayTokenConfigured: false, takoEventForwardingEnabled: true
   },
   alertMusic: { notificationSound: 'classic', tracks: [], rules: [] },
-  studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
+  studioScene: {
+    enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70,
+    filters: { brightness: 100, contrast: 100, saturation: 100 }
+  }
 };
 
 type Queryable = Pool | PoolClient;
@@ -148,7 +151,10 @@ function mapSettings(row: {
       tracks: row.alert_music?.tracks ?? [],
       rules: row.alert_music?.rules ?? []
     },
-    studioScene: row.studio_scene ?? defaultSettings.studioScene
+    studioScene: {
+      ...(row.studio_scene ?? defaultSettings.studioScene),
+      filters: row.studio_scene?.filters ?? defaultSettings.studioScene.filters
+    }
   };
 }
 

@@ -3,6 +3,7 @@ import { Badge, Button, Card, CardHeader, Caption1, Select, Switch } from '@flue
 import { api } from '../../../api';
 import type { CreatorSettings, StudioOverlayScene, StudioOverlaySource, StudioVideoClip } from '../../../api';
 import { takoRunningTextUrl } from '../takoOverlays';
+import { startStudioRecording } from './studioRecording';
 import './studio-panel.css';
 
 type StudioAnimation = 'none' | 'fade' | 'float' | 'pulse';
@@ -55,7 +56,8 @@ function studioSceneSignature(scene: StudioOverlayScene): string {
       : { id: source.id, type: source.type, enabled: source.enabled }),
     animation: scene.animation,
     audioEnabled: scene.audioEnabled,
-    videoVolume: scene.videoVolume
+    videoVolume: scene.videoVolume,
+    filters: scene.filters
   });
 }
 
@@ -77,7 +79,8 @@ export default function StudioPanel({
   settings, publicOverlayLink, onAnimationChange, onSaveSettings
 }: StudioPanelProps) {
   const savedScene = settings.studioScene ?? {
-    enabled: false, sources: [], animation: 'none' as const, audioEnabled: false, videoVolume: 70
+    enabled: false, sources: [], animation: 'none' as const, audioEnabled: false, videoVolume: 70,
+    filters: { brightness: 100, contrast: 100, saturation: 100 }
   };
   const savedVideoSources = savedScene.sources.filter((source) => source.type === 'video');
   const [sources, setSources] = useState<StudioSource[]>(() => savedScene.sources
@@ -87,9 +90,11 @@ export default function StudioPanel({
   const [sceneAnimation, setSceneAnimation] = useState(savedScene.animation);
   const [audioEnabled, setAudioEnabled] = useState(savedScene.audioEnabled);
   const [videoVolume, setVideoVolume] = useState(savedScene.videoVolume);
+  const [filters, setFilters] = useState(savedScene.filters ?? { brightness: 100, contrast: 100, saturation: 100 });
   const [sceneHydrated, setSceneHydrated] = useState(savedVideoSources.length === 0);
   const [videos, setVideos] = useState<StudioVideoClip[]>([]);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
   const [error, setError] = useState('');
   const videoStorageBytes = videos.reduce((total, video) => total + video.sizeBytes, 0);
   const videoQueue = [...videos].sort((left, right) =>
@@ -97,6 +102,7 @@ export default function StudioPanel({
   const fileInput = useRef<HTMLInputElement>(null);
   const sourcesRef = useRef(sources);
   const lastSceneSave = useRef('');
+  const recordingRef = useRef<MediaRecorder | null>(null);
 
   useEffect(() => { sourcesRef.current = sources; }, [sources]);
   useEffect(() => {
@@ -143,6 +149,8 @@ export default function StudioPanel({
       source.stream?.getTracks().forEach((track) => track.stop());
       if (source.objectUrl) URL.revokeObjectURL(source.objectUrl);
     });
+    const recorder = recordingRef.current;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
   }, []);
 
   const scene: StudioOverlayScene = {
@@ -150,7 +158,8 @@ export default function StudioPanel({
     sources: toOverlaySources(sources),
     animation: sceneAnimation,
     audioEnabled,
-    videoVolume
+    videoVolume,
+    filters
   };
   const sceneSignature = studioSceneSignature(scene);
   useEffect(() => {
@@ -282,6 +291,50 @@ export default function StudioPanel({
     }
   };
 
+  const startRecording = async () => {
+    setError('');
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setError('Browser ini tidak mendukung rekaman layar. Gunakan Chrome atau Edge pada situs HTTPS.');
+      return;
+    }
+    let stream: MediaStream | undefined;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const recorder = startStudioRecording(stream, (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
+        link.download = `allert-studio-${new Date().toISOString().replace(/[:.]/g, '-')}.${extension}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setIsRecording(false);
+        recordingRef.current = null;
+      }, (message) => {
+        setError(message);
+        setIsRecording(false);
+        recordingRef.current = null;
+      });
+      recordingRef.current = recorder;
+      stream.getVideoTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (recorder.state !== 'inactive') recorder.stop();
+        }, { once: true });
+      });
+      setIsRecording(true);
+    } catch (caught) {
+      stream?.getTracks().forEach((track) => track.stop());
+      setError(caught instanceof Error ? caught.message : 'Rekaman layar gagal dimulai.');
+    }
+  };
+
+  const stopRecording = () => {
+    const recorder = recordingRef.current;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  };
+
   return (
     <div className="studio-page">
       <section className="studio-toolbar" aria-label="Kontrol studio">
@@ -319,6 +372,23 @@ export default function StudioPanel({
             <input aria-label="Volume video" type="range" min="0" max="100" value={videoVolume}
               onChange={(event) => setVideoVolume(Number(event.currentTarget.value))} />
           </label>
+          <div className="studio-filter-controls" aria-label="Filter gambar">
+            <label>
+              Kecerahan · {filters.brightness}%
+              <input aria-label="Kecerahan" type="range" min="50" max="150" value={filters.brightness}
+                onChange={(event) => setFilters((current) => ({ ...current, brightness: Number(event.currentTarget.value) }))} />
+            </label>
+            <label>
+              Kontras · {filters.contrast}%
+              <input aria-label="Kontras" type="range" min="50" max="150" value={filters.contrast}
+                onChange={(event) => setFilters((current) => ({ ...current, contrast: Number(event.currentTarget.value) }))} />
+            </label>
+            <label>
+              Saturasi · {filters.saturation}%
+              <input aria-label="Saturasi" type="range" min="0" max="200" value={filters.saturation}
+                onChange={(event) => setFilters((current) => ({ ...current, saturation: Number(event.currentTarget.value) }))} />
+            </label>
+          </div>
         </Card>
 
         <Card className="studio-control-card">
@@ -345,7 +415,11 @@ export default function StudioPanel({
         <Card className="studio-scene">
           <CardHeader header={<div><Caption1 className="live-section-kicker">SCENE PREVIEW</Caption1><h2>Pratinjau</h2></div>}
             action={<Badge appearance="tint" color="warning">{sources.filter((source) => source.enabled).length} sumber aktif</Badge>} />
-          <div className={`studio-stage live-animation-${sceneAnimation}`} aria-label="Pratinjau scene">
+          <div
+            className={`studio-stage live-animation-${sceneAnimation}`}
+            aria-label="Pratinjau scene"
+            style={{ filter: `brightness(${filters.brightness}%) contrast(${filters.contrast}%) saturate(${filters.saturation}%)` }}
+          >
             {sources.filter((source) => source.enabled).length === 0
               ? <div className="studio-stage-empty"><strong>Scene masih kosong</strong><span>Tambahkan video, kamera, layar, audio, atau widget overlay.</span></div>
               : sources.filter((source) => source.enabled).map((source) => (
@@ -384,6 +458,9 @@ export default function StudioPanel({
         <Card className="studio-sources">
           <CardHeader header={<div><Caption1 className="live-section-kicker">SOURCES</Caption1><h2>Sumber</h2></div>} />
           <div className="studio-add-source">
+            <Button appearance={isRecording ? 'primary' : 'secondary'} onClick={isRecording ? stopRecording : () => void startRecording()}>
+              {isRecording ? 'Hentikan rekaman' : 'Rekam tampilan'}
+            </Button>
             <Button appearance="secondary" disabled={uploadingVideo} onClick={() => fileInput.current?.click()}>
               {uploadingVideo ? 'Mengunggah video…' : 'Upload video'}
             </Button>
@@ -399,6 +476,7 @@ export default function StudioPanel({
                 event.currentTarget.value = '';
               }} />
           </div>
+          <p className="studio-recording-hint">Pilih tab atau jendela Studio pada dialog browser. Rekaman akan diunduh setelah dihentikan.</p>
           <section className="studio-video-queue" aria-label="Antrean video">
             <div className="studio-video-queue-heading">
               <strong>Antrean video · {videoQueue.length}</strong>

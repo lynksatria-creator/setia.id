@@ -529,7 +529,8 @@ test('shows only one alert card at a time on the overlay', async () => {
           ],
           animation: 'fade',
           audioEnabled: false,
-          videoVolume: 55
+          videoVolume: 55,
+          filters: { brightness: 100, contrast: 100, saturation: 100 }
         },
         takoOverlayUrl: 'https://tako.id/overlay/alert?overlay_key=test-key',
         speech: { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }

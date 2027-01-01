@@ -36,6 +36,11 @@ export interface StudioOverlayScene {
   animation: 'none' | 'fade' | 'float' | 'pulse';
   audioEnabled: boolean;
   videoVolume: number;
+  filters: {
+    brightness: number;
+    contrast: number;
+    saturation: number;
+  };
 }
 
 export interface OverlayAppearance {

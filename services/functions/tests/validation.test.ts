@@ -167,7 +167,8 @@ test('validates transparent overlay scene sources and defaults safely', () => {
     sources: [],
     animation: 'none',
     audioEnabled: false,
-    videoVolume: 70
+    videoVolume: 70,
+    filters: { brightness: 100, contrast: 100, saturation: 100 }
   });
   expect(studioOverlaySceneSchema.safeParse({
     enabled: true,
@@ -182,5 +183,8 @@ test('validates transparent overlay scene sources and defaults safely', () => {
     animation: 'fade',
     audioEnabled: false,
     videoVolume: 70
+  }).success).toBe(false);
+  expect(studioOverlaySceneSchema.safeParse({
+    filters: { brightness: 151, contrast: 100, saturation: 100 }
   }).success).toBe(false);
 });

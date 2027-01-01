@@ -17,6 +17,28 @@ import type {
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || '/api/live';
 const sessionKey = 'setia-live-session';
+const defaultStudioScene: StudioOverlayScene = {
+  enabled: false,
+  sources: [],
+  animation: 'none',
+  audioEnabled: false,
+  videoVolume: 70,
+  filters: { brightness: 100, contrast: 100, saturation: 100 }
+};
+
+function normalizeStudioScene(scene?: Partial<StudioOverlayScene>): StudioOverlayScene {
+  return {
+    enabled: scene?.enabled ?? defaultStudioScene.enabled,
+    sources: scene?.sources ?? defaultStudioScene.sources,
+    animation: scene?.animation ?? defaultStudioScene.animation,
+    audioEnabled: scene?.audioEnabled ?? defaultStudioScene.audioEnabled,
+    videoVolume: scene?.videoVolume ?? defaultStudioScene.videoVolume,
+    filters: {
+      ...defaultStudioScene.filters,
+      ...scene?.filters
+    }
+  };
+}
 
 export function getLiveOverlayWebhookUrl(accountId: string): string {
   return new URL(`${baseUrl}/integrations/tako/webhook/${encodeURIComponent(accountId)}`, window.location.origin).toString();
@@ -289,13 +311,7 @@ export const liveClient: ApiClient = {
     const settings = result.settings;
     return {
       ...settings,
-      studioScene: settings.studioScene ?? {
-        enabled: false,
-        sources: [],
-        animation: 'none',
-        audioEnabled: false,
-        videoVolume: 70
-      },
+      studioScene: normalizeStudioScene(settings.studioScene),
       integration: {
         enabled: settings.integration?.enabled ?? false,
         provider: settings.integration?.provider ?? 'Tako.id',
@@ -338,13 +354,7 @@ export const liveClient: ApiClient = {
       ...result,
       gifts: result.gifts.map(mapGift),
       alertMusic: result.alertMusic ?? { tracks: [], rules: [] },
-      studioScene: result.studioScene ?? {
-        enabled: false,
-        sources: [],
-        animation: 'none',
-        audioEnabled: false,
-        videoVolume: 70
-      },
+      studioScene: normalizeStudioScene(result.studioScene),
       takoOverlayUrl: result.takoOverlayUrl ?? '',
       speech: result.speech ?? { voice: 'Indonesian Clara', rate: 1, volume: 78, paused: false }
     };

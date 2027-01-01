@@ -28,7 +28,12 @@ export const studioOverlaySceneSchema = z.object({
   ])).max(20).default([]),
   animation: z.enum(['none', 'fade', 'float', 'pulse']).default('none'),
   audioEnabled: z.boolean().default(false),
-  videoVolume: z.number().int().min(0).max(100).default(70)
+  videoVolume: z.number().int().min(0).max(100).default(70),
+  filters: z.object({
+    brightness: z.number().int().min(50).max(150).default(100),
+    contrast: z.number().int().min(50).max(150).default(100),
+    saturation: z.number().int().min(0).max(200).default(100)
+  }).default({ brightness: 100, contrast: 100, saturation: 100 })
 });
 export const settingsSchema = z.object({
   voice: z.string().min(1),
@@ -96,7 +101,8 @@ export const settingsSchema = z.object({
     sources: [],
     animation: 'none',
     audioEnabled: false,
-    videoVolume: 70
+    videoVolume: 70,
+    filters: { brightness: 100, contrast: 100, saturation: 100 }
   })
 });
 export const audioUploadSchema = z.object({

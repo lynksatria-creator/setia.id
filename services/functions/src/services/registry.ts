@@ -72,7 +72,10 @@ function getAccountData(accountId: string): AccountData {
           takoEventForwardingEnabled: true
         },
         alertMusic: { notificationSound: 'classic', tracks: [], rules: [] },
-        studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
+        studioScene: {
+          enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70,
+          filters: { brightness: 100, contrast: 100, saturation: 100 }
+        }
       },
       queueItems: [],
       gifts: [],

@@ -60,8 +60,25 @@ test('maps published studio scene settings from public overlay data', async () =
   }))));
 
   await expect(api.getPublicOverlayData('overlay-token')).resolves.toMatchObject({
-    studioScene: scene,
+    studioScene: {
+      ...scene,
+      filters: { brightness: 100, contrast: 100, saturation: 100 }
+    },
     takoOverlayUrl: 'https://tako.id/overlay/alert?overlay_key=test'
+  });
+});
+
+test('fills default studio filters when loading an older saved scene', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    settings: {
+      studioScene: { enabled: false, sources: [], animation: 'none', audioEnabled: false, videoVolume: 70 }
+    }
+  }))));
+
+  await expect(api.getSettings()).resolves.toMatchObject({
+    studioScene: {
+      filters: { brightness: 100, contrast: 100, saturation: 100 }
+    }
   });
 });
 

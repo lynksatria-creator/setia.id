@@ -1515,6 +1515,7 @@ function OverlayView() {
     {publicData?.studioScene.enabled && overlayToken && <div
       className={`live-overlay-scene live-overlay-scene-${publicData.studioScene.animation}`}
       aria-label="Scene Studio Allert"
+      style={{ filter: `brightness(${publicData.studioScene.filters.brightness}%) contrast(${publicData.studioScene.filters.contrast}%) saturate(${publicData.studioScene.filters.saturation}%)` }}
     >
       {publicData.studioScene.sources.filter((source) => source.enabled).map((source) => {
         if (source.type === 'video') {
