@@ -430,9 +430,9 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   const forwardingSwitch = screen.getByRole('switch', { name: 'Sinkronkan gift Tako ke Gift Archive dan antrean' });
   expect((forwardingSwitch as HTMLInputElement).checked).toBe(true);
   fireEvent.change(screen.getByLabelText('Gaya kartu alert'), { target: { value: 'aurora' } });
-  fireEvent.change(screen.getByLabelText('Bunyi notifikasi gift'), { target: { value: 'sparkle' } });
+  fireEvent.change(screen.getByLabelText('Bunyi notifikasi gift'), { target: { value: 'crink-bell' } });
   fireEvent.click(screen.getByRole('button', { name: 'Coba bunyi' }));
-  await waitFor(() => expect(audioContext.createOscillator).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(audioContext.createOscillator).toHaveBeenCalledTimes(4));
   fireEvent.change(screen.getByLabelText('Unggah foto alert'), {
     target: { files: [new File([new Uint8Array(1024 * 1024 + 1)], 'creator.png')] }
   });
@@ -455,7 +455,7 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
     expect(savedForwardingSetting).toBe(false);
     expect(savedAlertAppearance?.style).toBe('aurora');
     expect(savedAlertAppearance?.photoUrl).toMatch(/^data:image\/webp;base64,/);
-    expect(savedNotificationSound).toBe('sparkle');
+    expect(savedNotificationSound).toBe('crink-bell');
   });
   fireEvent.change(screen.getByLabelText('Unggah foto alert'), {
     target: { files: [new File(['small-photo'], 'creator-small.png', { type: 'image/png' })] }

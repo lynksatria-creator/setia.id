@@ -1037,6 +1037,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
             <option value="double">Dobel · dua nada</option>
             <option value="sparkle">Sparkle · tiga nada</option>
             <option value="soft">Lembut · nada rendah</option>
+            <option value="crink-bell">Crink Bell · lonceng berkilau</option>
             <option value="off">Tanpa bunyi</option>
           </Select>
         </Field>
@@ -1301,7 +1302,8 @@ function playNotificationChime(
     classic: { notes: [880], spacing: 0, type: 'sine' },
     double: { notes: [784, 1046], spacing: 0.12, type: 'sine' },
     sparkle: { notes: [1046, 1318, 1568], spacing: 0.09, type: 'sine' },
-    soft: { notes: [587], spacing: 0, type: 'triangle' }
+    soft: { notes: [587], spacing: 0, type: 'triangle' },
+    'crink-bell': { notes: [1318, 1760, 2349, 1760], spacing: 0.055, type: 'sine' }
   };
   if (preset === 'off') return;
   const pattern = patterns[preset];

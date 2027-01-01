@@ -16,7 +16,7 @@ export interface AlertMusicRule {
   trackId: string;
 }
 
-export type AlertNotificationSound = 'classic' | 'double' | 'sparkle' | 'soft' | 'off';
+export type AlertNotificationSound = 'classic' | 'double' | 'sparkle' | 'soft' | 'crink-bell' | 'off';
 
 export interface StudioVideoClip {
   id: string;

@@ -74,6 +74,10 @@ test('accepts aurora alert styling with secure photo URLs or uploaded image data
   }).success).toBe(true);
   expect(settingsSchema.safeParse({
     ...settings,
+    alertMusic: { notificationSound: 'crink-bell' }
+  }).success).toBe(true);
+  expect(settingsSchema.safeParse({
+    ...settings,
     alertMusic: { notificationSound: 'unknown' }
   }).success).toBe(false);
 });

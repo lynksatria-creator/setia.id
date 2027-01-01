@@ -78,7 +78,7 @@ export const settingsSchema = z.object({
     takoEventForwardingEnabled: z.boolean().default(true)
   }).optional(),
   alertMusic: z.object({
-    notificationSound: z.enum(['classic', 'double', 'sparkle', 'soft', 'off']).optional().default('classic'),
+    notificationSound: z.enum(['classic', 'double', 'sparkle', 'soft', 'crink-bell', 'off']).optional().default('classic'),
     tracks: z.array(z.object({
       id: z.uuid(),
       name: z.string().trim().min(1).max(120),
