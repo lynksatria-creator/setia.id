@@ -964,7 +964,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
             }} />
         </Field>
         <Field label="Unggah foto alert">
-          <Input aria-label="Unggah foto alert" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+          <input aria-label="Unggah foto alert" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
             disabled={uploadingPhoto}
             onChange={(event) => {
               const input = event.currentTarget;
