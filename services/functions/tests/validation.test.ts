@@ -34,6 +34,7 @@ test('enables Tako event forwarding by default and allows disabling it', () => {
 
 test('accepts aurora alert styling with secure photo URLs or uploaded image data', () => {
   const imageData = `data:image/png;base64,${Buffer.from('image').toString('base64')}`;
+  const maxSizedImageData = `data:image/webp;base64,${Buffer.alloc(1024 * 1024).toString('base64')}`;
   const withUploadedPhoto = settingsSchema.safeParse({
     ...settings,
     overlay: {
@@ -48,6 +49,13 @@ test('accepts aurora alert styling with secure photo URLs or uploaded image data
       appearance: { width: 560, textSize: 20, style: 'aurora', photoUrl: 'https://example.com/photo.webp' }
     }
   });
+  const withMaxSizedPhoto = settingsSchema.safeParse({
+    ...settings,
+    overlay: {
+      ...settings.overlay,
+      appearance: { width: 560, textSize: 20, style: 'aurora', photoUrl: maxSizedImageData }
+    }
+  });
   const withUnsafePhoto = settingsSchema.safeParse({
     ...settings,
     overlay: {
@@ -58,6 +66,7 @@ test('accepts aurora alert styling with secure photo URLs or uploaded image data
 
   expect(withUploadedPhoto.success).toBe(true);
   expect(withRemotePhoto.success).toBe(true);
+  expect(withMaxSizedPhoto.success).toBe(true);
   expect(withUnsafePhoto.success).toBe(false);
   expect(settingsSchema.safeParse({
     ...settings,

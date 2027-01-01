@@ -335,6 +335,7 @@ body:has(.live-shell-overlay) { background: transparent !important; }
 .live-alert-style-aurora { --live-alert-border: rgba(131,229,226,.5); --live-alert-surface: radial-gradient(ellipse at 12% 0%, rgba(52,119,132,.48), transparent 48%), linear-gradient(120deg, #15152c, #22182d 58%, #10242b); --live-alert-text: #f4f3ff; --live-alert-accent: #90e7dd; border-radius: 22px 10px 22px 10px; box-shadow: 0 18px 55px rgba(18,35,55,.52), inset 0 0 0 1px rgba(204,182,255,.12); }
 .live-alert-photo-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; }
 .live-alert-photo { width: 64px; height: 64px; display: block; flex: 0 0 64px; border: 1px solid var(--live-alert-border, rgba(255,220,230,.35)); border-radius: 16px; object-fit: cover; box-shadow: 0 0 20px rgba(144,231,221,.18); }
+.live-photo-status { margin: 0; color: var(--live-muted); font-size: 12px; }
 .live-alert-content { min-width: 0; flex: 1; }
 .live-alert-kicker { color: var(--live-alert-accent, var(--live-teal)); font-size: .55em; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .live-alert-content h1 { margin: 3px 0 4px; color: var(--live-alert-text, #fff8f8); font-size: var(--live-alert-font-size, 20px); font-weight: 730; letter-spacing: -.025em; }

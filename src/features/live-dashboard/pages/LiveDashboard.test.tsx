@@ -5,6 +5,7 @@ import LiveDashboard from './LiveDashboard';
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -321,6 +322,17 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   const user = { id: '00000000-0000-4000-8000-000000000001', email: 'creator@example.com', role: 'user' };
   window.localStorage.setItem('setia-live-session', 'session-token');
   window.localStorage.setItem('setia-live-user', JSON.stringify(user));
+  vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({
+    width: 2400,
+    height: 1200,
+    close: vi.fn()
+  }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn()
+  } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => {
+    callback(new Blob(['compressed'], { type: 'image/webp' }));
+  });
   let savedForwardingSetting: boolean | undefined;
   let savedAlertAppearance: { style: string; photoUrl?: string } | undefined;
   let savedNotificationSound: string | undefined;
@@ -402,11 +414,12 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   fireEvent.change(screen.getByLabelText('Gaya kartu alert'), { target: { value: 'aurora' } });
   fireEvent.change(screen.getByLabelText('Bunyi notifikasi gift'), { target: { value: 'sparkle' } });
   fireEvent.change(screen.getByLabelText('Unggah foto alert'), {
-    target: { files: [new File(['photo'], 'creator.png', { type: 'image/png' })] }
+    target: { files: [new File([new Uint8Array(1024 * 1024 + 1)], 'creator.png')] }
   });
   await waitFor(() => {
     expect(document.querySelector('.live-overlay-preview-frame .live-alert-style-aurora')).toBeTruthy();
     expect(document.querySelector('.live-overlay-preview-frame .live-alert-photo')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('creator.png');
   });
   expect(screen.getByRole('link', { name: 'Buka overlay Tako ↗' }).getAttribute('href'))
     .toBe('https://tako.id/overlay/alert?overlay_key=test-key');
@@ -421,7 +434,7 @@ test('shows the account-specific webhook URL and masked Tako token setting', asy
   await waitFor(() => {
     expect(savedForwardingSetting).toBe(false);
     expect(savedAlertAppearance?.style).toBe('aurora');
-    expect(savedAlertAppearance?.photoUrl).toMatch(/^data:image\/png;base64,/);
+    expect(savedAlertAppearance?.photoUrl).toMatch(/^data:image\/webp;base64,/);
     expect(savedNotificationSound).toBe('sparkle');
   });
 

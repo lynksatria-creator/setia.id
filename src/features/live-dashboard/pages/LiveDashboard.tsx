@@ -102,7 +102,19 @@ function getTakoOverlayUrl(value: string): string {
   }
 }
 
-function readAlertPhoto(file: File): Promise<string> {
+const maxAlertPhotoBytes = 1024 * 1024;
+const maxAlertPhotoSourceBytes = 10 * 1024 * 1024;
+
+function getAlertPhotoContentType(file: File): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp') return file.type;
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg';
+  if (extension === 'png') return 'image/png';
+  if (extension === 'webp') return 'image/webp';
+  return null;
+}
+
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -110,8 +122,45 @@ function readAlertPhoto(file: File): Promise<string> {
       else reject(new Error('Foto tidak dapat dibaca.'));
     };
     reader.onerror = () => reject(new Error('Foto tidak dapat dibaca.'));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(blob);
   });
+}
+
+async function readAlertPhoto(file: File): Promise<string> {
+  const contentType = getAlertPhotoContentType(file);
+  if (!contentType) throw new Error('Pilih foto PNG, JPG, atau WEBP.');
+  if (file.size <= maxAlertPhotoBytes) return readBlobAsDataUrl(new Blob([file], { type: contentType }));
+  if (typeof createImageBitmap !== 'function') throw new Error('Browser tidak mendukung kompresi foto otomatis.');
+
+  const image = await createImageBitmap(file);
+  try {
+    const maxDimension = 1200;
+    const resize = Math.min(1, maxDimension / Math.max(image.width, image.height));
+    let width = Math.max(1, Math.round(image.width * resize));
+    let height = Math.max(1, Math.round(image.height * resize));
+    let quality = 0.88;
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Browser tidak dapat memproses foto.');
+      context.drawImage(image, 0, 0, width, height);
+      const compressed = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, 'image/webp', quality);
+      });
+      if (!compressed) throw new Error('Foto gagal dikompres.');
+      if (compressed.size <= maxAlertPhotoBytes) return readBlobAsDataUrl(compressed);
+      width = Math.max(1, Math.floor(width * 0.8));
+      height = Math.max(1, Math.floor(height * 0.8));
+      quality = Math.max(0.5, quality - 0.08);
+    }
+
+    throw new Error('Foto masih terlalu besar setelah dikompres. Coba pilih foto lain.');
+  } finally {
+    image.close();
+  }
 }
 
 function createTakoOverlayHtml(endpoint: string, token: string): string {
@@ -789,6 +838,7 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
   const [notificationPreviewError, setNotificationPreviewError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState('');
   const [takoOverlayHtml, setTakoOverlayHtml] = useState('');
   const [creatingTakoOverlayToken, setCreatingTakoOverlayToken] = useState(false);
   const [takoOverlayError, setTakoOverlayError] = useState('');
@@ -904,11 +954,12 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         </Field>
       </div>
       <div className="live-alert-photo-settings">
-        <Field label="Foto di samping alert" hint="Masukkan URL HTTPS atau unggah PNG, JPG, atau WEBP (maks. 1 MB).">
+        <Field label="Foto di samping alert" hint="Masukkan URL HTTPS atau unggah PNG, JPG, atau WEBP (maks. 10 MB; foto besar dikompres otomatis).">
           <Input aria-label="URL foto alert" type="url" value={overlayAppearance.photoUrl?.startsWith('data:') ? '' : overlayAppearance.photoUrl ?? ''}
             placeholder="https://contoh.com/foto.jpg"
             onChange={(_, data) => {
               setPhotoError('');
+              setPhotoStatus('');
               setOverlayAppearance({ photoUrl: data.value });
             }} />
         </Field>
@@ -920,19 +971,21 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
               const file = input.files?.[0];
               if (!file) return;
               setPhotoError('');
-              if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+              setPhotoStatus('');
+              if (!getAlertPhotoContentType(file)) {
                 setPhotoError('Pilih foto PNG, JPG, atau WEBP.');
                 input.value = '';
                 return;
               }
-              if (file.size > 1024 * 1024) {
-                setPhotoError('Ukuran foto maksimal 1 MB.');
+              if (file.size > maxAlertPhotoSourceBytes) {
+                setPhotoError('Ukuran foto maksimal 10 MB.');
                 input.value = '';
                 return;
               }
               setUploadingPhoto(true);
               void readAlertPhoto(file).then((photoUrl) => {
                 setOverlayAppearance({ photoUrl });
+                setPhotoStatus(`Foto ${file.name} siap. Simpan pengaturan untuk menerapkannya.`);
               }).catch((caught) => {
                 setPhotoError(caught instanceof Error ? caught.message : 'Foto gagal dibaca.');
               }).finally(() => {
@@ -943,10 +996,12 @@ function SettingsPanel({ settings, setSettings, publicOverlayLink, accountId, on
         </Field>
         {overlayAppearance.photoUrl && <Button appearance="subtle" onClick={() => {
           setPhotoError('');
+          setPhotoStatus('');
           setOverlayAppearance({ photoUrl: '' });
         }}>Hapus foto</Button>}
       </div>
       {photoError && <MessageBar intent="error"><MessageBarBody>{photoError}</MessageBarBody></MessageBar>}
+      {photoStatus && <p className="live-photo-status" role="status">{photoStatus}</p>}
       <div className="live-overlay-preview-frame">
         <span className="live-overlay-preview-label">Pratinjau alert</span>
         <article className={`live-alert-card live-alert-style-${overlayAppearance.style}`}
