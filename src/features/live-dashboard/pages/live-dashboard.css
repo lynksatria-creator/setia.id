@@ -292,6 +292,10 @@
 .live-login .fui-Input, .live-login .fui-Input input { color: #261920 !important; border-color: rgba(229,194,205,.14); background: #fffaf8 !important; }
 .live-login .fui-Input input { caret-color: #9f5869; }
 .live-login .fui-Input input::placeholder { color: #766b71; opacity: 1; }
+.live-password-visibility { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: transparent; color: #66565f; cursor: pointer; }
+.live-password-visibility:hover { background: #eee5e9; }
+.live-password-visibility:focus-visible { outline: 2px solid #9f5869; outline-offset: 1px; }
+.live-password-visibility svg { width: 18px; height: 18px; }
 .live-login-hint { color: #9ca9bc; font-size: 12px; }
 .live-auth-switch, .live-auth-back { color: #9ca9bc; font-size: 12px; text-align: center; }
 .live-auth-switch a, .live-auth-back { color: #d8bc86; text-decoration: none; }

@@ -51,7 +51,15 @@ test('signs in with email and password', async () => {
   render(<LiveLogin />);
 
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'creator@example.com' } });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'a-secure-password' } });
+  const passwordInput = screen.getByLabelText('Password') as HTMLInputElement;
+  expect(passwordInput.type).toBe('password');
+  fireEvent.change(passwordInput, { target: { value: 'a-secure-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Tampilkan password' }));
+  expect(passwordInput.type).toBe('text');
+  expect(passwordInput.value).toBe('a-secure-password');
+  fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan password' }));
+  expect(passwordInput.type).toBe('password');
+  expect(passwordInput.value).toBe('a-secure-password');
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
   await waitFor(() => expect(window.localStorage.getItem('setia-live-session')).toBe('login-session'));

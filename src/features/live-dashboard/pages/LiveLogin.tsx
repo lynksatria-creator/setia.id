@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 import { Body1, Button, Card, CardHeader, Field, FluentProvider, Input, createLightTheme } from '@fluentui/react-components';
 import type { BrandVariants } from '@fluentui/react-components';
-import { MailRegular, MicRegular } from '@fluentui/react-icons';
+import { EyeOffRegular, EyeRegular, MailRegular, MicRegular } from '@fluentui/react-icons';
 import { api } from '../../../api';
 import './live-dashboard.css';
 
@@ -16,6 +16,25 @@ const liveRoutePrefix = window.location.hostname.toLowerCase() === 'allert.auror
 const dashboardRoute = `${liveRoutePrefix}/`;
 const loginRoute = `${liveRoutePrefix}/login`;
 const createAccountRoute = `${liveRoutePrefix}/create-account`;
+
+function PasswordInput(props: Omit<ComponentProps<typeof Input>, 'type' | 'contentAfter'>) {
+  const [visible, setVisible] = useState(false);
+  return <Input
+    {...props}
+    type={visible ? 'text' : 'password'}
+    contentAfter={
+      <button
+        type="button"
+        className="live-password-visibility"
+        aria-label={visible ? 'Sembunyikan password' : 'Tampilkan password'}
+        aria-pressed={visible}
+        onClick={() => setVisible((current) => !current)}
+      >
+        {visible ? <EyeOffRegular /> : <EyeRegular />}
+      </button>
+    }
+  />;
+}
 
 export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create' }) {
   const themeId = (() => {
@@ -140,13 +159,13 @@ export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create
           {creating && !requested && (
             <>
               <Field label="Password" hint="Use at least 8 characters." validationState={error ? 'error' : 'none'} validationMessage={error}>
-                <Input type="password" autoComplete="new-password" value={password} onChange={(_, data) => {
+                <PasswordInput autoComplete="new-password" value={password} onChange={(_, data) => {
                   setPassword(data.value);
                   if (error) setError('');
                 }} />
               </Field>
               <Field label="Confirm password" validationState={error ? 'error' : 'none'} validationMessage={error}>
-                <Input type="password" autoComplete="new-password" value={passwordConfirmation} onChange={(_, data) => {
+                <PasswordInput autoComplete="new-password" value={passwordConfirmation} onChange={(_, data) => {
                   setPasswordConfirmation(data.value);
                   if (error) setError('');
                 }} />
@@ -155,7 +174,7 @@ export default function LiveLogin({ mode = 'login' }: { mode?: 'login' | 'create
           )}
           {!creating && !requested && !useOtpLogin && (
             <Field label="Password" validationState={error ? 'error' : 'none'} validationMessage={error}>
-              <Input type="password" autoComplete="current-password" value={password} onChange={(_, data) => {
+              <PasswordInput autoComplete="current-password" value={password} onChange={(_, data) => {
                 setPassword(data.value);
                 if (error) setError('');
               }} />
